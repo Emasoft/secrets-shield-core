@@ -1845,7 +1845,7 @@ describe('token rule order', () => {
   // the list, swapping two rules of the same kind (the three openai-key rules, say), or a rule losing its g
   // flag or gaining i or u fails here. The expected values come from regex literals, so both sides are
   // normalized by the same engine.
-  const id = (kind: string, pattern: RegExp) => [kind, pattern.source, pattern.flags]
+  const id = (kind: string, pattern: RegExp): [string, string, string] => [kind, pattern.source, pattern.flags]
   test('the rules run in this exact order', () => {
     expect(TOKEN_ORDER).toEqual([
       id('private-key', /-----BEGIN ((?! )(?![A-Z0-9 ]*  )[A-Z0-9 ]*(?<= )PRIVATE KEY(?: BLOCK)?)-----[\s\S]*?(?:-----END \1-----|$)/g),
