@@ -18,6 +18,18 @@ The tests import `claude-code/testing`, a module only the claude binary provides
 
 The janitor's host-bound tests (`shield.test.ts`, `json-text.test.ts`) are not part of this repo; they are expected to run under the Claude host; not verified here.
 
+## Public API and compatibility
+
+The exports consumers import, by file. Names and signatures are read from the source at the version in `package.json`.
+
+- `core/patterns.ts`: `redact`, `redactText`, `redactJsonLine`, `redactDeep`, `redactBlocks`, `withhold`, `countOf`, `addHits`, `label`, `isSecretFile`, `stringSpans`, `mapJsonLineStrings`, `mapStrings`, `applyRule`, `propagates`, `mark`, `TOKEN_ORDER`, and the types and constants exported beside them.
+- `core/pipeline.ts`: `redactAll`, `isPass`, `PASS_ORDER`, `ALL_PASSES`, and the types `Pass` and `PassOptions`.
+- `core/home.ts`: `redactHome` and the type `HomeHits`.
+- `core/redact_bridge.ts` is a script run by bun that reads lines and writes redacted lines; it exports nothing.
+- `scan/scan.ts` is a command-line tool (scan a tree, optionally redact it). The scan files have no documented library API.
+
+Compatibility rule (owner order, 2026-12-09): this is one library shared by several projects. A change must not remove or rename an export, change a signature, or change what an existing call hides or leaves visible, unless each consumer has confirmed it can take the change first. A change that alters what `redact` hides is a behaviour change and is released on its own, with its tests. The `pattern.source` text of exported rules is not part of the API, but a consumer test that pins it breaks when it changes, so such a change is named in the release notes.
+
 ## Using it
 
 Consumers vendor the files or install the package at a pinned tag (for example `v0.1.0`); never track a branch. `scan/scan.ts` reads its version from `.claude-plugin/plugin.json` of the repo root, which this repo does not have, so the caller sets `SHIELD_SCAN_VERSION`.
