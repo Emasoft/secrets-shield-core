@@ -407,3 +407,11 @@ Shape: a secret-name assignment after other text on its line: a CLI long flag wi
 Hidden instead: the same assignment as the whole line (password=<value>), and a JSON pair with the name as its key.
 Card: TRDD-0UVFDPQP
 Test: KNOWN DEFECT TRDD-0UVFDPQP assignment-after-text-on-the-same-line: a secret-name assignment after other text on the same line is not hidden, as the whole line it is
+
+## url-user-token-not-key-shaped
+
+Reason: (a) a user part with no password is taken as a token only at 32 or more characters of letters, digits, underscore and hyphen with a digit that propagates() accepts. A rule for a shorter or word-like user part would hide user names, which are the ordinary content of that position; no false-positive count was measured, the floor is a choice (secrets-shield-core#8).
+Shape: a token with no known prefix in the user part of a URL, with no password: 31 characters or fewer, or only letters, or a lowercase word with hyphens (a word-like fake such as three words joined by hyphens).
+Hidden instead: the same URL with a 32-or-more-character key-shaped user part (a 40-character hex token, for example), and any token with a known prefix (ghp_ and the other rules).
+Card: none
+Test: KNOWN MISS url-user-token-not-key-shaped: a short or word-like token in the user part of a URL is not hidden, a 40-character one is

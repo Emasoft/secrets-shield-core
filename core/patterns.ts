@@ -292,6 +292,21 @@ function redactUrlPasswords(text: string, hits: Hits, found: Map<string, string>
       colon += marker[0].length
       markers++
     }
+    // WHY a user part with no password is read when it is a whole token (secrets-shield-core#8): `https://<token>@host/path` is a form commonly used with a personal access token (not checked against any provider documentation), and the
+    // loop below only read `user:password`, so a token in the user part stayed visible when no rule knew its prefix. It is taken only when it is at least 32 characters of letters, digits, `_` and `-`
+    // with a digit, with no marker in it (a token hidden first is already hidden), and propagates() accepts it (not a slug, a name or a placeholder): a user name of that length and shape is rare, and a
+    // shorter or word-like token (`fake-token-for-tests`) is knowingly left visible (KNOWN-MISSES.md). The hit is a url-password hit: a secret in the credential position of a URL.
+    if (colon > idx + 3 && Object.is(text[colon], '@') && markers === 0 && colon - idx - 3 >= 32) {
+      const user = text.slice(idx + 3, colon)
+      if (/^[A-Za-z0-9_-]+$/.test(user) && /\d/.test(user) && propagates(user)) {
+        hits['url-password'] = (hits['url-password'] ?? 0) + 1
+        found.set(user, 'url-password')
+        parts.push(text.slice(done, idx + 3), mark('url-password'))
+        done = colon
+        next = colon + 1
+        continue
+      }
+    }
     if (colon === idx + 3 || text[colon] !== ':') continue
     // The span the password and the port-skip query can reach: up to the first whitespace, `@` or `://`. Its colons are the group iterations of the unrolled regex.
     SPAN_END.lastIndex = colon + 1
