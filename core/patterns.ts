@@ -161,8 +161,13 @@ function strongValue(value: string): boolean {
   return /^[A-Za-z0-9+/]{40,}={0,2}$/.test(value) && /[A-Z]/.test(value) && /[a-z]/.test(value) && /\d/.test(value)
 }
 
+// WHY a value that is a whole digest with its algorithm prefix is not a secret (secrets-shield-core#11): a hash manifest maps a file name to `sha256:<64 hex digits>`, a public content hash, and a key such as
+// `secrets-allow.json` or `api_key` made the assignment pass hide it, so the manifest line could not be committed. The pattern takes the prefix and exactly the hex length of its algorithm, nothing before or after,
+// so a longer or shorter string, or one with other characters, is judged as before; a real credential is not shaped like that. A hex digest with no prefix is not covered here.
+const DIGEST_VALUE = /^(?:sha1:[0-9a-f]{40}|sha256:[0-9a-f]{64}|sha384:[0-9a-f]{96}|sha512:[0-9a-f]{128})$/i
+
 function looksSecret(value: string, isQuoted: boolean): boolean {
-  if (value === '' || MARK.test(value) || PLACEHOLDER.test(value)) return false
+  if (value === '' || MARK.test(value) || PLACEHOLDER.test(value) || DIGEST_VALUE.test(value)) return false
   // A value partly made of markers (a token inside it was hidden first) is judged on what is left, so a secret written next to a token is not shown just because the token was hidden.
   const rest = value.replace(MARKS, '')
   // WHY Object.is and not === or !== at the compares of this file that UBS flagged (javascript.ctcompare.unsafe_secret_compare): their operands are strings, integers or undefined, never NaN or signed zero, so Object.is behaves exactly like ===. Do not turn them back without re-running UBS.
