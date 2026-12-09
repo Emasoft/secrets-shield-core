@@ -18,8 +18,11 @@ import { ALL_PASSES, isPass, redactAll, type Pass } from "./pipeline.ts"
 
 const decoder = new TextDecoder("utf-8")
 
+// WHY process.stdin and process.stdout and not Bun.stdin and Bun.write (secrets-shield-core release 0.2.1): the bridge ran only under bun. These node APIs behave the same under bun, and a build of this file with `bun build --target=node` then runs under plain node, so a consumer that has no bun can use the release. The write resolves when the data has been handed to the pipe, so the exit after an error line cannot cut it off.
+const write = (text: string): Promise<void> => new Promise((resolve) => { process.stdout.write(text, () => resolve()) })
+
 const fail = async (message: string): Promise<never> => {
-  await Bun.write(Bun.stdout, JSON.stringify({ error: message }) + "\n")
+  await write(JSON.stringify({ error: message }) + "\n")
   process.exit(2)
 }
 
@@ -91,12 +94,12 @@ const handle = async (line: string): Promise<void> => {
   } catch (e) {
     return fail("redaction threw " + (e instanceof Error ? e.name : "a non-error"))
   }
-  await Bun.write(Bun.stdout, JSON.stringify({ t: out, h: hits }) + "\n")
+  await write(JSON.stringify({ t: out, h: hits }) + "\n")
 }
 
 let buffer = ""
 let scanFrom = 0
-for await (const chunk of Bun.stdin.stream()) {
+for await (const chunk of process.stdin) {
   buffer += decoder.decode(chunk, { stream: true })
   for (let nl = buffer.indexOf("\n", scanFrom); nl !== -1; nl = buffer.indexOf("\n", scanFrom)) {
     await handle(buffer.slice(0, nl))

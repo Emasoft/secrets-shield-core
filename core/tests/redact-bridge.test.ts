@@ -1,0 +1,58 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { describe, expect, test } from 'claude-code/testing'
+
+// WHY this file exists (secrets-shield-core release 0.2.1): the bridge was bun-only (Bun.stdin, Bun.write). It now reads process.stdin and writes process.stdout, and `bun build --target=node` makes a file plain node runs. The tests run the source under bun and the built file under node on the same input and compare the bytes, so a Bun-only API coming back, or a change in the protocol, turns them red.
+const BRIDGE = join(import.meta.dir, '..', 'redact_bridge.ts')
+const token = ['gh', 'p_', 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8'].join('')
+
+async function run(command: string[], input: string): Promise<{ code: number; out: string }> {
+  const child = Bun.spawn(command, { stdin: new Blob([input]), stdout: 'pipe', stderr: 'pipe', env: { PATH: process.env.PATH } })
+  const out = await new Response(child.stdout).text()
+  return { code: await child.exited, out }
+}
+
+const requests = [
+  JSON.stringify({ t: `see ${token} here` }),
+  JSON.stringify({ op: 'home', t: '/Users/someone/proj', homes: ['/Users/someone'] }),
+  JSON.stringify({ op: 'both', t: `${token} /Users/someone/x`, homes: ['/Users/someone'] }),
+  JSON.stringify({ op: 'jsonl', t: JSON.stringify({ k: `tok ${token}` }), homes: [] }),
+  JSON.stringify({ op: 'all', t: `${token}`, homes: [], passes: ['secrets'] }),
+]
+
+describe('redact_bridge: the same bytes under bun and, built, under node', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bridge-'))
+  const built = join(dir, 'redact_bridge.mjs')
+  const nodeFound = Bun.which('node') !== null
+  test('the source answers each op in order, hides the token and exits 0', async () => {
+    const done = await run(['bun', BRIDGE], requests.join('\n') + '\n')
+    expect(done.code).toBe(0)
+    const lines = done.out.trimEnd().split('\n')
+    expect(lines.length).toBe(requests.length)
+    expect(done.out.includes(token)).toBe(false)
+    expect(JSON.parse(lines[0] ?? '{}').h).toEqual({ 'github-token': 1 })
+  })
+  test('the last line needs no final newline, and a bad line gives one fixed error line and exit 2', async () => {
+    const noNewline = await run(['bun', BRIDGE], requests[0] ?? '')
+    expect(noNewline.code).toBe(0)
+    expect(noNewline.out.trimEnd().split('\n').length).toBe(1)
+    const bad = await run(['bun', BRIDGE], `${requests[0]}\nnot json\n${requests[1]}\n`)
+    expect(bad.code).toBe(2)
+    expect(bad.out.trimEnd().split('\n').pop()).toBe('{"error":"request line is not valid JSON"}')
+  })
+  test('the file built with --target=node gives the same bytes under node', async () => {
+    if (!nodeFound) return
+    const build = await run(['bun', 'build', BRIDGE, '--target=node', '--format=esm', '--outfile', built], '')
+    expect(build.code).toBe(0)
+    const input = requests.join('\n') + '\n'
+    const viaBun = await run(['bun', BRIDGE], input)
+    const viaNode = await run(['node', built], input)
+    expect(viaNode.code).toBe(0)
+    expect(viaNode.out).toBe(viaBun.out)
+    const bad = `${requests[0]}\nnot json\n`
+    expect(await run(['node', built], bad)).toEqual(await run(['bun', BRIDGE], bad))
+    rmSync(dir, { recursive: true, force: true })
+  })
+})
