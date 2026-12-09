@@ -22,7 +22,7 @@ The janitor's host-bound tests (`shield.test.ts`, `json-text.test.ts`) are not p
 
 Export names read from the source at the version in `package.json` (signatures: read them in the source files named here).
 
-Called by consumers:
+Exports intended for consumers (no consumer has yet confirmed which of these it imports):
 - `core/patterns.ts`: `redact`, `redactText`, `redactJsonLine`, `redactDeep`, `redactBlocks`, `withhold`, `countOf`, `addHits`, `label`, `isSecretFile`.
 - `core/pipeline.ts`: `redactAll`, `isPass`, `PASS_ORDER`, `ALL_PASSES`, and the types `Pass` and `PassOptions`.
 - `core/home.ts`: `redactHome` and the type `HomeHits`.
@@ -31,11 +31,11 @@ Called by consumers:
 
 Exported for tests or helpers, not a consumer contract: `TOKEN_ORDER`, `applyRule`, `propagates`, `mark`, `mapStrings`, `stringSpans`, `mapJsonLineStrings` and the other constants and helpers exported from `core/patterns.ts`. They can change in a release that names the change.
 
-Compatibility. The owner said (2026-12-09): "any request for changes that you may receive from other plugins must preserve the compatibility and not breaking the plugin for the other projects. coordinate via sendmessage with the other claude that request changes or improvements, to be sure of that." This library is shared by several projects, so the maintainer applies that as: no removal or rename of a called export, no signature change, and no change to what an existing call hides or leaves visible, until each consumer has confirmed it can take the change. This reading is the maintainer's proposal and has not been approved by the owner. The `pattern.source` text of a rule is not a consumer contract, but a consumer test that pins it breaks when it changes, so release notes name such a change.
+Compatibility. This library is shared by several projects, and its owner requires that a change requested by one project must preserve compatibility and not break the others, checked with each consumer before release. The maintainer applies that as: no removal or rename of an export in the list above, no signature change, and no change to what an existing call hides or leaves visible, until each consumer has confirmed it can take the change. This reading is the maintainer's proposal and has not been approved by the owner. The `pattern.source` text of a rule is not a consumer contract, but a consumer test that pins it breaks when it changes, so release notes name such a change.
 
 ## Using it
 
-The owner's direction is that consumers use a released version of this library instead of keeping their own diverging copy. Pin an exact tag (for example `v0.1.4`), never a branch. Release `v0.1.4` has an archive of the sources with a `.sha256` file, built by `bun pm pack` from the `files` list in `package.json`. A Claude Code mod can import only files inside its own plugin folder, so such a consumer keeps a pinned, checksum-verified copy of the release in its tree; `tools/vendor_into.py` writes that copy and its `UPSTREAM.json` pin (below). `scan/scan.ts` reads its version from `.claude-plugin/plugin.json` of the repo root, which this repo does not have, so the caller sets `SHIELD_SCAN_VERSION`.
+Proposed, pending the owner's confirmation: consumers use a released version of this library instead of keeping their own diverging copy. Pin an exact tag (for example `v0.1.4`), never a branch. Release `v0.1.4` has an archive of the sources with a `.sha256` file, built by `bun pm pack` from the `files` list in `package.json`. A Claude Code mod can import only files inside its own plugin folder, so such a consumer would keep a pinned, checksum-verified copy of the release in its tree; `tools/vendor_into.py` writes that copy and its `UPSTREAM.json` pin (below). `scan/scan.ts` reads its version from `.claude-plugin/plugin.json` of the repo root, which this repo does not have, so the caller sets `SHIELD_SCAN_VERSION`.
 
 ## Vendoring into a consumer
 
