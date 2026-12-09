@@ -26,7 +26,7 @@ Exports intended for consumers (no consumer has yet confirmed which of these it 
 - `core/patterns.ts`: `redact`, `redactText`, `redactJsonLine`, `redactDeep`, `redactBlocks`, `withhold`, `countOf`, `addHits`, `label`, `isSecretFile`.
 - `core/pipeline.ts`: `redactAll`, `isPass`, `PASS_ORDER`, `ALL_PASSES`, and the types `Pass` and `PassOptions`.
 - `core/home.ts`: `redactHome` and the type `HomeHits`.
-- `core/redact_bridge.ts`: a script run by bun, not a module. It reads one JSON request per stdin line and writes one JSON response per stdout line (a plain `{"t": text}` request redacts; the operations `home`, `both`, `jsonl` and `all` are in the comment at the top of the file). It exports nothing.
+- `core/redact_bridge.ts`: a script run by bun, not a module. It reads one JSON request per stdin line and writes one JSON response per stdout line (a plain `{"t": text}` request redacts; the operations `home`, `both`, `jsonl` and `all` are in the comment at the top of the file). It exports nothing. From v0.2.1 a file for plain node is built from it with `bun build core/redact_bridge.ts --target=node --format=esm --outfile redact_bridge.mjs`, and the release carries that file as the asset `redact_bridge.mjs` with a `.sha256` file; the protocol is the same, and a test compares the two byte for byte on a set of requests.
 - `scan/scan.ts`: a command-line tool (scan a tree, optionally redact it). The scan files have no documented library API.
 
 Exported for tests or helpers, not a consumer contract: `TOKEN_ORDER`, `applyRule`, `propagates`, `mark`, `mapStrings`, `stringSpans`, `mapJsonLineStrings` and the other constants and helpers exported from `core/patterns.ts`. They can change in a release that names the change.
