@@ -812,7 +812,7 @@ export function redactDeep(value: unknown): { value: unknown; hits: Hits } {
 // sits behind an escape (`\n`, `\t`, `\"`, `\/`, a backslash-u sequence, a JSON document inside a string) is left whole. redactJsonLine decodes each string of the line first,
 // so the rules see the text the model would read, and writes back only the strings that changed.
 
-// WHY exported: scripts/shield_scan/jsonl.ts (TRDD-BAQB9SYO 3b-2) splits a line into string tokens with the same tokenizer redactJsonLine uses; report-sanitizer vendors this file and re-pins later.
+// WHY exported: scan/jsonl.ts (TRDD-BAQB9SYO 3b-2) splits a line into string tokens with the same tokenizer redactJsonLine uses; report-sanitizer vendors this file and re-pins later.
 /** The spans [start, end) of every JSON string token of `doc` (keys and values, quotes included): a token ends at the next `"` that is not preceded by an odd run of backslashes. */
 export function stringSpans(doc: string): Array<[number, number]> {
   const spans: Array<[number, number]> = []
@@ -992,7 +992,7 @@ function hideKnownText(text: string, known: Known): string {
 
 /**
  * Every secret in `text` replaced by its mark, and how many of each kind, as redactDeep hides a string: the old walks, then each JSON line read as JSON. The bridge op "both" and the dry-run command use
- * it, so they hide what the live hooks hide. redact() stays the plain pass of the pipeline (pipeline.ts), which scripts/shield_scan uses to redact files in place.
+ * it, so they hide what the live hooks hide. redact() stays the plain pass of the pipeline (pipeline.ts), which scan/ uses to redact files in place.
  */
 export function redactText(text: string): { text: string; hits: Hits } {
   const done = redactDeep(text)

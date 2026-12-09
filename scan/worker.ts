@@ -49,7 +49,7 @@ let vault: Vault | null = null
 let vaultDir: string | null = null
 
 // The home pass of a JSONL text (spec R6): each line that parses as JSON has its home paths rewritten in every decoded string (mapJsonLineStrings), a line that does not parse is rewritten as plain text. Returns the new text and the hits (kind home-path, count), or null when mapJsonLineStrings threw its fixed error because a line stopped being JSON.
-// WHY the decoded strings and not the raw line: a home written with escaped slashes cannot hide from it, and a literal that holds a quote or a backslash cannot rewrite JSON syntax (see the bridge of the core, hooks/secret-shield/redact_bridge.ts).
+// WHY the decoded strings and not the raw line: a home written with escaped slashes cannot hide from it, and a literal that holds a quote or a backslash cannot rewrite JSON syntax (see the bridge of the core, core/redact_bridge.ts).
 // WHY the escapes of a rewritten string are normalised: mapJsonLineStrings writes a changed string back with JSON.stringify, so its other escapes change (an escaped slash becomes a slash, a backslash-u letter becomes the letter). The home rewrites are not restorable anyway, and apart from them the text still decodes to the same string.
 function homeJsonl(text: string, homes: readonly string[]): { text: string; hits: Hits } | null {
   const hits: Hits = {}

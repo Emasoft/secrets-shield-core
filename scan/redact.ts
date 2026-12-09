@@ -9,7 +9,7 @@ import type { VaultEntry } from './vault.ts'
 
 // The core exports the grammar of its own marker `mark(kind)` = [JANITOR-REDACTED:<kind>] only as MARK_BODY, with no capture group, so it is rebuilt here with the kind captured; the unit test pins the two against each other.
 export const CORE_MARKER = String.raw`\[JANITOR-REDACTED:([A-Za-z0-9_-]+)\]`
-// The marker this module writes, [REDACTED-BY-SECRET-SHIELD. Type: <kind>. ID: <uuid>], comes from the core (hooks/secret-shield/marker.ts), so the live mod and this scan write and read one grammar (TRDD-DSXC9MP9). Re-exported for restore.ts, jsonl.ts and the tests.
+// The marker this module writes, [REDACTED-BY-SECRET-SHIELD. Type: <kind>. ID: <uuid>], comes from the core (core/marker.ts), so the live mod and this scan write and read one grammar (TRDD-DSXC9MP9). Re-exported for restore.ts, jsonl.ts and the tests.
 export { SHIELD_MARKER, shieldMarker }
 
 // Why a file with findings was not written (spec R7), in the order the worker checks them. Each is a skip record of the findings file and the file's findings count as findings_not_redacted.
@@ -89,7 +89,7 @@ export interface Plan {
 
 const CUT = new RegExp(`(${SHIELD_MARKER})|(${CORE_MARKER})`, 'g')
 export const HOME_ONLY: ReadonlySet<Pass> = new Set<Pass>(['home'])
-// The kind redactHome (hooks/secret-shield/home.ts) gives its hits. It is a hit kind, not a pass name: the pass is 'home', its findings are 'home-path'. A test pins it against the core.
+// The kind redactHome (core/home.ts) gives its hits. It is a hit kind, not a pass name: the pass is 'home', its findings are 'home-path'. A test pins it against the core.
 export const HOME_KIND = 'home-path'
 /** The passes that write markers: the given set without the home pass. WHY: a home rewrite (/Users/x becomes ~) leaves no marker for the alignment to find, is never vaulted and is not restorable, so it must stay out of the plan, the sweep and the re-scan; the worker runs it last on the final text (spec R1). */
 export const withoutHome = (passes: ReadonlySet<Pass>): ReadonlySet<Pass> => new Set([...passes].filter((pass) => pass !== 'home'))
