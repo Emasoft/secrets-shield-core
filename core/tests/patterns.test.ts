@@ -1895,8 +1895,8 @@ describe('token rule order', () => {
       id('pypi-token', /\b(pypi-AgE[A-Za-z0-9_-]{50,})/g),
       id('huggingface-token', /\b(hf_[A-Za-z0-9]{30,})/g),
       id('sendgrid-key', /\b(SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43})(?![A-Za-z0-9_-])/g),
-      id('npmrc-auth-token', /(:_authToken[ \t]*=[ \t]*["']?)(?![$\[])([^\s'"#;]{16,})/g),
-      id('xml-password', /<(password|passphrase)>(?![$\[{])([^<\s]{6,})<\/\1>/gi),
+      id('npmrc-auth-token', /(:_authToken[ \t]*=[ \t]*["']?)(?![$[])([^\s'"#;]{16,})/g),
+      id('xml-password', /<(password|passphrase)>(?![$[{])([^<\s]{6,})<\/\1>/gi),
       id('bearer-token', /\b(?:Authorization|Proxy-Authorization)["']?\s*[:=]\s*["']?(?:Bearer|Basic|token|Token)\s+([A-Za-z0-9._~+/=-]{16,})/g),
       id('bearer-token', /Bearer[ \t]+((?=[A-Za-z0-9._~+/=-]*\d)[A-Za-z0-9._~+/=-]{8,})/gi),
     ])

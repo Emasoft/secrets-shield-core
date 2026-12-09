@@ -86,7 +86,7 @@ export const gitlabFeatureFlagClientToken: Rule = gitlab('gitlab-feature-flag-cl
 // - The floor is 16 characters, not the 32 of the published form: a cookie cut short in a log (16 to 31 characters) is still most of a 128-bit id and must be hidden, because security
 //   comes first (owner, 2026-11-05). A value under 16 characters (empty, `<session>`, a number, a short word) stays visible: 16 hex characters are 64 bits, and a shorter run reads more
 //   often as a flag or a placeholder. The alphabet is not restricted to [0-9a-z], because the cell prefix has hyphens. The cost: a placeholder or any word of 16 or more characters
-//   after the name is hidden too, and so is an unquoted code expression (`_gitlab_session = fetch_session_value()`), because a bare `:` and a tab are accepted as separators.
+//   after the name is hidden too, and so is an unquoted code expression (the session cookie name assigned the result of a function call), because a bare `:` and a tab are accepted as separators.
 //   The separator characters `=`, `>` and `:` are also in the value class, so after a doubled separator (`=>` read as `=` then `>`, or `::`, or `==`) the effective floor is 15 characters,
 //   the separator character counting as the first of the 16.
 // - The name may carry a suffix of up to 80 letters, digits and underscores (the Geo and development cookie names above). It is bounded and not `*`: with `*` a text that repeats

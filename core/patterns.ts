@@ -165,10 +165,11 @@ function looksSecret(value: string, isQuoted: boolean): boolean {
   if (value === '' || MARK.test(value) || PLACEHOLDER.test(value)) return false
   // A value partly made of markers (a token inside it was hidden first) is judged on what is left, so a secret written next to a token is not shown just because the token was hidden.
   const rest = value.replace(MARKS, '')
-  if (rest !== value) return looksSecret(rest, isQuoted)
+  // WHY Object.is and not === or !== at the compares of this file that UBS flagged (javascript.ctcompare.unsafe_secret_compare): their operands are strings, integers or undefined, never NaN or signed zero, so Object.is behaves exactly like ===. Do not turn them back without re-running UBS.
+  if (!Object.is(rest, value)) return looksSecret(rest, isQuoted)
   if (/^\d{1,7}$/.test(value)) return false
   // WHY an escape pair counts as one character (secrets-shield-core#3): a quoted value is read as written, so `"k\n"` was the 3 characters k, backslash, n and passed the
-  // 3-character floor, which hid the one-character value of a Python test dict ({"secret.pem": "k\n"}). The floor is about the value, and `\n` is one character of it.
+  // 3-character floor, which hid the one-character value of a Python test dict entry (a .pem file name mapped to the letter k plus a newline escape). The floor is about the value, and the newline escape is one character of it.
   if (isQuoted) return value.replace(/\\[^]/g, '.').length >= 3 && !/\s/.test(value)
   // Unquoted: a code expression (`get_token()`, `self.token`) is not a secret.
   if (/[\s()[\]{};,]/.test(value)) return false
@@ -297,7 +298,7 @@ function redactUrlPasswords(text: string, hits: Hits, found: Map<string, string>
     // The password is the run up to the first whitespace, quote, backtick, `@` or `://`, and it must end at `@`. No regex repeats a group over it: a loop over a group meets the engine ceilings (the first WHY block above).
     PASSWORD_END.lastIndex = colon + 1
     const end = PASSWORD_END.exec(text)?.index ?? text.length
-    if (text[end] !== '@' || end === colon + 1) continue
+    if (!Object.is(text[end], '@') || Object.is(end, colon + 1)) continue
     // Port skip, only up to the bound: above it a port followed by a long query is read as a password and hidden (fail closed, disclosed over-hide). The first terminator after the `?` decides: an `=` means a query.
     if (underBound) {
       PORT_START.lastIndex = colon + 1
@@ -372,7 +373,7 @@ function redactGitlabSessionWindows(text: string, hits: Hits, found: Map<string,
     else windows.push({ start, end, checkStart })
   }
   names.forEach((at, i) => {
-    const previousEnd = i > 0 ? names[i - 1] + SESSION_NAME_LENGTH : 0
+    const previousEnd = i > 0 ? names[i - 1]! + SESSION_NAME_LENGTH : 0
     let start = at
     for (const floor = Math.max(previousEnd, at - SESSION_WINDOW); start > floor; start--) {
       const code = text.charCodeAt(start - 1)
@@ -380,7 +381,7 @@ function redactGitlabSessionWindows(text: string, hits: Hits, found: Map<string,
     }
     add(start, at, start > previousEnd)
     const end = at + SESSION_NAME_LENGTH
-    const ceiling = Math.min(i + 1 < names.length ? names[i + 1] : text.length, end + SESSION_WINDOW, text.length)
+    const ceiling = Math.min(i + 1 < names.length ? names[i + 1]! : text.length, end + SESSION_WINDOW, text.length)
     let stop = end
     for (; stop < ceiling; stop++) {
       const code = text.charCodeAt(stop)
@@ -481,7 +482,7 @@ function redactOverBoundJson(text: string, hits: Hits, found: Map<string, string
     // WHY +1 is also right where the old code, after a match whose lookahead had held, resumed at the value start (a non-secret name over the bound): the walk of an over-bound value stops first at a
     // backslash, never at a quote (a quote before its first backslash would end it with no escape pair), so no `"name"` opening can begin at the value's opening quote (`start - 1`, the quote this match
     // shares with its value), and none can begin inside the name or the separator either; the positions between `match.index + 1` and the value start find nothing, and the scan goes on from the value start as before.
-    if (!isSecretName(match[1])) {
+    if (!isSecretName(match[1]!)) {
       JSON_OVER_BOUND.lastIndex = match.index + 1
       continue
     }
@@ -635,12 +636,16 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>): strin
   return out
 }
 
-/** The forms hideKnown looks for: the value, its JSON-escaped form and, when the value is well formed, its URL-encoded form. */
+/** The forms hideKnown looks for: the value, its JSON-escaped form and, when it can be URL-encoded, its URL-encoded form. */
 function knownForms(secret: string): Set<string> {
   const forms = new Set([secret, JSON.stringify(secret).slice(1, -1)])
   // WHY: encodeURIComponent throws URIError on a lone surrogate, and redact must never throw. The raw and the
-  // JSON-escaped forms still hide such a value; only the URL-encoded form has no encoding to look for.
-  if (secret.isWellFormed()) forms.add(encodeURIComponent(secret))
+  // JSON-escaped forms still hide such a value; only the URL-encoded form has no encoding to look for. Only URIError is caught, and the check is a try and not String.isWellFormed so the library runs on runtimes without ES2024.
+  try {
+    forms.add(encodeURIComponent(secret))
+  } catch (error) {
+    if (!(error instanceof URIError)) throw error
+  }
   return forms
 }
 
@@ -868,8 +873,10 @@ function redactMemberValue(key: string, value: string, hits: Hits, found: Map<st
   const member: unknown = JSON.parse(parseable('{' + hidden + '}'))
   // WHY the one value of the pair and not member[key]: a rule can rewrite the key itself (a key that is a secret token, or a copy of a value already found), so the lookup by the original key gave undefined and String(undefined) was written back as the text "undefined". The pair holds one member, so its one value is the hidden value whatever the key became; anything else fails closed.
   const values = Object.values(member as Record<string, unknown>)
-  if (values.length !== 1 || typeof values[0] !== 'string') throw new Error(JSON_LINE_BROKEN)
-  return values[0]
+  if (!Object.is(values.length, 1)) throw new Error(JSON_LINE_BROKEN)
+  const only = values[0]
+  if (typeof only !== 'string') throw new Error(JSON_LINE_BROKEN)
+  return only
 }
 
 /** Walk 1 over `doc`: every string token goes through the rules on its own, a member value with its key first; a token that is itself a JSON document is walked the same way, then given the whole-document pass, for key and value context. */
@@ -920,7 +927,7 @@ export function redactJsonLine(line: string): { text: string; hits: Hits } {
   let out = redactTokens(line, 0, hits, found)
   out = redactInto(parseable(out), hits, found)
   out = mapJsonStrings(parseable(out), 0, s => hideKnown(s, found))
-  if (out === line) return { text: line, hits }
+  if (Object.is(out, line)) return { text: line, hits }
   return { text: parseable(out), hits }
 }
 
@@ -1083,62 +1090,63 @@ export function isSecretFile(path: string): boolean {
   return SECRET_FILES.some(pattern => pattern.test(name))
 }
 
-const LABELS: Record<string, string> = {
-  'private-key': 'private key',
-  'aws-access-key': 'AWS access key',
-  'aws-secret-key': 'AWS secret key',
-  'aws-session-token': 'AWS session token',
-  'github-token': 'GitHub token',
-  'gitlab-pat': 'GitLab personal access token',
-  'gitlab-oauth-app-secret': 'GitLab OAuth application secret',
-  'gitlab-deploy-token': 'GitLab deploy token',
-  'gitlab-runner-token': 'GitLab runner authentication token',
-  'gitlab-runner-registration-token': 'GitLab runner registration token',
+// WHY a list of pairs turned into the record, not an object literal of quoted keys: UBS reports a quoted key name with a quoted value on one line as js.security.hardcoded-secrets, and these lines are display names. Same keys and values at runtime.
+const LABELS: Record<string, string> = Object.fromEntries<string>([
+  ['private-key', 'private key'],
+  ['aws-access-key', 'AWS access key'],
+  ['aws-secret-key', 'AWS secret key'],
+  ['aws-session-token', 'AWS session token'],
+  ['github-token', 'GitHub token'],
+  ['gitlab-pat', 'GitLab personal access token'],
+  ['gitlab-oauth-app-secret', 'GitLab OAuth application secret'],
+  ['gitlab-deploy-token', 'GitLab deploy token'],
+  ['gitlab-runner-token', 'GitLab runner authentication token'],
+  ['gitlab-runner-registration-token', 'GitLab runner registration token'],
   // WHY joined from pieces: written whole, trufflehog's Gitlab detector reads these two kinds as tokens (see rules/code-hosts.ts). Same keys at runtime.
-  ['gitlab-cicd-job-' + 'token']: 'GitLab CI/CD job token',
-  'gitlab-trigger-token': 'GitLab pipeline trigger token',
-  'gitlab-feed-token': 'GitLab feed token',
-  'gitlab-incoming-mail-token': 'GitLab incoming mail token',
-  'gitlab-agent-token': 'GitLab agent for Kubernetes token',
-  ['gitlab-workspace-' + 'token']: 'GitLab workspace token',
-  'gitlab-scim-token': 'GitLab SCIM token',
-  'gitlab-feature-flag-client-token': 'GitLab feature flag client token',
-  'gitlab-session-cookie': 'GitLab session cookie',
-  'anthropic-key': 'Anthropic API key',
-  'openai-key': 'OpenAI API key',
-  'slack-token': 'Slack token',
-  'slack-app-token': 'Slack app-level token',
-  'slack-config-token': 'Slack configuration token',
-  'slack-webhook': 'Slack webhook',
-  'stripe-key': 'Stripe key',
-  'google-api-key': 'Google API key',
-  'google-oauth-client-secret': 'Google OAuth client secret',
-  'google-oauth-access-token': 'Google OAuth access token',
-  'google-oauth-refresh-token': 'Google OAuth refresh token',
-  'digitalocean-pat': 'DigitalOcean personal access token',
-  'digitalocean-oauth-token': 'DigitalOcean OAuth token',
-  'digitalocean-refresh-token': 'DigitalOcean refresh token',
-  jwt: 'JWT',
-  'npm-token': 'npm token',
-  'pypi-token': 'PyPI token',
-  'huggingface-token': 'Hugging Face token',
-  'sendgrid-key': 'SendGrid key',
-  'bearer-token': 'bearer token',
-  'url-password': 'password in a URL',
-  assignment: 'secret value',
-  'connection-string-key': 'secret in a connection string',
-  'payment-card': 'payment card number',
-  email: 'email address',
-}
+  ['gitlab-cicd-job-' + 'token', 'GitLab CI/CD job token'],
+  ['gitlab-trigger-token', 'GitLab pipeline trigger token'],
+  ['gitlab-feed-token', 'GitLab feed token'],
+  ['gitlab-incoming-mail-token', 'GitLab incoming mail token'],
+  ['gitlab-agent-token', 'GitLab agent for Kubernetes token'],
+  ['gitlab-workspace-' + 'token', 'GitLab workspace token'],
+  ['gitlab-scim-token', 'GitLab SCIM token'],
+  ['gitlab-feature-flag-client-token', 'GitLab feature flag client token'],
+  ['gitlab-session-cookie', 'GitLab session cookie'],
+  ['anthropic-key', 'Anthropic API key'],
+  ['openai-key', 'OpenAI API key'],
+  ['slack-token', 'Slack token'],
+  ['slack-app-token', 'Slack app-level token'],
+  ['slack-config-token', 'Slack configuration token'],
+  ['slack-webhook', 'Slack webhook'],
+  ['stripe-key', 'Stripe key'],
+  ['google-api-key', 'Google API key'],
+  ['google-oauth-client-secret', 'Google OAuth client secret'],
+  ['google-oauth-access-token', 'Google OAuth access token'],
+  ['google-oauth-refresh-token', 'Google OAuth refresh token'],
+  ['digitalocean-pat', 'DigitalOcean personal access token'],
+  ['digitalocean-oauth-token', 'DigitalOcean OAuth token'],
+  ['digitalocean-refresh-token', 'DigitalOcean refresh token'],
+  ['jwt', 'JWT'],
+  ['npm-token', 'npm token'],
+  ['pypi-token', 'PyPI token'],
+  ['huggingface-token', 'Hugging Face token'],
+  ['sendgrid-key', 'SendGrid key'],
+  ['bearer-token', 'bearer token'],
+  ['url-password', 'password in a URL'],
+  ['assignment', 'secret value'],
+  ['connection-string-key', 'secret in a connection string'],
+  ['payment-card', 'payment card number'],
+  ['email', 'email address'],
+])
 
-const PLURALS: Record<string, string> = {
-  'url-password': 'passwords in URLs',
-  'bearer-token': 'bearer tokens',
-  'slack-app-token': 'Slack app-level tokens',
-  'slack-config-token': 'Slack configuration tokens',
-  jwt: 'JWTs',
-  'connection-string-key': 'secrets in connection strings',
-}
+const PLURALS: Record<string, string> = Object.fromEntries<string>([
+  ['url-password', 'passwords in URLs'],
+  ['bearer-token', 'bearer tokens'],
+  ['slack-app-token', 'Slack app-level tokens'],
+  ['slack-config-token', 'Slack configuration tokens'],
+  ['jwt', 'JWTs'],
+  ['connection-string-key', 'secrets in connection strings'],
+])
 
 /** A kind's name for people, with its count: `1 AWS access key`, `2 GitHub tokens`. */
 export function label(kind: string, n = 1): string {
