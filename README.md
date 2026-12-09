@@ -28,9 +28,10 @@ Consumers vendor the files or install the package at a pinned tag (for example `
 tools/vendor_into.py --into <consumer-root> --dir <subpath> --ref <tag|sha>
 ```
 
-All three options are required. The script copies the files of that tag or commit of this repo into `<consumer-root>/<subpath>` and writes `<subpath>/UPSTREAM.json`: the source, the tag (only when the ref is a tag), the full commit sha and the sha256 of every file. Consumers ship only a read-only check of that pin; the writer stays here because CPV rule RC-164 forbids a plugin script that writes fetched code into its own tree.
+The options `--into`, `--dir` and `--ref` are required. The script copies the files of that tag or commit of this repo into `<consumer-root>/<subpath>` and writes `<subpath>/UPSTREAM.json`: the source, the tag (only when the ref is a tag), the full commit sha and the sha256 of every file. Consumers ship only a read-only check of that pin; the writer stays here because CPV rule RC-164 forbids a plugin script that writes fetched code into its own tree.
 
 - Everything under `tools/` is skipped, so the writer is never vendored and is not in the pin. Any other entry that is not a regular file (mode 100644) stops the run before anything is written.
+- `--only <file-or-folder>` (optional, repeatable) vendors only the named files; a folder entry matches whole path segments (`core/rules` selects `core/rules/ai.ts`, not `core/rules-old/x.ts`). The pin lists only the files copied. An entry that selects no file stops the run before anything is written. Without `--only` every tracked file except `tools/` is vendored, as before.
 - Deletion follows the previous `UPSTREAM.json` only: a file it lists that the new ref lacks is deleted, then its parent folders if they are now empty. With no previous pin nothing is deleted, and files that no pin lists (the consumer's own) are never touched.
 - The run refuses when `--into` is not a git work tree, when `--dir` is absolute or is not strictly inside `--into`, and when `git status --porcelain` shows anything under the target, because git could not restore uncommitted changes there.
 

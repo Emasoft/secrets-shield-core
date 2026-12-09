@@ -71,7 +71,7 @@ def require_clean_target(git: str, into: Path, target: Path) -> None:
         sys.exit(f"vendor_into: {target} has uncommitted changes; commit or discard them first:\n{dirty}")
 
 
-def list_kept_paths(git: str, sha: str) -> list[str]:
+def list_kept_paths(git: str, sha: str, only: list[str] | None = None) -> list[str]:
     listing = git_run(git, CORE_ROOT, "ls-tree", "-r", "-z", sha).stdout.decode("utf-8")
     kept = []
     for entry in listing.split("\0"):
@@ -82,11 +82,19 @@ def list_kept_paths(git: str, sha: str) -> list[str]:
         mode, kind, _ = meta.split(" ")
         if path.split("/", 1)[0] == EXCLUDED_FIRST_SEGMENT:
             continue
+        # WHY the filter comes before the mode check: a file the caller did not select is never copied, so its mode is not this run business.
+        # WHY a folder entry matches by whole path segment: `core/rules` selects core/rules/ai.ts but never core/rules-old/x.ts.
+        if only is not None and not any(path == want or path.startswith(want + "/") for want in only):
+            continue
         # WHY refuse anything but a plain blob: the copy is write_bytes, which reproduces neither modes nor symlinks nor submodules;
         # refusing before any write keeps the consumer folder untouched.
         if mode != REGULAR_FILE_MODE or kind != "blob":
             sys.exit(f"vendor_into: {path} is mode {mode}; only regular files are vendored")
         kept.append(path)
+    # WHY an --only entry that selects nothing is an error: a typo would otherwise vendor fewer files and still write a pin that looks complete.
+    for want in only or []:
+        if not any(path == want or path.startswith(want + "/") for path in kept):
+            sys.exit(f"vendor_into: --only {want} matches no vendored file in this ref")
     return sorted(kept)
 
 
@@ -118,7 +126,7 @@ def delete_stale(target: Path, stale: list[str]) -> int:
     return deleted
 
 
-def vendor(into_arg: str, dir_arg: str, ref: str) -> int:
+def vendor(into_arg: str, dir_arg: str, ref: str, only: list[str] | None = None) -> int:
     # WHY shutil.which: bandit B607 flags a bare program name; no git on PATH is a hard error, never a partial run.
     git = shutil.which("git")
     if git is None:
@@ -133,7 +141,7 @@ def vendor(into_arg: str, dir_arg: str, ref: str) -> int:
     # WHY a tag is recorded only when the ref is one: a raw sha or branch name has no tag to record.
     is_tag = git_run(git, CORE_ROOT, "rev-parse", "--verify", "--quiet", f"refs/tags/{ref}", check=False).returncode == 0
     print(f"vendor_into: {ref} -> {full}" + (f" (tag {ref})" if is_tag else ""))
-    rels = list_kept_paths(git, full)
+    rels = list_kept_paths(git, full, only)
     previous = previous_pin_files(target)
     # WHY fetch every blob before writing: one failing git call must leave the consumer folder untouched.
     fetched = {rel: git_run(git, CORE_ROOT, "show", f"{full}:{rel}").stdout for rel in rels}
@@ -162,11 +170,12 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--into", required=True, help="consumer plugin root (an existing git work tree)")
     parser.add_argument("--dir", required=True, help="folder inside --into that receives the vendored files")
     parser.add_argument("--ref", required=True, help="secrets-shield-core tag or commit to vendor")
+    parser.add_argument("--only", action="append", help="vendor only this file or folder (repeatable); without it every tracked file except tools/ is vendored")
     args = parser.parse_args(argv)
     # WHY a one-line error for a failed or timed-out git call: an unknown ref is a user mistake, not a crash, and a traceback hides the git message.
     # Every such failure happens before the first write (rev-parse, ls-tree, show of every blob), so exiting here leaves the consumer untouched.
     try:
-        return vendor(args.into, args.dir, args.ref)
+        return vendor(args.into, args.dir, args.ref, args.only)
     except subprocess.CalledProcessError as error:
         detail = error.stderr.decode("utf-8", "replace").strip()
         sys.exit(f"vendor_into: git failed with exit {error.returncode}: {detail}")
