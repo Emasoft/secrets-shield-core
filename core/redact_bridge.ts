@@ -6,12 +6,14 @@
 //   {"op": "both", "t": s, "homes": [...]}     -> redactText(s) first (the old plain walks, then the strings of each line that still is a JSON object or array read as redactJsonLine reads them), then redactHome on its output
 //   {"op": "jsonl", "t": s, "homes": [...]}    -> redactJsonLine(s) first (a secret behind a JSON escape too; a line that is not JSON goes through redact), then redactHome on each decoded string of its output (on the whole text when it is not JSON); the line stays valid JSON when it was
 //   {"op": "all", "t": s, "homes": [...], "passes": [...]} -> redactAll(s, homes, passes): every pass of the pipeline (pipeline.ts) in its own order; "passes" is optional (absent = all four) and, when present, a non-empty array of "secrets", "cards", "email", "home"
+//   {"op": "ansi", "t": s}                     -> redactAnsi(s): terminal output with escape codes; each on-screen character of a secret becomes "*" and nothing moves
 // Response {"t": <redacted text>, "h": {<kind>: <count>}}; for "both", "jsonl" and "all" the counts of the passes are merged.
 // Any failure: ONE line {"error": "<fixed text>"}, exit 2. Nothing else is ever written to stdout.
 //
 // WHY the input is read as a byte stream and split on "\n" here, not with `for await (const line of console)`: one line is a whole transcript record, which can be several MB, and the line reader is not meant for that.
 // WHY every error message is fixed text and never the exception own message: JSON.parse quotes a fragment of the input in its message, and that message could carry a secret to the caller. The caller must fail closed on an error line (TRDD-TKQ274RE: a skipped redaction sends secrets out).
 
+import { redactAnsi } from "./ansi.ts"
 import { redactHome } from "./home.ts"
 import { addHits, mapJsonLineStrings, redact, redactJsonLine, redactText, type Hits } from "./patterns.ts"
 import { ALL_PASSES, isPass, redactAll, type Pass } from "./pipeline.ts"
@@ -46,16 +48,21 @@ const handle = async (line: string): Promise<void> => {
   const text = fields?.t
   if (typeof text !== "string") return fail("request has no string field t")
   const op = fields?.op
-  if (op !== undefined && op !== "home" && op !== "both" && op !== "jsonl" && op !== "all") return fail("unknown op")
+  if (op !== undefined && op !== "home" && op !== "both" && op !== "jsonl" && op !== "all" && op !== "ansi") return fail("unknown op")
   const homes = fields?.homes
-  if (op !== undefined && !(Array.isArray(homes) && homes.every((h) => typeof h === "string"))) return fail("homes is not an array of strings")
+  // "ansi" takes no homes: a home rewrite changes the length of the text, and this op must not move anything.
+  if (op !== undefined && op !== "ansi" && !(Array.isArray(homes) && homes.every((h) => typeof h === "string"))) return fail("homes is not an array of strings")
   // passes belongs to op "all" only: the other ops take no pass set and ignore the field, as they always ignored unknown fields. An empty array is refused: it would return the text unredacted.
   const rawPasses = fields?.passes
   if (op === "all" && rawPasses !== undefined && !(Array.isArray(rawPasses) && rawPasses.length > 0 && rawPasses.every(isPass))) return fail("passes is not a non-empty array of passes")
   let out: string
   const hits: Hits = {}
   try {
-    if (op === "all") {
+    if (op === "ansi") {
+      const r = redactAnsi(text)
+      out = r.text
+      addHits(hits, r.hits)
+    } else if (op === "all") {
       const passes = rawPasses === undefined ? ALL_PASSES : new Set<Pass>(rawPasses as Pass[])
       const r = redactAll(text, homes as string[], passes)
       out = r.text

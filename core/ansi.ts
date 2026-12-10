@@ -159,7 +159,8 @@ function paint(text: string, at: number[], hidden: Uint8Array): string {
  * `text` (terminal output with ANSI escape codes) with each character of a secret that shows on screen replaced by `*`,
  * one per column. Every escape sequence comes back byte for byte, a link address, a window title and a clipboard payload
  * included, so a secret inside one of those stays in the output.
- * `hits` counts the secrets by kind. The kind `ansi-unlocated` means a secret was found and its place was not: every
+ * `hits` counts the secrets by kind (it can count low when a menu and a plain line hold different secrets of one kind;
+ * what is masked does not depend on the count). The kind `ansi-unlocated` means a secret was found and its place was not: every
  * visible character is then masked.
  */
 export function redactAnsi(text: string): { text: string; hits: Hits } {

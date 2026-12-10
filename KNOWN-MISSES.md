@@ -423,3 +423,19 @@ Shape: a bare session name with a shorter value, or one without upper case, such
 Hidden instead: the same name with a 40-character key-shaped value, and any value under a name with `session_key` in it.
 Card: none
 Test: KNOWN MISS session-name-with-ordinary-value: a bare session name with a lowercase hex value is not hidden, with a long key-shaped value it is
+
+## ansi-hidden-payload
+
+Reason: (c) a deliberate scope of redactAnsi (core/ansi.ts): its output is printed again, and the owner requires every escape sequence, embedded links included, to come back unchanged.
+Shape: a secret inside an escape sequence: a link address, a window title, a clipboard write.
+Hidden instead: the same secret as visible text, also as the text of a link.
+Card: none
+Test: KNOWN MISS ansi-hidden-payload: a secret inside a link address or a window title stays in the output
+
+## ansi-drawn-in-pieces
+
+Reason: (c) a bound of redactAnsi (core/ansi.ts): it reads text in the order it is written, with a break at each cursor move, and does not emulate a screen.
+Shape: one secret written in two pieces with a cursor move between them, also when the pieces end up side by side on screen.
+Hidden instead: the same secret written in one piece, also when colour codes cut it.
+Card: none
+Test: KNOWN MISS ansi-drawn-in-pieces: a token drawn in two pieces by a cursor move is not found, the same token in one piece is

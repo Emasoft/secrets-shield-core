@@ -20,6 +20,7 @@ const requests = [
   JSON.stringify({ op: 'both', t: `${token} /Users/someone/x`, homes: ['/Users/someone'] }),
   JSON.stringify({ op: 'jsonl', t: JSON.stringify({ k: `tok ${token}` }), homes: [] }),
   JSON.stringify({ op: 'all', t: `${token}`, homes: [], passes: ['secrets'] }),
+  JSON.stringify({ op: 'ansi', t: `\u001b[31m${token}\u001b[0m` }),
 ]
 
 describe('redact_bridge: the same bytes under bun and, built, under node', () => {
@@ -32,6 +33,7 @@ describe('redact_bridge: the same bytes under bun and, built, under node', () =>
     expect(lines.length).toBe(requests.length)
     expect(done.out.includes(token)).toBe(false)
     expect(JSON.parse(lines[0] ?? '{}').h).toEqual({ 'github-token': 1 })
+    expect(JSON.parse(lines[5] ?? '{}')).toEqual({ t: `\u001b[31m${'*'.repeat(token.length)}\u001b[0m`, h: { 'github-token': 1 } })
   })
   test('the last line needs no final newline, and a bad line gives one fixed error line and exit 2', async () => {
     const noNewline = await run(['bun', BRIDGE], requests[0] ?? '')
