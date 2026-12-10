@@ -41,6 +41,13 @@ describe('redactAnsi: only the characters of a secret change', () => {
     masked(secret => j('| ', name, ': ', secret, ' |'), value, 'assignment')
   })
 
+  test('a box drawn with the line-drawing character set, as a curses menu draws it, keeps its letters and loses the value', () => {
+    const bar = j(ESC, '(0', 'x', ESC, '(B')
+    masked(secret => j(csi('7;11H'), bar, ' ', sgr('4'), name, ': ', sgr('32'), secret, csi('7;54H'), bar), value, 'assignment')
+    const shifted = j(String.fromCharCode(14), 'x', String.fromCharCode(15))
+    masked(secret => j(ESC, ')0', shifted, ' ', name, ': ', secret, ' ', shifted), value, 'assignment')
+  })
+
   test('a menu drawn with cursor moves is masked in place', () => {
     masked(secret => j(csi('2J'), csi('3;5H'), 'Settings', csi('4;5H'), name, ': ', secret, csi('5;5H'), 'Quit'), value, 'assignment')
   })
@@ -83,6 +90,10 @@ describe('redactAnsi: only the characters of a secret change', () => {
 
   test('an escape sequence with no end does not hide the text after it from the scan', () => {
     masked(secret => j(ESC, ']0;cut off\n', secret), token, 'github-token')
+  })
+
+  test('text after an 8-bit string opener is still scanned', () => {
+    masked(secret => j(String.fromCharCode(0x9d), '0;', secret, BEL), token, 'github-token')
   })
 
   test('KNOWN MISS ansi-hidden-payload: a secret inside a link address or a window title stays in the output', () => {

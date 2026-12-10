@@ -9,12 +9,14 @@ import { MARK_BODY, redact, type Hits } from './patterns'
 // One escape sequence or control character. In order: CSI (colours, cursor moves, erase); the string sequences that end
 // in BEL or ST (OSC: links, titles, clipboard; DCS, SOS, PM, APC); every other escape; a lone control character. Tab,
 // line feed and carriage return are text.
+// WHY the 8-bit openers of those string sequences are not read as openers: a terminal in UTF-8 mode may print what follows
+// them, and text read as a sequence is never scanned. Each is only a control character here.
 // WHY a string sequence with no end matches only its two opening bytes (by the third part): the text after it is then
 // still read, so a cut stream cannot hide a secret from the scan.
 const SEQUENCE = new RegExp(
   [
     String.raw`(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]`,
-    String.raw`(?:\x1b[\]PX^_]|[\x90\x98\x9d-\x9f])[^\x07\x1b\x90\x98\x9b-\x9f\r\n]*(?:\x07|\x9c|\x1b\\)`,
+    String.raw`\x1b[\]PX^_][^\x07\x1b\x9c\r\n]*(?:\x07|\x9c|\x1b\\)`,
     String.raw`\x1b[ -/]*[0-~]`,
     String.raw`[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]`,
   ].join('|'),
@@ -43,17 +45,36 @@ function readScreen(text: string): Screen {
   const split: string[] = []
   const at: number[] = []
   let done = 0
+  // The DEC line-drawing set: a program draws a box by switching to it (`ESC ( 0`, or `ESC ) 0` and shift out) and writing
+  // letters that show as lines; a curses menu does this. Such a letter is a border: it ends a line and is never masked.
+  const sets = ['B', 'B']
+  let active = 0
   const show = (end: number): void => {
     if (end <= done) return
-    const piece = text.slice(done, end)
-    joined.push(piece)
-    split.push(piece.replace(BORDERS, '\n'))
-    for (let i = done; i < end; i++) at.push(i)
+    if (sets[active] !== '0') {
+      const piece = text.slice(done, end)
+      joined.push(piece)
+      split.push(piece.replace(BORDERS, '\n'))
+      for (let i = done; i < end; i++) at.push(i)
+      return
+    }
+    for (let i = done; i < end; i++) {
+      const char = text.charAt(i)
+      const line = char >= '`' && char <= '~'
+      joined.push(line ? ' ' : char)
+      split.push(line ? '\n' : char.replace(BORDERS, '\n'))
+      at.push(line ? -1 : i)
+    }
   }
   for (const match of text.matchAll(SEQUENCE)) {
     show(match.index)
-    done = match.index + match[0].length
-    const gap = cursorGap(match[0])
+    const sequence = match[0]
+    done = match.index + sequence.length
+    if (sequence === '\x0e') active = 1
+    else if (sequence === '\x0f') active = 0
+    else if (sequence.length === 3 && sequence.startsWith('\x1b(')) sets[0] = sequence.charAt(2)
+    else if (sequence.length === 3 && sequence.startsWith('\x1b)')) sets[1] = sequence.charAt(2)
+    const gap = cursorGap(sequence)
     if (gap !== '') {
       joined.push(gap)
       split.push('\n')
