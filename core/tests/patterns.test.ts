@@ -2925,3 +2925,130 @@ describe('an escape pair counts as one character of a quoted value', () => {
     expect(done.hits).toEqual({ 'private-key': 1 })
   })
 })
+
+// WHY this block (TRDD-0UVFDPQP, janitor issue 383, core issue 7; spec design/specs/INLINE-1-spec.md): redactAssignments reads a secret-name assignment only when it opens the line, so a mid-line one stayed visible.
+// Every positive asserts the exact output (the value replaced by the assignment mark, name, separator and quotes kept) and every value is built at run time with fake() or hex().
+describe('mid-line secret-name assignments and long flags are hidden, and their negatives stay whole', () => {
+  const hidden = (frame: (v: string) => string, v: string): void => {
+    expect(redact(frame(v)).text).toBe(frame(ASSIGNED))
+  }
+  const whole = (line: string): void => {
+    const done = redact(line)
+    expect(done.text).toBe(line)
+    expect(done.hits).toEqual({})
+  }
+
+  test('the 8 shapes of the former KNOWN DEFECT TRDD-0UVFDPQP test are hidden', () => {
+    const shapes: Array<[string, (v: string) => string]> = [
+      ['long flag with an equals sign', v => `--password=${v}`],
+      ['long flag with a space', v => `--password ${v}`],
+      ['environment prefix after other words', v => `sudo API_KEY=${v} node app.js`],
+      ['environment prefix after a semicolon', v => `cd app; API_KEY=${v} node app.js`],
+      ['assignment after text and a colon', v => `config: api_key=${v}`],
+      ['quoted assignment after text', v => `set token="${v}" now`],
+      ['two assignments on one line', v => `user=bob password=${v}`],
+      ['inside a JSON string', v => JSON.stringify({ text: `sudo API_KEY=${v} node app.js` })],
+    ]
+    for (const [label, frame] of shapes) {
+      const v = fake(18)
+      expect(redact(frame(v)).text, label).toBe(frame(ASSIGNED))
+    }
+  })
+
+  test('long flags and mid-line assignments, exact output', () => {
+    hidden(v => `mysql -u root --password=${v} app`, fake(14))
+    hidden(v => `mysql -u root --password ${v} app`, fake(14))
+    hidden(v => `mysql -u root --password '${v}' app`, fake(16))
+    hidden(v => `tool --api-key=${v} run`, hex(32, 3))
+    hidden(v => `tool --token ${v} run`, hex(32, 5))
+    hidden(v => `tool --secret ${v} run`, fake(36))
+    hidden(v => `cd app; DB_PASSWORD=${v} npm start`, fake(14))
+    hidden(v => `echo user=bob password=${v}`, fake(14))
+    hidden(v => `password=${v} end`, fake(14))
+  })
+
+  test('a glued or extra password name is hidden: PGPASSWORD, SSHPASS', () => {
+    hidden(v => `PGPASSWORD=${v} psql -h db app`, fake(14))
+    hidden(v => `PGPASSWORD=${v}`, fake(14))
+    hidden(v => `export PGPASSWORD=${v}`, fake(14))
+    hidden(v => `{"PGPASSWORD": "${v}"}`, fake(14))
+    hidden(v => `SSHPASS=${v} sshpass -e ssh host`, fake(14))
+  })
+
+  test('a YAML-style pair in a quoted string and an API key header', () => {
+    hidden(v => `echo "db: {user: app, password: ${v}}" > cfg.yml`, fake(14))
+    hidden(v => `curl -H "X-Api-Key: ${v}" https://api.example.com`, hex(32, 7))
+  })
+
+  test('a bare session is hidden only with a key-shaped value', () => {
+    hidden(v => `session=${v}`, fake(44))
+    whole('session=abc123def456')
+    whole('session=default')
+    whole('SESSION_DRIVER=redis')
+  })
+
+  test('a quoted bearer value is hidden as bearer-token', () => {
+    const v = fake(36)
+    const done = redact(`Authorization: Bearer "${v}"`)
+    expect(done.text).toBe(`Authorization: Bearer "${mark('bearer-token')}"`)
+    expect(done.hits['bearer-token']).toBe(1)
+  })
+
+  test('negatives stay unchanged', () => {
+    const pw = fake(14)
+    for (const line of [
+      'f(password=some_long_identifier)',
+      'token=fetchToken2(x)',
+      'if password == secretValue1',
+      'password: string',
+      '--password',
+      '--password -v',
+      '--token $TOKEN',
+      'password=${DB_PASS}',
+      'max_tokens=4096',
+      'tokenizer=abc123def',
+      '--password=changeme',
+      '--private-key ~/.ssh/id_ed25519',
+      '--tls-private-key /etc/x/key2.pem',
+      '--secret ./secret2.txt',
+      `--password-stdin ${pw}`,
+      `--no-password ${fake(16)}`,
+      '{"sshpass": "1.10-1"}',
+    ]) whole(line)
+  })
+
+  test('a value that holds a marker is left, and keeps its marker kind and count', () => {
+    const token = j('eyJ', 'hbGciOiJIUzI1NiJ9', '.', 'eyJ', 'zdWIiOiIxMjM0NTY3ODkwIn0', '.', 'dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U')
+    // WHY the hyphen: the jwt rule starts at a word edge, so it hides the token (before the mid-line pass) only when a non-word character comes first; the rest of the quoted value, `xyzabc12-`, would pass looksSecret alone.
+    const done = redact(`echo password="xyzabc12-${token}" ok`)
+    expect(done.text).toBe(`echo password="xyzabc12-${mark('jwt')}" ok`)
+    expect(done.hits).toEqual({ jwt: 1 })
+  })
+
+  test('an identifier-shaped value is hidden but never propagated to its other copies', () => {
+    const id = j('item2', 'Token0')
+    const done = redact(`cd app; API_KEY=${id} ok; echo ${id}`)
+    expect(done.text).toBe(`cd app; API_KEY=${ASSIGNED} ok; echo ${id}`)
+    expect(done.hits).toEqual({ assignment: 1 })
+  })
+
+  // WHY the timing tails (spec section C): each failing tail makes one pass retry from many starting points. measureLinear takes the minimum of interleaved runs, so host load only adds time; a failure is rerun, never loosened.
+  describe('the new scans are linear up to 256 KB', () => {
+    const tails: Array<[string, (n: number) => string]> = [
+      ['a repeated', n => 'a'.repeat(n)],
+      ['password=" then a repeated (unclosed quote)', n => 'password="' + 'a'.repeat(n)],
+      ['--password repeated', n => '--password '.repeat(Math.floor(n / 11))],
+      ['x password= repeated', n => 'x password='.repeat(Math.floor(n / 11))],
+      ['"a repeated', n => '"a'.repeat(Math.floor(n / 2))],
+    ]
+    for (const [label, make] of tails) {
+      test(`${label}: 256 KB under 100 ms and 256 KB over 32 KB at most 12 times`, { timeoutMs: 120000 }, () => {
+        const t = measureLinear((text) => redact(text).text.length, make, 32 * 1024, 256 * 1024)
+        expect(t.verdict, `${label}: ratio ${t.ratio.toFixed(2)}, ${t.small.toFixed(2)} ms at ${t.smallSize}, ${t.big.toFixed(2)} ms at ${t.bigSize}`).toBe('linear')
+        expect(t.ratio).toBeLessThanOrEqual(12)
+        const big = make(256 * 1024)
+        expect(minMs(() => redact(big).text.length, 3).ms).toBeLessThan(100)
+      })
+    }
+  })
+})

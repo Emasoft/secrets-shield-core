@@ -426,21 +426,29 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     check('the lower-case value is hidden', hiddenAs(`create_cookie(name='_gitlab_session', value='${upper.toLowerCase()}')`, upper.toLowerCase(), 'gitlab-session-cookie'))
   })
 
-  // WHY: redactAssignments (patterns.ts:533) anchors its line regex to the whole line, so a secret-name assignment is read only when it opens the line. This test is red the day TRDD-0UVFDPQP lands a mid-line pass: then move each shape below to a positive test in patterns.test.ts and delete the entry of ../KNOWN-MISSES.md in the SAME commit.
-  test('KNOWN DEFECT TRDD-0UVFDPQP assignment-after-text-on-the-same-line: a secret-name assignment after other text on the same line is not hidden, as the whole line it is', () => {
-    const control = fake('Hq7Wz3KfRm9XtLb2Vn')
-    check('the whole-line form is hidden', hidden(`password=${control}`, control))
-    const shapes: Array<[string, string, (v: string) => string]> = [
-      ['long flag with an equals sign', fake('Pd4Nv8YcJs2Gx6QwUa'), v => `--password=${v}`],
-      ['long flag with a space', fake('Rt5Lm9ZbKc3Hv7XdEf'), v => `--password ${v}`],
-      ['environment prefix after other words', fake('Wn6Bq2TsGh8Yp4MjCx'), v => `sudo API_KEY=${v} node app.js`],
-      ['environment prefix after a semicolon', fake('Vk3Dz7NrLu5Fa9SeHb'), v => `cd app; API_KEY=${v} node app.js`],
-      ['assignment after text and a colon', fake('Xj8Gc4PwQm2Ty6BnKs'), v => `config: api_key=${v}`],
-      ['quoted assignment after text', fake('Zf2Hs6VdRb9Lk4NtWe'), v => `set token="${v}" now`],
-      ['two assignments on one line', fake('Cm7Ya3QjXp5Ug8DrBv'), v => `user=bob password=${v}`],
-      ['inside a JSON string', fake('Ls9Ke5WhTn2Zc7FvMa'), v => JSON.stringify({ text: `sudo API_KEY=${v} node app.js` })],
-    ]
-    for (const [label, value, frame] of shapes) check(`${label} stays visible`, shown(frame(value), value))
+  // WHY (TRDD-0UVFDPQP, spec design/specs/INLINE-1-spec.md): the mid-line pass of patterns.ts (redactInlineAssignments) reads a secret-name assignment after other text, and these three limits are accepted (kind c). Each test is red the day its limit is lifted: then turn it into a positive test in patterns.test.ts and delete its entry of ../KNOWN-MISSES.md in the SAME commit.
+  test('KNOWN MISS inline-value-cut-at-terminator: an unquoted mid-line value ends at its first whitespace, quote, backslash or one of ; & | < > ( ) { } [ ] , # so a value holding one is hidden only up to it, or not at all when that prefix is not secret-shaped', () => {
+    const head = fake('Qm4Rt8Wz2Kd6Hs')
+    const rest = fake('Bn7Lc3Vx9Pj5Gf')
+    check('the part before the terminator is hidden', hidden(`cd app; DB_PASSWORD=${head};${rest} npm start`, head))
+    expect(shown(`cd app; DB_PASSWORD=${head};${rest} npm start`, rest)).toBe(true)
+    const tail = fake('Hc5Dw9Ln3Rv7Zt')
+    expect(shown(`cd app; API_KEY=ab;${tail} run`, `ab;${tail}`)).toBe(true)
+  })
+
+  test('KNOWN MISS inline-identifier-without-digit: an unquoted mid-line value of letters and underscores with no digit is read as a variable name and not hidden, the same value with a digit is', () => {
+    const word = fake('QwErTyUiOpAsDfGhJkLz')
+    expect(/^[A-Za-z]+$/.test(word)).toBe(true)
+    expect(shown(`echo API_KEY=${word}`, word)).toBe(true)
+    const withDigit = fake('QwErTyUiOpAsDfGhJk12')
+    check('the same shape with a digit is hidden', hidden(`echo API_KEY=${withDigit}`, withDigit))
+  })
+
+  test('KNOWN MISS inline-spaced-equals: a mid-line name = value with spaces around the equals sign is code, not read, so it is not hidden; the same pair with no spaces is', () => {
+    const spaced = fake('Zr5Tn8Wq2Kd7Hs')
+    expect(shown(`if ok: x.password = ${spaced}`, spaced)).toBe(true)
+    const tight = fake('Mv6Gb3Xc9Lp4Jf')
+    check('the same pair with no spaces is hidden', hidden(`if ok: x.password=${tight}`, tight))
   })
 })
 

@@ -169,10 +169,10 @@ function outcomeOf(units: string[], out: string): Outcome {
   return windowed ? 'partly left' : 'removed'
 }
 
-// KNOWN MISSES, not a guarantee: the cells the function leaves whole, as measured (8 of 134 cases); plain-text redact() leaves the same text whole, so the transcript lane inherits the gap, it is not closed here. name-assignment: the assignment pass is anchored to a line start, so a `password=<value>` right after an escaped newline
-// (forms 2n, C) or at the start of a JSON string (7b) is hidden, and one after other text on the same line is not (forms 1, 2t, 3, 5a, 5b, 5c, 7), exactly as in plain text. bearer-token form 3:
-// `Bearer "<value>"` with a quote between the word and the value is not hidden in plain text either (the rule has no room for a quote). A fix turns the cell red: move it out of this list.
-const LEFT_WHOLE = new Set(['name-assignment|1', 'name-assignment|2t', 'name-assignment|3', 'name-assignment|5a', 'name-assignment|5b', 'name-assignment|5c', 'name-assignment|7', 'bearer-token|3'])
+// The cells the function leaves whole: none since TRDD-0UVFDPQP (INLINE-1, core issue 7). They were 8 of 134 cases, "pinned miss now fixed": name-assignment forms 1, 2t, 3, 5a, 5b, 5c, 7 (a `password=<value>` after other text on the same line, which the line-anchored pass did not read) are hidden by the mid-line pass,
+// and bearer-token form 3 (`Bearer "<value>"`, a quote between the word and the value) is hidden by the quoted-bearer rule of that pass. A cell that turns "fully left" again is a regression: add it back to this list only with a card.
+// (The set stays so that a future accepted miss has its place; plain-text redact() and this function leave the same cells whole.)
+const LEFT_WHOLE = new Set<string>()
 
 const SEEDS = ['a', 'b', 'c']
 
@@ -305,14 +305,15 @@ describe('redactJsonLine spreads a hidden value to its copies in the same line',
     }
   })
 
-  test('a name-assignment right after an escaped newline is hidden, and its copy mid-line with it; one mid-line alone is not (state of the rule: anchored to a line start)', () => {
+  test('a name-assignment right after an escaped newline is hidden, and its copy mid-line with it; one mid-line alone is hidden too (the mid-line pass of TRDD-0UVFDPQP)', () => {
     for (const seed of SEEDS) {
       const value = kindNamed(seed, 'name-assignment').s
       expect(propagates(value)).toBe(true)
       const both = redactJsonLine(JSON.stringify({ text: `first: password=${value}\ndone\npassword=${value}` }))
       expect(viewsOf(both.text).includes(value)).toBe(false)
       const alone = redactJsonLine(JSON.stringify({ text: `first: password=${value}` }))
-      expect(viewsOf(alone.text).includes(value)).toBe(true)
+      // pinned miss now fixed (TRDD-0UVFDPQP): the mid-line pass hides a secret-name assignment after other text on its line, so the value alone is hidden too.
+      expect(viewsOf(alone.text).includes(value)).toBe(false)
     }
   })
 })

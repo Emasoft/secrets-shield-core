@@ -400,13 +400,29 @@ Hidden instead: the same address with a last label of letters only (hidden whole
 Card: none
 Test: KNOWN MISS email-domain-tail-after-letter-run: the digits, or the hyphen and digits, after the leading letters of the last label stay visible, a last label of letters is hidden whole
 
-## assignment-after-text-on-the-same-line
+## inline-value-cut-at-terminator
 
-Reason: (d) an open defect: the line pass of redactAssignments (hooks/secret-shield/patterns.ts:533) was written for .env, shell, YAML and TOML lines, and its regex is anchored to the whole line (^ and $ with the m flag), so a secret-name assignment is hidden only when it opens the line (after an optional export, a declaration word or a quote). After other text on the same line it is not read. A pass for the middle of a line needs a false-match measurement first (old against new on the plugin cache and the code tree, a sample of the new hits read, the time at 256 KB against the 100 ms limit), planned on TRDD-0UVFDPQP. Given up: a real password, token or key written in a command line, in prose after a colon or in a JSON string stays visible, in plain text and in transcript lines (redactJsonLine inherits it: 7 of the 8 whole cells of its table).
-Shape: a secret-name assignment after other text on its line: a CLI long flag with an equals sign (--password=<value>) or with a space (--password <value>), an environment prefix after other words (sudo API_KEY=<value> node app.js) or after a semicolon, an assignment after text and a colon (config: api_key=<value>), a quoted assignment after text (set token="<value>" now), two assignments on one line (user=bob password=<value>), and the same text inside a JSON string.
-Hidden instead: the same assignment as the whole line (password=<value>), and a JSON pair with the name as its key.
+Reason: (c) a bound kept on purpose: the unquoted value class of the mid-line pass (core/patterns.ts:653, INLINE_NAME_VALUE, and :655 for flags) stops at whitespace, a quote, a backslash and ; & | < > ( ) { } [ ] , #, because those characters end a value in shell, YAML flow and JSON text, and a longer class would swallow the next word, the closing bracket or the next pair of the line. TRDD-0UVFDPQP (INLINE-1 spec B1).
+Shape: an unquoted mid-line value that holds one of those characters, for example cd app; DB_PASSWORD=<part>;<rest> npm start.
+Hidden instead: the part before the terminator when it looks like a secret (at least 6 characters with a digit, or at least 16); the whole value when it is quoted.
 Card: TRDD-0UVFDPQP
-Test: KNOWN DEFECT TRDD-0UVFDPQP assignment-after-text-on-the-same-line: a secret-name assignment after other text on the same line is not hidden, as the whole line it is
+Test: KNOWN MISS inline-value-cut-at-terminator: an unquoted mid-line value ends at its first whitespace, quote, backslash or one of ; & | < > ( ) { } [ ] , # so a value holding one is hidden only up to it, or not at all when that prefix is not secret-shaped
+
+## inline-identifier-without-digit
+
+Reason: (c) a false-positive trade-off cited at core/patterns.ts:686 (gate 4 of inlineHides): an unquoted mid-line value that is an identifier (letters and underscores) with no digit is read as a variable name, because f(password=some_long_identifier) and password=getPassword are code far more often than secrets. No false-match count was measured for the opposite choice. TRDD-0UVFDPQP (INLINE-1 spec B, gate 4).
+Shape: an unquoted mid-line value of 16 or more letters and underscores with no digit, for example echo API_KEY=<letters only>.
+Hidden instead: the same shape with a digit in it (hidden, and not copied to other places: an identifier-shaped value is never propagated), and the same value as a whole line (the line pass of redactAssignments reads it).
+Card: TRDD-0UVFDPQP
+Test: KNOWN MISS inline-identifier-without-digit: an unquoted mid-line value of letters and underscores with no digit is read as a variable name and not hidden, the same value with a digit is
+
+## inline-spaced-equals
+
+Reason: (c) a deliberate scope: the separator of the mid-line pass is = with no whitespace on either side, or a colon (core/patterns.ts:653), because a mid-line name = value with spaces is almost always code (a comparison, a default argument, an assignment in a source file) and was not measured for false matches. TRDD-0UVFDPQP (INLINE-1 spec B1).
+Shape: a mid-line secret-name pair with spaces around the equals sign, for example if ok: x.password = <value>.
+Hidden instead: the same pair with no spaces, and the spaced pair as a whole line (the line pass reads it).
+Card: TRDD-0UVFDPQP
+Test: KNOWN MISS inline-spaced-equals: a mid-line name = value with spaces around the equals sign is code, not read, so it is not hidden; the same pair with no spaces is
 
 ## url-user-token-not-key-shaped
 
@@ -455,3 +471,12 @@ Shape: a value written in the line-drawing set that uses at most three different
 Hidden instead: the same value in plain text, and a drawn value of four or more different letters.
 Card: none
 Test: KNOWN MISS ansi-few-symbols: a value of at most three different drawing letters inside a finished drawing is not found, four are
+
+
+## inline-code-shape
+
+Reason: (a) without these exceptions the mid-line pass hides ordinary code and prose: of 41 lines it changed on 6267 real files, 14 were a test label, a fetch option, a type name, a file name, a version or a template (secrets-shield-core#7).
+Shape: in the middle of a line, a value after the label PASS with a colon; include, omit or same-origin under credentials; an unquoted word of letters that starts with a capital and ends in a question mark; a backticked file name, dotted version number or text holding a ${ placeholder.
+Hidden instead: PASS with an equals sign, any other value in those places, and the same pair as a whole line when the line pass accepts it.
+Card: none
+Test: KNOWN MISS inline-code-shape: a mid-line secret shaped like a label, an optional type or a dotted version is not hidden

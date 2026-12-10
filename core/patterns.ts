@@ -645,6 +645,85 @@ function redactConnectionStrings(text: string, hits: Hits, found: Map<string, st
   })
 }
 
+// WHY this pass exists (TRDD-0UVFDPQP, janitor issue 383, core issue 7): redactAssignments anchors its line regex to the whole line, so `cd app; DB_PASSWORD=...`, `mysql --password ...`
+// and `echo user=bob password=...` left the secret visible. This pass reads a secret-name assignment anywhere in a line. The value classes below are single character classes and no
+// quantified group holds a quantifier (the skillaudit REGEX_DOS rule blocks the release of every plugin that vendors this core). \x22 is a double quote, \x27 a single quote, \x60 a backtick, \x5c a backslash.
+// The boundary before a name is a negative lookbehind: start of text, a line break, whitespace, or one of ; | ( { [ , and the three quotes; NOT after & ? / . - $ : = @ # (the URL query forms are increment 2).
+// Group 1 is everything before the value, group 2 the name, groups 3 to 5 a double-, single- or backtick-quoted value, group 6 an unquoted value. An unquoted value ends at whitespace, a quote, a backslash or one of ; & | < > ( ) { } [ ] , #.
+const INLINE_NAME_VALUE = /(?<![^\s;|({\[,\x22\x27\x60])(([A-Za-z_][A-Za-z0-9_.-]*)(?:=|:[ \t]*))(?:\x22([^\x22\x5c\r\n]+)\x22|\x27([^\x27\x5c\r\n]+)\x27|\x60([^\x60\x5c\r\n]+)\x60|([^\s\x22\x27\x60\x5c;&|<>(){}\[\],#]+))/g
+// Long CLI flags: `--password=<v>` and `--password <v>` (the space form never takes a value that starts with `-`, so `--password -v` is a flag followed by a flag). The `--` sits at the start, after whitespace or after a quote.
+const INLINE_LONG_FLAG = /(?<![^\s\x22\x27\x60])(--([A-Za-z][A-Za-z0-9_-]*)(?:=|[ \t]+(?!-)))(?:\x22([^\x22\x5c\r\n]+)\x22|\x27([^\x27\x5c\r\n]+)\x27|\x60([^\x60\x5c\r\n]+)\x60|([^\s\x22\x27\x60\x5c;&|<>(){}\[\],#]+))/g
+// A bearer value in quotes (`Authorization: Bearer "<token>"`): the bearerToken and bearerBare rules take no quote, so a quoted token stayed visible (core issue 7). Group 2 is the token; a marker already there is skipped by applyRule.
+const BEARER_QUOTED: Rule = { kind: 'bearer-token', pattern: /\bBearer[ \t]+([\x22\x27])([A-Za-z0-9._~+/=-]{16,})\1/g, group: 2 }
+
+// WHY these four exceptions (secrets-shield-core#7): on 6267 real files the mid-line pass hid 14 values that are code or prose. Each is as narrow as the lines that showed it; what they leave visible is the entry inline-code-shape of ../KNOWN-MISSES.md.
+// They apply to this pass only: the line pass already hides the same pairs when they open a line, and that behaviour is released.
+const FILE_OR_VERSION = /^(?:[A-Za-z0-9_-]+\.(?:py|sh|js|mjs|cjs|ts|tsx|json|yml|yaml|toml|md|txt|rs|go|rb|swift)|v?\d+\.[\d.]*\d)$/
+function isCodeShape(prefix: string, name: string, value: string, quote: string): boolean {
+  // A test verdict label (`PASS: "PASS"`). `PASS=` is a variable and is still read.
+  if (prefix.startsWith('PASS:')) return true
+  // The credentials option of fetch takes these three words.
+  if (Object.is(name, 'credentials') && /^(?:include|omit|same-origin)$/.test(value)) return true
+  // An optional type in a signature (`token: ChangeToken?`).
+  if (Object.is(quote, '') && /^[A-Z][A-Za-z]*\?$/.test(value)) return true
+  return Object.is(quote, '`') && (FILE_OR_VERSION.test(value) || value.includes('${'))
+}
+
+/**
+ * The gates of an inline assignment, in this order (TRDD-0UVFDPQP INLINE-1 spec B and its amendments): the name says secret; a value that holds a marker is left (a token inside it was hidden first, as redactConnectionStrings does);
+ * a long flag that ends in `-stdin` or `_stdin` (`--password-stdin` reads the secret from stdin) or starts with `no-` (`--no-password`) is left; a value that starts with `=`, `>`, `~` or `:` is an operator (`==`, `=>`, `=~`, `:=`, `::`), not a value;
+ * an unquoted value followed at once by `(` or `[` is a call or an index (`token=fetchToken2(x)`); an unquoted identifier with no digit is a variable name (`f(password=some_long_identifier)`);
+ * gate 4b: a value that starts with `/`, `~` or `.`, or holds `/` and ends in an extension, is a path (`--private-key ~/.ssh/id_ed25519`, `--secret ./secret2.txt`); the value looks secret;
+ * a strong name (`session`, `STORAGE_KEY`) needs a key-shaped value. `next` is the character right after the match; `flag` is true for a long flag.
+ */
+function inlineHides(name: string, value: string, quoted: boolean, next: string, flag: boolean): boolean {
+  if (!isSecretName(name)) return false
+  if (value.replace(MARKS, '') !== value) return false
+  if (flag && (/[_-]stdin$/.test(name) || name.startsWith('no-'))) return false
+  if (/^[=>~:]/.test(value)) return false
+  if (!quoted) {
+    if (next === '(' || next === '[') return false
+    if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(value) && !/\d/.test(value)) return false
+  }
+  if (/^[\/~.]/.test(value) || (value.includes('/') && /\.[A-Za-z0-9]{1,8}$/.test(value))) return false
+  if (!looksSecret(value, quoted)) return false
+  return !(isStrongName(name) && !strongValue(value))
+}
+
+/**
+ * Hides the value of every match of `re` that inlineHides accepts (kind assignment). WHY an exec loop and not one replace (TRDD-0UVFDPQP): a match that is not hidden has already read
+ * its value, and that value can hold the assignment to hide (`config: api_key=<v>`, `run: "API_KEY=<v> npm start"`), so a rejected match resumes right after its name and separator, where the
+ * lookbehind of the next match still reads the original text. Every resume point is past the previous match start, so the loop ends.
+ * WHY an identifier-shaped value is hidden but never recorded in `found` (spec amendment 1): propagation would hide every copy of a code identifier such as `item2Token` across the whole text.
+ */
+function hideInline(text: string, re: RegExp, hits: Hits, found: Map<string, string>, flag: boolean): string {
+  re.lastIndex = 0
+  let out = ''
+  let last = 0
+  for (let m = re.exec(text); m !== null; m = re.exec(text)) {
+    const prefix = m[1] ?? ''
+    const quote = m[3] !== undefined ? '"' : m[4] !== undefined ? "'" : m[5] !== undefined ? '`' : ''
+    const value = m[3] ?? m[4] ?? m[5] ?? m[6] ?? ''
+    const end = m.index + m[0].length
+    const valueStart = m.index + prefix.length
+    if (!isCodeShape(prefix, m[2] ?? '', value, quote) && inlineHides(m[2] ?? '', value, !Object.is(quote, ''), text.charAt(end), flag)) {
+      hits.assignment = (hits.assignment ?? 0) + 1
+      if (propagates(value) && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) found.set(value, 'assignment')
+      out += text.slice(last, valueStart) + quote + mark('assignment') + quote
+      last = end
+    } else {
+      re.lastIndex = valueStart
+    }
+  }
+  return out + text.slice(last)
+}
+
+/** Mid-line secret-name assignments and long flags, and a quoted bearer value (TRDD-0UVFDPQP, janitor issue 383, core issue 7). The bearer class holds no `[`, so its value never holds a marker. */
+function redactInlineAssignments(text: string, hits: Hits, found: Map<string, string>): string {
+  const bearer = applyRule(text, BEARER_QUOTED, hits, found)
+  return hideInline(hideInline(bearer, INLINE_NAME_VALUE, hits, found, false), INLINE_LONG_FLAG, hits, found, true)
+}
+
 /** Every rule and pass over `text`, counting into `hits` and recording each hidden value that propagates() accepts in `found`. */
 function redactInto(text: string, hits: Hits, found: Map<string, string>): string {
   let out = text
@@ -654,6 +733,8 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>): strin
   out = redactUrlPasswords(out, hits, found)
   out = redactAssignments(out, hits, found)
   out = redactConnectionStrings(out, hits, found)
+  // WHY here (TRDD-0UVFDPQP, core issue 7): the mid-line assignments (`cd app; DB_PASSWORD=...`, `--password ...`) run after every pass that reads a whole line or a URL, so those keep their kinds, and before jwtWide, which must stay the last `out =` statement.
+  out = redactInlineAssignments(out, hits, found)
   // WHY jwtWide is the LAST pass and not a TOKENS entry (TRDD-6A3XW3VO): measured over 39072 contextual inputs (22 contexts x 8 tails x 222 tokens), jwtWide in
   // TOKENS regressed 10962 of them. It pre-empts the bearer-token rule and the assignment and connection-string passes (cookies and URL userinfo were unaffected): they then see a marker, not the
   // whole value, and leave the value's tail visible (an Authorization header holding `Bearer <jr-shape token>+/=xyz` became `Bearer [mark]+/=xyz`). As the last pass it only hides what
