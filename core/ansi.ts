@@ -1,0 +1,183 @@
+// Redaction of terminal output that holds ANSI escape codes. The output is printed again as it was (a menu, a popup, a
+// coloured log), so nothing is stripped and nothing moves: only the characters of a secret that show on screen are
+// replaced, each by as many `*` as the character takes columns.
+// WHY a function of its own and not a change to redact(): redact() writes a marker whose length is not the length of the
+// secret, which breaks a drawn layout, and consumers already depend on its output.
+
+import { MARK_BODY, redact, type Hits } from './patterns'
+
+// One escape sequence or control character. In order: CSI (colours, cursor moves, erase); the string sequences that end
+// in BEL or ST (OSC: links, titles, clipboard; DCS, SOS, PM, APC); every other escape; a lone control character. Tab,
+// line feed and carriage return are text.
+// WHY a string sequence with no end matches only its two opening bytes (by the third part): the text after it is then
+// still read, so a cut stream cannot hide a secret from the scan.
+const SEQUENCE = new RegExp(
+  [
+    String.raw`(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]`,
+    String.raw`(?:\x1b[\]PX^_]|[\x90\x98\x9d-\x9f])[^\x07\x1b\x90\x98\x9b-\x9f\r\n]*(?:\x07|\x9c|\x1b\\)`,
+    String.raw`\x1b[ -/]*[0-~]`,
+    String.raw`[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]`,
+  ].join('|'),
+  'g',
+)
+
+/** What a sequence does to the reading order: '' when the text goes on where it was, ' ' when the cursor may move along its row, '\n' when it leaves the row. */
+function cursorGap(sequence: string): '' | ' ' | '\n' {
+  if (sequence.startsWith('\x1b[') || sequence.startsWith('\x9b')) {
+    const final = sequence.charAt(sequence.length - 1)
+    if ('ABEFSTdeu'.includes(final)) return '\n'
+    return 'CDGHIZaf`'.includes(final) ? ' ' : ''
+  }
+  return ['\x1b8', '\x1bD', '\x1bE', '\x1bM'].includes(sequence) ? '\n' : ''
+}
+
+// WHY two readings of one screen: on a line of its own is where redact() reads a secret name. `joined` keeps what is on
+// one row together (a label and the value a cursor move placed after it). `split` starts a new line at every cursor move,
+// box line and `|`, so a name inside a menu or a popup opens its line. Both have the same length, so `at` serves both:
+// `at[i]` is the place in the input of the character i, or -1 for a character that stands for a cursor move.
+type Screen = { joined: string; split: string; at: number[] }
+const BORDERS = /[|─-▟]/g
+
+function readScreen(text: string): Screen {
+  const joined: string[] = []
+  const split: string[] = []
+  const at: number[] = []
+  let done = 0
+  const show = (end: number): void => {
+    if (end <= done) return
+    const piece = text.slice(done, end)
+    joined.push(piece)
+    split.push(piece.replace(BORDERS, '\n'))
+    for (let i = done; i < end; i++) at.push(i)
+  }
+  for (const match of text.matchAll(SEQUENCE)) {
+    show(match.index)
+    done = match.index + match[0].length
+    const gap = cursorGap(match[0])
+    if (gap !== '') {
+      joined.push(gap)
+      split.push('\n')
+      at.push(-1)
+    }
+  }
+  show(text.length)
+  return { joined: joined.join(''), split: split.join(''), at }
+}
+
+// Not global: String.split ignores lastIndex, and the capture group keeps each marker as an odd entry.
+const MARK_CUT = new RegExp('(' + MARK_BODY + ')')
+
+/**
+ * The stretches of `before` that were replaced by markers to give `after`, as [start, end) pairs; undefined when `after`
+ * is not `before` with stretches replaced by markers. Exported for tests, not a consumer contract.
+ */
+export function hiddenRanges(before: string, after: string): Array<[number, number]> | undefined {
+  const parts = after.split(MARK_CUT)
+  // pieces: the text that stayed. runs[i]: the markers between pieces[i] and pieces[i + 1]; markers that touch are one run.
+  const pieces = [parts[0] ?? '']
+  const runs: string[] = []
+  let run = ''
+  for (let i = 1; i < parts.length; i += 2) {
+    run += parts[i] ?? ''
+    const next = parts[i + 1] ?? ''
+    if (next === '' && i + 2 < parts.length) continue
+    runs.push(run)
+    pieces.push(next)
+    run = ''
+  }
+  if (runs.length === 0) return before === after ? [] : undefined
+  const last = pieces.length - 1
+  const head = pieces[0] ?? ''
+  const tail = pieces[last] ?? ''
+  if (!before.startsWith(head) || !before.endsWith(tail)) return undefined
+  // WHY each piece is placed twice, as early and as late as it can be: the text between two markers may also occur inside
+  // a secret (a space inside a quoted passphrase), and taking the first place would leave the rest of that secret on
+  // screen. The true place lies between the two, so a hidden stretch runs from the earliest end of the piece before it to
+  // the latest start of the piece after it. When a place is in doubt, more is masked, never less.
+  const earliest = [0]
+  let from = head.length
+  for (let i = 1; i < last; i++) {
+    const piece = pieces[i] ?? ''
+    // + 1: a marker replaced at least one character.
+    const found = before.indexOf(piece, from + 1)
+    if (found === -1) return undefined
+    earliest.push(found)
+    from = found + piece.length
+  }
+  const tailAt = before.length - tail.length
+  if (tailAt <= from) return undefined
+  const latest = new Array<number>(pieces.length).fill(0)
+  latest[last] = tailAt
+  for (let i = last - 1; i > 0; i--) {
+    const piece = pieces[i] ?? ''
+    latest[i] = before.lastIndexOf(piece, (latest[i + 1] ?? 0) - piece.length - 1)
+  }
+  const ranges: Array<[number, number]> = []
+  runs.forEach((markers, i) => {
+    const start = (earliest[i] ?? 0) + (pieces[i] ?? '').length
+    const end = latest[i + 1] ?? 0
+    // A marker that was already in the text stands for itself: nothing was hidden there.
+    if (before.slice(start, end) !== markers) ranges.push([start, end])
+  })
+  return ranges
+}
+
+// Line breaks, tabs and box lines hold a layout together and are no part of a secret, so they are never masked.
+const LAYOUT = /^[\n\r\t─-▟]$/
+const NO_COLUMN = /^[\p{Mn}\p{Me}​-‏⁠︀-️]$/u
+const TWO_COLUMNS = /^[ᄀ-ᅟ⺀-〾ぁ-㏿㐀-䶿一-鿿ꀀ-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦\u{20000}-\u{3fffd}\p{Emoji_Presentation}]$/u
+
+/** What one character of a secret becomes: as many `*` as it takes columns on screen. */
+function mask(char: string): string {
+  if (LAYOUT.test(char)) return char
+  if (NO_COLUMN.test(char)) return ''
+  return TWO_COLUMNS.test(char) ? '**' : '*'
+}
+
+const isHighSurrogate = (code: number): boolean => code >= 0xd800 && code <= 0xdbff
+const isLowSurrogate = (code: number): boolean => code >= 0xdc00 && code <= 0xdfff
+
+/** `text` with the characters flagged in `hidden` masked and everything else as it was. */
+function paint(text: string, at: number[], hidden: Uint8Array): string {
+  const parts: string[] = []
+  let done = 0
+  at.forEach((place, i) => {
+    if (hidden[i] !== 1 || place < 0) return
+    // A character outside the first 65,536 is two units: it is masked once, whole.
+    const second = place > 0 && isLowSurrogate(text.charCodeAt(place)) && isHighSurrogate(text.charCodeAt(place - 1))
+    const start = second ? place - 1 : place
+    if (start < done) return
+    const char = String.fromCodePoint(text.codePointAt(start) ?? 0)
+    parts.push(text.slice(done, start), mask(char))
+    done = start + char.length
+  })
+  parts.push(text.slice(done))
+  return parts.join('')
+}
+
+/**
+ * `text` (terminal output with ANSI escape codes) with each character of a secret that shows on screen replaced by `*`,
+ * one per column. Every escape sequence comes back byte for byte, a link address, a window title and a clipboard payload
+ * included, so a secret inside one of those stays in the output.
+ * `hits` counts the secrets by kind. The kind `ansi-unlocated` means a secret was found and its place was not: every
+ * visible character is then masked.
+ */
+export function redactAnsi(text: string): { text: string; hits: Hits } {
+  const screen = readScreen(text)
+  const readings = screen.split === screen.joined ? [screen.joined] : [screen.joined, screen.split]
+  const hidden = new Uint8Array(screen.at.length)
+  const hits: Hits = {}
+  for (const reading of readings) {
+    const done = redact(reading)
+    // Both readings find mostly the same secrets, so a kind counts as its larger number, not the sum.
+    for (const [kind, n] of Object.entries(done.hits)) hits[kind] = Math.max(hits[kind] ?? 0, n)
+    const ranges = hiddenRanges(reading, done.text)
+    if (ranges === undefined) {
+      hidden.fill(1)
+      hits['ansi-unlocated'] = 1
+      continue
+    }
+    for (const [start, end] of ranges) hidden.fill(1, start, end)
+  }
+  return { text: paint(text, screen.at, hidden), hits }
+}
