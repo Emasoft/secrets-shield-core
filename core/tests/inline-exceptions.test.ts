@@ -9,7 +9,8 @@ const label = j('PA', 'SS')
 const creds = j('creden', 'tials')
 const tok = j('tok', 'en')
 const visible = (text: string) => expect(redact(text)).toEqual({ text, hits: {} })
-const hidden = (text: string) => expect({ text, left: redact(text).text.includes(value) }).toEqual({ text, left: false })
+// Exact output: only the secret is replaced, once.
+const hidden = (text: string, secret = value) => expect(redact(text)).toEqual({ text: text.replace(secret, '[JANITOR-REDACTED:assignment]'), hits: { assignment: 1 } })
 
 describe('mid-line shapes that are code or prose, not secrets (secrets-shield-core#7)', () => {
   test('the verdict label PASS with a colon is left, PASS with an equals sign is hidden', () => {
@@ -24,7 +25,7 @@ describe('mid-line shapes that are code or prose, not secrets (secrets-shield-co
   test('an optional type name is left, and so are its copies', () => {
     const type = 'CKServerChangeToken?'
     visible(j('func cache(_ ', tok, ': ', type, ', id: Int)\nvar next: ', type, ' = nil'))
-    hidden(j('run ', tok, ': ', value, '? now'))
+    hidden(j('run ', tok, ': ', value, '? now'), j(value, '?'))
   })
   test('a backticked file name, version or template is left, another backticked value is hidden', () => {
     for (const code of ['check.py', '6.1.1', '8.0', '--ss-${string}']) visible(j('see ', tok, ': `', code, '` here'))
@@ -32,8 +33,24 @@ describe('mid-line shapes that are code or prose, not secrets (secrets-shield-co
   })
   test('KNOWN MISS inline-code-shape: a mid-line secret shaped like a label, an optional type or a dotted version is not hidden', () => {
     visible(j('then ', label, ': ', value, ' is set'))
-    visible(j('run ', tok, ': ', 'CorrectHorse', '? now'))
+    // 16 or more letters: a shorter word is left by the value gate, with or without the exception.
+    visible(j('run ', tok, ': ', 'CorrectHorseBatteryStaple', '? now'))
     visible(j('see ', tok, ': `', '2024.1207', '` here'))
     hidden(j(label, ': ', value))
+  })
+  test('every shape the old known defect listed is hidden, and a header inside quotes', () => {
+    const key = j('API_', 'KEY')
+    const word = j('pass', 'word')
+    for (const text of [
+      j('--', word, '=', value),
+      j('--', word, ' ', value),
+      j('sudo ', key, '=', value, ' node app.js'),
+      j('cd app; ', key, '=', value, ' node app.js'),
+      j('config: ', key.toLowerCase(), '=', value),
+      j('set ', tok, '="', value, '" now'),
+      j('user=bob ', word, '=', value),
+      JSON.stringify({ text: j('sudo ', key, '=', value, ' node app.js') }),
+      j('curl -H "X-Api-', 'Key: ', value, '" https://example.test'),
+    ]) hidden(text)
   })
 })
