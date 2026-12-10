@@ -33,4 +33,11 @@ describe('secret names with no separator, and bare session names (secrets-shield
   test('a name about the secret, not the secret, stays visible', () => {
     for (const name of [j('pgpass', 'word_file'), j('newpass', 'word_url'), 'sessionId', 'session_count']) visible(line(name, password))
   })
+  test('an option-like glued name is treated like the plain word: a quoted word is hidden, a bare short one is not', () => {
+    // WHY the over-hide is accepted: such a name often holds a yes/no setting, but v0.2.1 already hid a quoted word under the plain secret word and under its camelCase option names, so glued names get no gate of their own.
+    for (const name of [j('usepass', 'word'), j('nopass', 'word'), j('requirepass', 'word')]) {
+      hidden(line(name, '"yes"', ': '), 'yes')
+      visible(line(name, 'yes', ': '))
+    }
+  })
 })
