@@ -142,15 +142,23 @@ function snakeName(name: string): string {
   return name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase().replace(/[-.]/g, '_')
 }
 
+// WHY three more name regexes (TRDD-0UVFDPQP, secrets-shield-core#7), matched on snakeName(name) except EXTRA:
+// GLUED: `PGPASSWORD`, `MYSQLPASSWORD` and `newpassword` write the secret word with no joiner, so SECRET_NAME (which wants `_`, `.`, `-` or an edge before it) missed them and `PGPASSWORD=...` stayed visible even as a whole line.
+// EXTRA: `SSHPASS` (read by `sshpass -e`) and `REDISCLI_AUTH` (read by `redis-cli`) are password variables that hold no secret word. WHY the RAW name, exact upper case: on snakeName a JSON pair `"sshpass": "1.10-1"` (the version of the npm package sshpass) was hidden.
+// SESSION: a bare `session`, `sessionid` or `sessid` is a secret only with a key-shaped value, like STORAGE_KEY: `session=<44 base64>` was visible, but `SESSION=dev` or `session=1` must not be hidden.
+const GLUED_SECRET_NAME = /[a-z0-9](password|passwd|passphrase)$/
+const EXTRA_SECRET_NAME = /^(SSHPASS|REDISCLI_AUTH)$/
+const SESSION_STRONG_NAME = /^(session|sessionid|sessid)$/
+
 function isSecretName(name: string): boolean {
   const snake = snakeName(name)
-  return (SECRET_NAME.test(snake) || STRONG_NAME.test(snake)) && !NOT_SECRET_NAME.test(snake)
+  return (SECRET_NAME.test(snake) || STRONG_NAME.test(snake) || SESSION_STRONG_NAME.test(snake) || GLUED_SECRET_NAME.test(snake) || EXTRA_SECRET_NAME.test(name)) && !NOT_SECRET_NAME.test(snake)
 }
 
-/** A name that is secret only through STRONG_NAME: its value must also pass strongValue. */
+/** A name that is secret only through a strong name (STRONG_NAME or SESSION_STRONG_NAME): its value must also pass strongValue. A glued or extra name is a plain secret name. */
 function isStrongName(name: string): boolean {
   const snake = snakeName(name)
-  return !SECRET_NAME.test(snake) && STRONG_NAME.test(snake)
+  return (STRONG_NAME.test(snake) || SESSION_STRONG_NAME.test(snake)) && !SECRET_NAME.test(snake) && !GLUED_SECRET_NAME.test(snake) && !EXTRA_SECRET_NAME.test(name)
 }
 
 /**

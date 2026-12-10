@@ -443,3 +443,14 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     for (const [label, value, frame] of shapes) check(`${label} stays visible`, shown(frame(value), value))
   })
 })
+
+describe('known misses: session names', () => {
+  test('KNOWN MISS session-name-with-ordinary-value: a bare session name with a lowercase hex value is not hidden, with a long key-shaped value it is', () => {
+    const hex = fake(j('7c1e9a4f2b8d6035', 'ae17c94b2f60d8a3'))
+    const key = fake(j('Qm4Xv9Tz2Lp7Rc3Hn8Wd', 'Bk5Jf1Gs6Ya0Ue4Ii2Oo'))
+    expect(hex.length).toBe(32)
+    expect(key.length).toBe(40)
+    expect(shown(j('session', '=', hex), hex)).toBe(true)
+    check('the key-shaped value is hidden', hiddenAs(j('session', '=', key), key, 'assignment'))
+  })
+})

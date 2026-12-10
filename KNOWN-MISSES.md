@@ -415,3 +415,11 @@ Shape: a token with no known prefix in the user part of a URL, with no password:
 Hidden instead: the same URL with a 32-or-more-character key-shaped user part (a 40-character hex token, for example), and any token with a known prefix (ghp_ and the other rules).
 Card: none
 Test: KNOWN MISS url-user-token-not-key-shaped: a short or word-like token in the user part of a URL is not hidden, a 40-character one is
+
+## session-name-with-ordinary-value
+
+Reason: (a) `session`, `sessionid` and `sessid` name many things that are not secrets (a mode, a number, a window name), so the value is hidden only when it is key-shaped: 40 or more base64 characters with an upper-case letter, a lower-case letter and a digit (secrets-shield-core#7).
+Shape: a bare session name with a shorter value, or one without upper case, such as a 32-character lowercase hex session id.
+Hidden instead: the same name with a 40-character key-shaped value, and any value under a name with `session_key` in it.
+Card: none
+Test: KNOWN MISS session-name-with-ordinary-value: a bare session name with a lowercase hex value is not hidden, with a long key-shaped value it is
