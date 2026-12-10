@@ -48,7 +48,7 @@ describe('a token in the user part of a URL, with no password, is hidden (secret
   })
 })
 
-// WHY this pin is here and not in known-misses.test.ts: the janitor's commit-time scan compares the findings of a staged file by line, and that file holds a multi-line gitlab-session-cookie finding with no line number, so any edit of it blocked the commit. The title follows the file's convention (KNOWN MISS <slug>) and KNOWN-MISSES.md names it.
+// WHY this pin is here and not in known-misses.test.ts: when it was written, any edit of that file failed the janitor's commit-time scan, which cannot baseline a finding that has no line number (ai-maestro-janitor#431). The title follows that file's convention (KNOWN MISS <slug>) and KNOWN-MISSES.md names it.
 const wordLike = 'fake-token-for-tests'
 describe('known misses: tokens in the user part of a URL', () => {
   test('KNOWN MISS url-user-token-not-key-shaped: a short or word-like token in the user part of a URL is not hidden, a 40-character one is', () => {

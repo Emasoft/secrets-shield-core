@@ -405,7 +405,7 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
   })
 
   test('KNOWN MISS gitlab-session-cookie-double-url-encoded: a session cookie value after a double-URL-encoded equals sign is not hidden, after a single-encoded one it is', () => {
-    const value = fake('2b3c4d5e6f708192a3b4c5d6e7f80192')
+    const value = fake(j('2b3c4d5e6f708192', 'a3b4c5d6e7f80192'))
     expect(value.length).toBe(32)
     expect(shown(`q=_gitlab_session%253D${value}`, value)).toBe(true)
     check('single-encoded hidden', hiddenAs(`q=_gitlab_session%3D${value}`, value, 'gitlab-session-cookie'))
