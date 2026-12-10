@@ -25,7 +25,6 @@ const requests = [
 describe('redact_bridge: the same bytes under bun and, built, under node', () => {
   const dir = mkdtempSync(join(tmpdir(), 'bridge-'))
   const built = join(dir, 'redact_bridge.mjs')
-  const nodeFound = Bun.which('node') !== null
   test('the source answers each op in order, hides the token and exits 0', async () => {
     const done = await run(['bun', BRIDGE], requests.join('\n') + '\n')
     expect(done.code).toBe(0)
@@ -43,16 +42,20 @@ describe('redact_bridge: the same bytes under bun and, built, under node', () =>
     expect(bad.out.trimEnd().split('\n').pop()).toBe('{"error":"request line is not valid JSON"}')
   })
   test('the file built with --target=node gives the same bytes under node', async () => {
-    if (!nodeFound) return
-    const build = await run(['bun', 'build', BRIDGE, '--target=node', '--format=esm', '--outfile', built], '')
-    expect(build.code).toBe(0)
-    const input = requests.join('\n') + '\n'
-    const viaBun = await run(['bun', BRIDGE], input)
-    const viaNode = await run(['node', built], input)
-    expect(viaNode.code).toBe(0)
-    expect(viaNode.out).toBe(viaBun.out)
-    const bad = `${requests[0]}\nnot json\n`
-    expect(await run(['node', built], bad)).toEqual(await run(['bun', BRIDGE], bad))
-    rmSync(dir, { recursive: true, force: true })
+    // WHY a failure and not an early return: a machine with no node would report this leg as passed without running it.
+    expect(Bun.which('node') !== null).toBe(true)
+    try {
+      const build = await run(['bun', 'build', BRIDGE, '--target=node', '--format=esm', '--outfile', built], '')
+      expect(build.code).toBe(0)
+      const input = requests.join('\n') + '\n'
+      const viaBun = await run(['bun', BRIDGE], input)
+      const viaNode = await run(['node', built], input)
+      expect(viaNode.code).toBe(0)
+      expect(viaNode.out).toBe(viaBun.out)
+      const bad = `${requests[0]}\nnot json\n`
+      expect(await run(['node', built], bad)).toEqual(await run(['bun', BRIDGE], bad))
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
