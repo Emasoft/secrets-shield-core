@@ -69,6 +69,18 @@ describe('redactAnsi: only the characters of a secret change', () => {
     masked(secret => j(name, ': ', secret, bar), value, 'assignment')
   })
 
+  test('a secret that goes on into the drawing set is masked to its end', () => {
+    const head = j('Zq', '7')
+    const tail = j('kpmxvlt', 'kpmxvlt')
+    expect(redactAnsi(j(name, ': ', head, ESC, '(0', tail, ESC, '(B')).text).toBe(j(name, ': ', stars(3), ESC, '(0', stars(14), ESC, '(B'))
+  })
+
+  test('a line drawn after a secret label is left as it is', () => {
+    const drawn = j(name, ': ', ESC, '(0', 'q'.repeat(20), ESC, '(B')
+    // The kind is still counted; what matters is that the line on screen does not change.
+    expect(redactAnsi(drawn).text).toBe(drawn)
+  })
+
   test('words written while the drawing set was on are scanned, also when the set is switched off after them', () => {
     for (const closer of [j(ESC, '(B'), j(ESC, 'c')]) {
       masked(secret => j(ESC, '(0', name, ': ', secret, closer), value, 'assignment')

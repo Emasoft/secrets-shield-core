@@ -239,13 +239,17 @@ export function redactAnsi(text: string): { text: string; hits: Hits } {
   }
   // Where the line-drawing letters are read as lines, they are not part of anything found.
   for (const reading of new Set([screen.joined, screen.split])) scan(reading, () => i => letters.has(i) || borders.has(i))
-  // Read as text, a border can run into the secret beside it. It is left alone when the find also holds something that is
-  // no border; a find made of nothing else is masked, so a value written in the drawing set does not show.
-  for (const reading of new Set([screen.rawJoined, screen.rawSplit])) {
+  // Read as text, a border can run into the secret beside it. Two finds leave drawn symbols alone: one symbol at an edge
+  // of the find with no other beside it (the side of a box touching a value), and a find that is one symbol repeated (a
+  // line drawn after a label). Everything else is masked, so a secret that goes on into the drawing set does not show.
+  // A text with nothing drawn reads the same both ways, so it is not scanned again.
+  const raw = letters.size > 0 || borders.size > 0 ? new Set([screen.rawJoined, screen.rawSplit]) : []
+  for (const reading of raw) {
     scan(reading, (start, end) => {
-      let beside = false
-      for (let i = start; i < end && !beside; i++) beside = !borders.has(i) && (at[i] ?? -1) >= 0
-      return i => beside && borders.has(i)
+      const first = reading.charAt(start)
+      let line = true
+      for (let i = start; i < end && line; i++) line = borders.has(i) && reading.charAt(i) === first
+      return i => line || (borders.has(i) && ((i === start && !borders.has(i + 1)) || (i === end - 1 && !borders.has(i - 1))))
     })
   }
   return { text: paint(text, at, hidden), hits }
