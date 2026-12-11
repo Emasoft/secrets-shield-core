@@ -440,10 +440,10 @@ Hidden instead: the same secret written in one piece, also when colour codes cut
 Card: none
 Test: KNOWN MISS ansi-drawn-in-pieces: a token drawn in two pieces by a cursor move is not found, the same token in one piece is
 
-## ansi-drawn-value
+## ansi-border-and-words
 
-Reason: (c) a bound of redactAnsi (core/ansi.ts): text between a switch to the DEC line-drawing set and the switch back is a drawing when it holds only drawing symbols and spaces, and a drawing is not scanned.
-Shape: a value made only of lower-case letters and the other drawing symbols, written on its own between those two switches. The screen shows it as line symbols.
-Hidden instead: the same value in plain text, and any stretch that holds an upper-case letter, a digit from 1 to 9, `:` or `=`.
+Reason: (c) a bound of redactAnsi (core/ansi.ts): in the DEC line-drawing set a lower-case letter is read either as a line or as text, one way for the whole row.
+Shape: a border letter, a secret name and a value with lower-case letters, all written without leaving the line-drawing set. The screen shows those letters as line symbols.
+Hidden instead: the same row when the value has no lower-case letter, or when the program leaves the set after the border, as curses does.
 Card: none
-Test: KNOWN MISS ansi-drawn-value: a value of only drawing letters inside a finished drawing is not found, the same value in plain text is
+Test: KNOWN MISS ansi-border-and-words: a border and a name in one drawing stretch hide an upper-case value, not one with lower-case letters

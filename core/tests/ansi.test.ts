@@ -141,10 +141,15 @@ describe('redactAnsi: only the characters of a secret change', () => {
     masked(secret => j(secret, csi('21G')), token, 'github-token')
   })
 
-  test('KNOWN MISS ansi-drawn-value: a value of only drawing letters inside a finished drawing is not found, the same value in plain text is', () => {
+  test('a value of only drawing letters is masked, also inside a finished drawing', () => {
     const letters = j('zqkwtmxv', 'lpynzqkw')
-    untouched(j(name, ': ', ESC, '(0', letters, ESC, '(B'))
-    masked(secret => j(name, ': ', secret), letters, 'assignment')
+    masked(secret => j(name, ': ', ESC, '(0', secret, ESC, '(B'), letters, 'assignment')
+  })
+
+  test('KNOWN MISS ansi-border-and-words: a border and a name in one drawing stretch hide an upper-case value, not one with lower-case letters', () => {
+    const row = (secret: string) => j(ESC, '(0x ', name.toUpperCase(), '=', secret, ' x', ESC, '(B')
+    masked(row, j('ABC123', 'DEF456', 'GHI789'), 'assignment')
+    untouched(row(value))
   })
 })
 
