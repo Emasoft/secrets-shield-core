@@ -48,6 +48,14 @@ describe('redactAnsi: only the characters of a secret change', () => {
     masked(secret => j(ESC, ')0', shifted, ' ', name, ': ', secret, ' ', shifted), value, 'assignment')
   })
 
+  test('a line-drawing set that is never switched off does not hide the text after it from the scan', () => {
+    const rows = (secret: string) => j('qqqq\n', name, ': ', secret, '\n')
+    masked(secret => j(ESC, '(0', rows(secret)), value, 'assignment')
+    masked(secret => j(ESC, ')0', String.fromCharCode(14), rows(secret)), value, 'assignment')
+    masked(secret => j(ESC, '(0qqqq', ESC, 'c\n', rows(secret)), value, 'assignment')
+    masked(secret => j(ESC, '(0qqqq', csi('!p'), '\n', rows(secret)), value, 'assignment')
+  })
+
   test('a menu drawn with cursor moves is masked in place', () => {
     masked(secret => j(csi('2J'), csi('3;5H'), 'Settings', csi('4;5H'), name, ': ', secret, csi('5;5H'), 'Quit'), value, 'assignment')
   })
