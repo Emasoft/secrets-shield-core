@@ -39,11 +39,11 @@ function cursorGap(sequence: string): '' | ' ' | '\n' {
 // `at[i]` is the place in the input of the character i, or -1 for a character that stands for a cursor move or a border.
 type Screen = { joined: string; split: string; at: number[] }
 const BORDERS = /[|─-▟]/g
-// In the DEC line-drawing set the characters from ` to ~ show as lines and symbols.
-const DRAWN = /[`-~]/g
-// Of those, b c d e h i show as the names of control characters and the like, which no program draws a box with. Text
-// that holds one is words, not a drawing.
-const NEVER_DRAWN = /[b-ehi]/
+// In the DEC line-drawing set the characters from ` to ~ show as lines and symbols, and `+ , - . 0` as arrows and a block.
+const DRAWN = /[`-~+,.0-]/g
+// A drawing is made of those and spaces only. Anything else, such as an upper-case letter, `:` or `=`, shows as itself on
+// screen, so a stretch that holds it is read as words.
+const DRAWING = /^[`-~+,.0\s-]*$/
 
 function readScreen(text: string): Screen {
   const joined: string[] = []
@@ -67,7 +67,7 @@ function readScreen(text: string): Screen {
     for (let i = done; i < end; i++) at.push(i)
   }
   const endStretch = (): void => {
-    if (!stretch.some(({ piece }) => NEVER_DRAWN.test(piece))) {
+    if (stretch.every(({ piece }) => DRAWING.test(piece))) {
       for (const { index, from, piece } of stretch) {
         joined[index] = piece.replace(DRAWN, ' ')
         split[index] = piece.replace(DRAWN, '\n').replace(BORDERS, '\n')

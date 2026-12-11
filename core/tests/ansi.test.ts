@@ -69,6 +69,20 @@ describe('redactAnsi: only the characters of a secret change', () => {
     masked(secret => j(name, ': ', secret, bar), value, 'assignment')
   })
 
+  test('words written while the drawing set was on are scanned, also when the set is switched off after them', () => {
+    for (const closer of [j(ESC, '(B'), j(ESC, 'c')]) {
+      masked(secret => j(ESC, '(0', name, ': ', secret, closer), value, 'assignment')
+      masked(secret => j(ESC, '(0', name, sgr('0'), ': ', secret, closer), value, 'assignment')
+      masked(secret => j(ESC, '(0', name.toUpperCase(), '=', secret, closer), value, 'assignment')
+    }
+  })
+
+  test('a board or lantern symbol beside a border is part of the drawing', () => {
+    for (const symbols of ['xh', 'xi', 'x0x', 'qq+']) {
+      masked(secret => j(ESC, '(0', symbols, ESC, '(B ', name, ': ', secret), value, 'assignment')
+    }
+  })
+
   test('a menu drawn with cursor moves is masked in place', () => {
     masked(secret => j(csi('2J'), csi('3;5H'), 'Settings', csi('4;5H'), name, ': ', secret, csi('5;5H'), 'Quit'), value, 'assignment')
   })
@@ -125,6 +139,12 @@ describe('redactAnsi: only the characters of a secret change', () => {
   test('KNOWN MISS ansi-drawn-in-pieces: a token drawn in two pieces by a cursor move is not found, the same token in one piece is', () => {
     untouched(j(token.slice(0, 20), csi('21G'), token.slice(20)))
     masked(secret => j(secret, csi('21G')), token, 'github-token')
+  })
+
+  test('KNOWN MISS ansi-drawn-value: a value of only drawing letters inside a finished drawing is not found, the same value in plain text is', () => {
+    const letters = j('zqkwtmxv', 'lpynzqkw')
+    untouched(j(name, ': ', ESC, '(0', letters, ESC, '(B'))
+    masked(secret => j(name, ': ', secret), letters, 'assignment')
   })
 })
 

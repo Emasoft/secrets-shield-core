@@ -439,3 +439,11 @@ Shape: one secret written in two pieces with a cursor move between them, also wh
 Hidden instead: the same secret written in one piece, also when colour codes cut it.
 Card: none
 Test: KNOWN MISS ansi-drawn-in-pieces: a token drawn in two pieces by a cursor move is not found, the same token in one piece is
+
+## ansi-drawn-value
+
+Reason: (c) a bound of redactAnsi (core/ansi.ts): text between a switch to the DEC line-drawing set and the switch back is a drawing when it holds only drawing symbols and spaces, and a drawing is not scanned.
+Shape: a value made only of lower-case letters and the other drawing symbols, written on its own between those two switches. The screen shows it as line symbols.
+Hidden instead: the same value in plain text, and any stretch that holds an upper-case letter, a digit from 1 to 9, `:` or `=`.
+Card: none
+Test: KNOWN MISS ansi-drawn-value: a value of only drawing letters inside a finished drawing is not found, the same value in plain text is
