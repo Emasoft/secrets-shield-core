@@ -33,45 +33,48 @@ function cursorGap(sequence: string): '' | ' ' | '\n' {
   return ['\x1b8', '\x1bD', '\x1bE', '\x1bM'].includes(sequence) ? '\n' : ''
 }
 
-// WHY several readings of one screen: on a line of its own is where redact() reads a secret name. `joined` keeps what is on
+// WHY two readings of one screen: on a line of its own is where redact() reads a secret name. `joined` keeps what is on
 // one row together (a label and the value a cursor move placed after it). `split` starts a new line at every cursor move,
-// box line and `|`, so a name inside a menu or a popup opens its line. `raw` is `joined` with the line-drawing set ignored:
-// a stream can switch to that set and never switch back, and what follows must still be scanned. All have the same length,
-// so `at` serves all: `at[i]` is the place in the input of the character i, or -1 for a character that stands for a cursor
-// move. `drawn` holds the places where `joined` and `split` read a line-drawing letter as a border.
-type Screen = { joined: string; split: string; raw: string; at: number[]; drawn: Set<number> }
+// box line and `|`, so a name inside a menu or a popup opens its line. Both have the same length, so `at` serves both:
+// `at[i]` is the place in the input of the character i, or -1 for a character that stands for a cursor move or a border.
+type Screen = { joined: string; split: string; at: number[] }
 const BORDERS = /[|─-▟]/g
+// In the DEC line-drawing set the characters from ` to ~ show as lines and symbols.
+const DRAWN = /[`-~]/g
+// Of those, b c d e h i show as the names of control characters and the like, which no program draws a box with. Text
+// that holds one is words, not a drawing.
+const NEVER_DRAWN = /[b-ehi]/
 
 function readScreen(text: string): Screen {
   const joined: string[] = []
   const split: string[] = []
-  const raw: string[] = []
   const at: number[] = []
-  const drawn = new Set<number>()
   let done = 0
   // The DEC line-drawing set: a program draws a box by switching to it (`ESC ( 0`, or `ESC ) 0` and shift out) and writing
-  // letters that show as lines; a curses menu does this. Such a letter is a border: it ends a line and is not masked.
+  // letters that show as lines; a curses menu does this. Such a letter is a border: it ends a line and is never masked.
   const sets = ['B', 'B']
   let active = 0
+  // WHY the letters are read as text first, and turned into borders only when the set is switched off again: a stream can
+  // switch to the set and never switch back (a cut capture, a binary file printed to the screen), and everything after
+  // would then be read as border and never scanned. `stretch` holds what was written since the switch.
+  let stretch: Array<{ index: number; from: number; piece: string }> = []
   const show = (end: number): void => {
     if (end <= done) return
-    if (sets[active] !== '0') {
-      const piece = text.slice(done, end)
-      joined.push(piece)
-      split.push(piece.replace(BORDERS, '\n'))
-      raw.push(piece)
-      for (let i = done; i < end; i++) at.push(i)
-      return
+    const piece = text.slice(done, end)
+    if (sets[active] === '0') stretch.push({ index: joined.length, from: at.length, piece })
+    joined.push(piece)
+    split.push(piece.replace(BORDERS, '\n'))
+    for (let i = done; i < end; i++) at.push(i)
+  }
+  const endStretch = (): void => {
+    if (!stretch.some(({ piece }) => NEVER_DRAWN.test(piece))) {
+      for (const { index, from, piece } of stretch) {
+        joined[index] = piece.replace(DRAWN, ' ')
+        split[index] = piece.replace(DRAWN, '\n').replace(BORDERS, '\n')
+        for (const match of piece.matchAll(DRAWN)) at[from + match.index] = -1
+      }
     }
-    for (let i = done; i < end; i++) {
-      const char = text.charAt(i)
-      const line = char >= '`' && char <= '~'
-      if (line) drawn.add(at.length)
-      joined.push(line ? ' ' : char)
-      split.push(line ? '\n' : char.replace(BORDERS, '\n'))
-      raw.push(char)
-      at.push(i)
-    }
+    stretch = []
   }
   for (const match of text.matchAll(SEQUENCE)) {
     show(match.index)
@@ -81,16 +84,21 @@ function readScreen(text: string): Screen {
     else if (sequence === '\x0f') active = 0
     else if (sequence.length === 3 && sequence.startsWith('\x1b(')) sets[0] = sequence.charAt(2)
     else if (sequence.length === 3 && sequence.startsWith('\x1b)')) sets[1] = sequence.charAt(2)
+    else if (sequence === '\x1bc' || sequence === '\x1b[!p') {
+      // A terminal reset, full or soft, goes back to normal text.
+      sets.fill('B')
+      active = 0
+    }
+    if (sets[active] !== '0') endStretch()
     const gap = cursorGap(sequence)
     if (gap !== '') {
       joined.push(gap)
       split.push('\n')
-      raw.push(gap)
       at.push(-1)
     }
   }
   show(text.length)
-  return { joined: joined.join(''), split: split.join(''), raw: raw.join(''), at, drawn }
+  return { joined: joined.join(''), split: split.join(''), at }
 }
 
 // Not global: String.split ignores lastIndex, and the capture group keeps each marker as an odd entry.
@@ -194,12 +202,12 @@ function paint(text: string, at: number[], hidden: Uint8Array): string {
  */
 export function redactAnsi(text: string): { text: string; hits: Hits } {
   const screen = readScreen(text)
-  const readings = new Set([screen.joined, screen.split, screen.raw])
+  const readings = screen.split === screen.joined ? [screen.joined] : [screen.joined, screen.split]
   const hidden = new Uint8Array(screen.at.length)
   const hits: Hits = {}
   for (const reading of readings) {
     const done = redact(reading)
-    // The readings find mostly the same secrets, so a kind counts as its larger number, not the sum.
+    // Both readings find mostly the same secrets, so a kind counts as its larger number, not the sum.
     for (const [kind, n] of Object.entries(done.hits)) hits[kind] = Math.max(hits[kind] ?? 0, n)
     const ranges = hiddenRanges(reading, done.text)
     if (ranges === undefined) {
@@ -207,10 +215,7 @@ export function redactAnsi(text: string): { text: string; hits: Hits } {
       hits['ansi-unlocated'] = 1
       continue
     }
-    // A range found with the line-drawing letters read as borders must not mask those borders.
-    for (const [start, end] of ranges) {
-      for (let i = start; i < end; i++) if (reading === screen.raw || !screen.drawn.has(i)) hidden[i] = 1
-    }
+    for (const [start, end] of ranges) hidden.fill(1, start, end)
   }
   return { text: paint(text, screen.at, hidden), hits }
 }

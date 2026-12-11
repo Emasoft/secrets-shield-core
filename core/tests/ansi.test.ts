@@ -56,6 +56,19 @@ describe('redactAnsi: only the characters of a secret change', () => {
     masked(secret => j(ESC, '(0qqqq', csi('!p'), '\n', rows(secret)), value, 'assignment')
   })
 
+  test('after an unfinished drawing or a terminal reset, a secret in a box or placed by a cursor move is still masked', () => {
+    const boxed = (secret: string) => j('| ', name, ': ', secret, ' |')
+    for (const opener of [j(ESC, '(0qqqq'), j(ESC, '(0qqqq', ESC, 'c'), j(ESC, '(0qqqq', csi('!p'))]) {
+      masked(secret => j(opener, csi('4;5H'), boxed(secret)), value, 'assignment')
+      masked(secret => j(opener, '\n', boxed(secret)), value, 'assignment')
+    }
+  })
+
+  test('a drawn border that touches a secret keeps its letter', () => {
+    const bar = j(ESC, '(0', 'x', ESC, '(B')
+    masked(secret => j(name, ': ', secret, bar), value, 'assignment')
+  })
+
   test('a menu drawn with cursor moves is masked in place', () => {
     masked(secret => j(csi('2J'), csi('3;5H'), 'Settings', csi('4;5H'), name, ': ', secret, csi('5;5H'), 'Quit'), value, 'assignment')
   })
