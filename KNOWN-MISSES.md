@@ -447,3 +447,11 @@ Shape: a border letter, a secret name and a value with lower-case letters, all w
 Hidden instead: the same row when the value has no lower-case letter, or when the program leaves the set after the border, as curses does.
 Card: none
 Test: KNOWN MISS ansi-border-and-words: a border and a name in one drawing stretch hide an upper-case value, not one with lower-case letters
+
+## ansi-few-symbols
+
+Reason: (c) a bound of redactAnsi (core/ansi.ts): after a secret label, a finished drawing of at most three different symbols is read as a drawn line and left as it is.
+Shape: a value written in the line-drawing set that uses at most three different letters, such as `kqkqkqkqkq`. The screen shows it as line symbols.
+Hidden instead: the same value in plain text, and a drawn value of four or more different letters.
+Card: none
+Test: KNOWN MISS ansi-few-symbols: a value of at most three different drawing letters inside a finished drawing is not found, four are

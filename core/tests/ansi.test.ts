@@ -161,6 +161,12 @@ describe('redactAnsi: only the characters of a secret change', () => {
     masked(row, j('ABC123', 'DEF456', 'GHI789'), 'assignment')
     untouched(row(value))
   })
+
+  test('KNOWN MISS ansi-few-symbols: a value of at most three different drawing letters inside a finished drawing is not found, four are', () => {
+    const drawn = (secret: string) => j(name, ': ', ESC, '(0', secret, ESC, '(B')
+    untouched(drawn('kqkqkqkqkqkqkqkqkq'))
+    masked(drawn, 'kqwtkqwtkqwtkqwtkq', 'assignment')
+  })
 })
 
 describe('hiddenRanges: where the markers were', () => {
