@@ -224,32 +224,43 @@ export function redactAnsi(text: string): { text: string; hits: Hits } {
   const hits: Hits = {}
   const scan = (reading: string, keep: (start: number, end: number) => (i: number) => boolean): void => {
     const done = redact(reading)
-    // The readings find mostly the same secrets, so a kind counts as its larger number, not the sum.
-    for (const [kind, n] of Object.entries(done.hits)) hits[kind] = Math.max(hits[kind] ?? 0, n)
     const ranges = hiddenRanges(reading, done.text)
     if (ranges === undefined) {
+      for (const [kind, n] of Object.entries(done.hits)) hits[kind] = Math.max(hits[kind] ?? 0, n)
       hidden.fill(1)
       hits['ansi-unlocated'] = 1
       return
     }
+    // A reading counts its finds only when it masks something: a find that is left as it is (a drawn line) is no hit.
+    let masks = false
     for (const [start, end] of ranges) {
       const kept = keep(start, end)
-      for (let i = start; i < end; i++) if (!kept(i)) hidden[i] = 1
+      for (let i = start; i < end; i++) {
+        if (kept(i)) continue
+        hidden[i] = 1
+        masks = true
+      }
     }
+    // The readings find mostly the same secrets, so a kind counts as its larger number, not the sum.
+    if (masks) for (const [kind, n] of Object.entries(done.hits)) hits[kind] = Math.max(hits[kind] ?? 0, n)
   }
   // Where the line-drawing letters are read as lines, they are not part of anything found.
   for (const reading of new Set([screen.joined, screen.split])) scan(reading, () => i => letters.has(i) || borders.has(i))
-  // Read as text, a border can run into the secret beside it. Two finds leave drawn symbols alone: one symbol at an edge
-  // of the find with no other beside it (the side of a box touching a value), and a find that is one symbol repeated (a
-  // line drawn after a label). Everything else is masked, so a secret that goes on into the drawing set does not show.
+  // Read as text, a border can run into the secret beside it. Two finds leave drawn symbols alone: a find made of at most
+  // three different symbols (a line drawn after a label, with or without corners), and one symbol right after the find (the
+  // side of a box touching a value). Everything else is masked, so a secret that goes on into the drawing set does not show.
   // A text with nothing drawn reads the same both ways, so it is not scanned again.
   const raw = letters.size > 0 || borders.size > 0 ? new Set([screen.rawJoined, screen.rawSplit]) : []
   for (const reading of raw) {
     scan(reading, (start, end) => {
-      const first = reading.charAt(start)
+      const symbols = new Set<string>()
       let line = true
-      for (let i = start; i < end && line; i++) line = borders.has(i) && reading.charAt(i) === first
-      return i => line || (borders.has(i) && ((i === start && !borders.has(i + 1)) || (i === end - 1 && !borders.has(i - 1))))
+      for (let i = start; i < end && line; i++) {
+        line = borders.has(i)
+        symbols.add(reading.charAt(i))
+      }
+      line = line && symbols.size <= 3
+      return i => line || (i === end - 1 && borders.has(i) && !borders.has(i - 1))
     })
   }
   return { text: paint(text, at, hidden), hits }

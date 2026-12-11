@@ -75,10 +75,8 @@ describe('redactAnsi: only the characters of a secret change', () => {
     expect(redactAnsi(j(name, ': ', head, ESC, '(0', tail, ESC, '(B')).text).toBe(j(name, ': ', stars(3), ESC, '(0', stars(14), ESC, '(B'))
   })
 
-  test('a line drawn after a secret label is left as it is', () => {
-    const drawn = j(name, ': ', ESC, '(0', 'q'.repeat(20), ESC, '(B')
-    // The kind is still counted; what matters is that the line on screen does not change.
-    expect(redactAnsi(drawn).text).toBe(drawn)
+  test('a line drawn after a secret label is left as it is and is no hit, with or without corners', () => {
+    for (const line of ['q'.repeat(20), j('l', 'q'.repeat(20), 'k'), j('t', 'q'.repeat(20), 'u')]) untouched(j(name, ': ', ESC, '(0', line, ESC, '(B'))
   })
 
   test('words written while the drawing set was on are scanned, also when the set is switched off after them', () => {
