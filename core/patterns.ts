@@ -561,6 +561,19 @@ function redactOverBoundJson(text: string, hits: Hits, found: Map<string, string
   return parts.join('')
 }
 
+/**
+ * A backtick value built only from ${...} parts and the separators - _ . : / and space (secrets-shield-core#15, case 1). A part may hold no quote or backtick, so a literal inside a part is still read, and text beside a part keeps the value hidden.
+ * WHY no regex group with a quantifier: the skillaudit REGEX_DOS rule blocks the release of every plugin that vendors this core, so the parts are removed by one global replace and the rest is tested with a plain class.
+ */
+function isRuntimeTemplate(quote: string, value: string): boolean {
+  return Object.is(quote, '`') && value.includes('${') && /^[-_.:/ ]*$/.test(value.replace(/\$\{[^}\x22\x27\x60]*\}/g, ''))
+}
+
+/** A bare CONSTANT_NAME (capitals and underscores, at least one underscore) after a quoted key and before a comma: a reference to another constant in a dict or object literal (secrets-shield-core#14). */
+function isConstantReference(lead: string, quote: string, value: string, tail: string): boolean {
+  return Object.is(quote, '') && /[\x22\x27]$/.test(lead) && tail.startsWith(',') && /^[A-Z_]+$/.test(value) && value.includes('_')
+}
+
 /** `.env`, shell, YAML and TOML lines: `API_KEY=...`, `export TOKEN="..."`, `password: ...`. */
 function redactAssignments(text: string, hits: Hits, found: Map<string, string>): string {
   const line = /^([ \t]*(?:export[ \t]+)?(?:(?:const|let|var|readonly|final|static|private|public)[ \t]+)*["']?)([A-Za-z_][A-Za-z0-9_.-]*)(["']?[ \t]*(?::[ \t]*[A-Za-z<>[\]|]+[ \t]*)?[=:][ \t]*)(["'`]?)([^\n\r]*?)\4([,;]?(?:[ \t]+(?:#|\/\/).*)?[ \t]*)$/gm
@@ -568,6 +581,10 @@ function redactAssignments(text: string, hits: Hits, found: Map<string, string>)
     if (!isSecretName(name)) return match
     // `x == y` is a comparison, not an assignment.
     if (value.startsWith('=')) return match
+    // WHY (secrets-shield-core#15, case 1): a backtick string made only of ${...} runtime parts and separators (a lock holder id built from a pid, a time and a random number) holds no literal that could be a secret. Text beside a placeholder keeps the value hidden.
+    if (isRuntimeTemplate(quote, value)) return match
+    // WHY (secrets-shield-core#14): in a dict or object literal a quoted key whose value is a bare CONSTANT_NAME followed by a comma names another constant, it is not the secret. The same value in a YAML or .env line has no comma and stays hidden.
+    if (isConstantReference(lead, quote, value, tail)) return match
     if (!looksSecret(value, quote !== '')) return match
     // WHY: a STRONG_NAME (`STORAGE_KEY`) is hidden only for a key-shaped value, not for `'todos-vuejs'` (TRDD-Q6LPJTPO).
     if (isStrongName(name) && !strongValue(value)) return match
@@ -681,6 +698,8 @@ function inlineHides(name: string, value: string, quoted: boolean, next: string,
   if (value.replace(MARKS, '') !== value) return false
   if (flag && (/[_-]stdin$/.test(name) || name.startsWith('no-'))) return false
   if (/^[=>~:]/.test(value)) return false
+  // An unquoted value that stops at `{` right after a `$` is the start of a `${...}` interpolation (`access_token=${secret}`), not a value: hiding the `$` would leave `{secret}` visible and prove nothing.
+  if (!quoted && next === '{' && value.endsWith('$')) return false
   if (!quoted) {
     if (next === '(' || next === '[') return false
     if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(value) && !/\d/.test(value)) return false
