@@ -2926,7 +2926,7 @@ describe('an escape pair counts as one character of a quoted value', () => {
   })
 })
 
-// WHY this block (TRDD-0UVFDPQP, janitor issue 383, core issue 7; spec design/specs/INLINE-1-spec.md): redactAssignments reads a secret-name assignment only when it opens the line, so a mid-line one stayed visible.
+// WHY this block (TRDD-0UVFDPQP, janitor issue 383, core issue 7): redactAssignments reads a secret-name assignment only when it opens the line, so a mid-line one stayed visible.
 // Every positive asserts the exact output (the value replaced by the assignment mark, name, separator and quotes kept) and every value is built at run time with fake() or hex().
 describe('mid-line secret-name assignments and long flags are hidden, and their negatives stay whole', () => {
   const hidden = (frame: (v: string) => string, v: string): void => {

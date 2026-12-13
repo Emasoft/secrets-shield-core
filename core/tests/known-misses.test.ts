@@ -426,7 +426,7 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     check('the lower-case value is hidden', hiddenAs(`create_cookie(name='_gitlab_session', value='${upper.toLowerCase()}')`, upper.toLowerCase(), 'gitlab-session-cookie'))
   })
 
-  // WHY (TRDD-0UVFDPQP, spec design/specs/INLINE-1-spec.md): the mid-line pass of patterns.ts (redactInlineAssignments) reads a secret-name assignment after other text, and these three limits are accepted (kind c). Each test is red the day its limit is lifted: then turn it into a positive test in patterns.test.ts and delete its entry of ../KNOWN-MISSES.md in the SAME commit.
+  // WHY (TRDD-0UVFDPQP): the mid-line pass of patterns.ts (redactInlineAssignments) reads a secret-name assignment after other text, and these three limits are accepted (kind c). Each test is red the day its limit is lifted: then turn it into a positive test in patterns.test.ts and delete its entry of ../KNOWN-MISSES.md in the SAME commit.
   test('KNOWN MISS inline-value-cut-at-terminator: an unquoted mid-line value ends at its first whitespace, quote, backslash or one of ; & | < > ( ) { } [ ] , # so a value holding one is hidden only up to it, or not at all when that prefix is not secret-shaped', () => {
     const head = fake('Qm4Rt8Wz2Kd6Hs')
     const rest = fake('Bn7Lc3Vx9Pj5Gf')
