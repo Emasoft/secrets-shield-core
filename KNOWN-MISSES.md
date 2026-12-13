@@ -456,14 +456,6 @@ Hidden instead: the same secret written in one piece, also when colour codes cut
 Card: none
 Test: KNOWN MISS ansi-drawn-in-pieces: a token drawn in two pieces by a cursor move is not found, the same token in one piece is
 
-## ansi-border-and-words
-
-Reason: (c) a bound of redactAnsi (core/ansi.ts): in the DEC line-drawing set a lower-case letter is read either as a line or as text, one way for the whole row.
-Shape: a border letter, a secret name and a value with lower-case letters, all written without leaving the line-drawing set. The screen shows those letters as line symbols.
-Hidden instead: the same row when the value has no lower-case letter, or when the program leaves the set after the border, as curses does.
-Card: none
-Test: KNOWN MISS ansi-border-and-words: a border and a name in one drawing stretch hide an upper-case value, not one with lower-case letters
-
 ## ansi-few-symbols
 
 Reason: (c) a bound of redactAnsi (core/ansi.ts): after a secret label, a finished drawing of at most three different symbols is read as a drawn line and left as it is.

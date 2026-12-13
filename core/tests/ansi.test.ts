@@ -156,10 +156,10 @@ describe('redactAnsi: only the characters of a secret change', () => {
     masked(secret => j(name, ': ', ESC, '(0', secret, ESC, '(B'), letters, 'assignment')
   })
 
-  test('KNOWN MISS ansi-border-and-words: a border and a name in one drawing stretch hide an upper-case value, not one with lower-case letters', () => {
+  test('a border and a name in one drawing stretch hide the value, whatever letters it holds (the mid-line pass reads the name after the border)', () => {
     const row = (secret: string) => j(ESC, '(0x ', name.toUpperCase(), '=', secret, ' x', ESC, '(B')
     masked(row, j('ABC123', 'DEF456', 'GHI789'), 'assignment')
-    untouched(row(value))
+    masked(row, value, 'assignment')
   })
 
   test('KNOWN MISS ansi-few-symbols: a value of at most three different drawing letters inside a finished drawing is not found, four are', () => {
