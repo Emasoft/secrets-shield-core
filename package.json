@@ -1,6 +1,6 @@
 {
   "name": "secrets-shield-core",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": false,
   "type": "module",
   "description": "Secret, payment-card, email and home-path redaction core shared by ai-maestro-janitor and reports-sanitizer",
@@ -12,7 +12,8 @@
     "licenses",
     "LICENSE",
     "NOTICE",
-    "KNOWN-MISSES.md"
+    "KNOWN-MISSES.md",
+    "docs"
   ],
   "repository": {
     "type": "git",
