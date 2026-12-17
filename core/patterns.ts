@@ -739,8 +739,10 @@ function hideInline(text: string, re: RegExp, hits: Hits, found: Map<string, str
 
 /** Mid-line secret-name assignments and long flags, and a quoted bearer value (TRDD-0UVFDPQP, janitor issue 383, core issue 7). The bearer class holds no `[`, so its value never holds a marker. */
 function redactInlineAssignments(text: string, hits: Hits, found: Map<string, string>): string {
-  const bearer = applyRule(text, BEARER_QUOTED, hits, found)
-  return hideInline(hideInline(bearer, INLINE_NAME_VALUE, hits, found, false), INLINE_LONG_FLAG, hits, found, true)
+  // WHY these three includes() checks: each pattern below cannot match without a literal it requires (BEARER_QUOTED the word Bearer, INLINE_NAME_VALUE an equals sign or a colon, INLINE_LONG_FLAG two hyphens), so a text without it takes no scan at all. The output is the same as without the checks; on 256 KB of one repeated letter the pass cost about half again as much as the code before it existed, and this brings that back.
+  const bearer = text.includes('Bearer') ? applyRule(text, BEARER_QUOTED, hits, found) : text
+  const named = bearer.includes('=') || bearer.includes(':') ? hideInline(bearer, INLINE_NAME_VALUE, hits, found, false) : bearer
+  return named.includes('--') ? hideInline(named, INLINE_LONG_FLAG, hits, found, true) : named
 }
 
 /** Every rule and pass over `text`, counting into `hits` and recording each hidden value that propagates() accepts in `found`. */
