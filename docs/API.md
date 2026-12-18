@@ -67,7 +67,7 @@ Limits, all pinned by tests and listed in `KNOWN-MISSES.md`: give it the whole o
 
 | Export | Signature | What it does |
 |---|---|---|
-| `redactEmails` | `(text: string, options?: EmailOptions) => { text: string; hits: Hits }` | Hides email addresses, span for span as the report sanitizer did. Addresses at the GitHub no-reply domain, example.com and example.org, and `noreply` at the Anthropic domain stay visible. By default a git clone address over SSH also stays visible; pass `{ cloneAddresses: 'hidden' }` to hide it. |
+| `redactEmails` | `(text: string, options?: EmailOptions) => { text: string; hits: Hits }` | Hides email addresses. Addresses at the GitHub no-reply domain, example.com and example.org, and `noreply` at the Anthropic domain stay visible. By default a git clone address over SSH also stays visible, which the report sanitizer does not do; pass `{ cloneAddresses: 'hidden' }` to hide it, which gives the sanitizer's spans. |
 | `findEmails` | `(text: string, options?: EmailOptions) => EmailSpan[]` | The spans `redactEmails` would hide. |
 | `EmailOptions`, `EmailSpan`, `DEFAULT_EMAIL_OPTIONS` | `{ cloneAddresses: 'visible' \| 'hidden' }`, `{ start; end }`, `{ cloneAddresses: 'visible' }` | |
 
@@ -86,7 +86,7 @@ For a set of values you already hold (a vault), hides every copy of each, whethe
 |---|---|---|
 | `buildKnownIndex` | `(secrets: readonly KnownSecret[]) => { index: KnownIndex; skipped: number }` | Builds the matcher. A value shorter than `MIN_KNOWN_LENGTH` (8) is skipped and counted in `skipped`. Throws `KnownIndexError` (fixed text, never the value) on a row whose uuid or kind could not be written in a marker. When two rows hold the same value, the first names the marker. |
 | `redactKnown` | `(text: string, index: KnownIndex) => { text: string; hits: Hits }` | Replaces each copy with the vault marker of its row. Markers already in the text are copied and never searched. |
-| `redactKnownDeep` | `(value: unknown, index: KnownIndex) => { value: unknown; hits: Hits }` | The same over an object or array. |
+| `redactKnownDeep` | `(value: unknown, index: KnownIndex) => { value: unknown; hits: Hits }` | The same over an object or array, except that an object or array nested more than 12 levels deep is returned unchanged. |
 | `KnownSecret`, `KnownIndex`, `KnownIndexError`, `MIN_KNOWN_LENGTH` | `{ readonly uuid; readonly kind; readonly value }`, opaque, `Error` subclass, `8` | |
 
 The index holds plaintext values in memory. Whoever builds it keeps them out of every output.
@@ -96,7 +96,7 @@ The index holds plaintext values in memory. Whoever builds it keeps them out of 
 | Export | What it is |
 |---|---|
 | `UUID_V4`, `SHIELD_MARKER`, `shieldMarker(kind, uuid)` | The vault marker: the regex source of a v4 uuid, the regex source that reads a marker, and the function that writes one. |
-| `isScanned(door, scanPrompts)`, `shieldRow(row, scanPrompts)`, `withheldRow(row, scanPrompts)`, `WITHHELD` | Which conversation rows are scanned (tool results, attachments, hook context, delivered messages, and prompts when `scanPrompts` is true), the row's redacted content, and the content kept for a row that could not be scanned. These serve the janitor's Claude Code mod. |
+| `isScanned(door, scanPrompts)`, `shieldRow(row, scanPrompts)`, `withheldRow(row, scanPrompts)`, `WITHHELD` | Which conversation rows are scanned (tool results, tool messages, attachments, hook context, delivered messages, and prompts when `scanPrompts` is true), the row's redacted content, and the content kept for a row that could not be scanned. These serve the janitor's Claude Code mod. |
 
 ## core/redact_bridge.ts: line-JSON bridge
 
@@ -111,7 +111,7 @@ Not a module: a script that reads one JSON request per stdin line and writes one
 | `{"op": "all", "t": text, "homes": [...], "passes": [...]}` | `redactAll`; `passes` is optional, a non-empty array of `secrets`, `cards`, `email`, `home` |
 | `{"op": "ansi", "t": text}` | `redactAnsi` |
 
-Response: `{"t": <text>, "h": {<kind>: <count>}}`. Any failure is one line `{"error": "<fixed text>"}` and exit code 2, and nothing else is written. A caller must fail closed on an error line: a skipped redaction sends secrets out.
+Response: `{"t": <text>, "h": {<kind>: <count>}}`. A failure while handling a request is one line `{"error": "<fixed text>"}` and exit code 2, and nothing else is written; an error while reading stdin itself writes no error line. A caller must fail closed on an error line and on any non-zero exit: a skipped redaction sends secrets out.
 
 `homes`, an array of strings, is required for `home`, `both`, `jsonl` and `all`; a request with no `op`, and `ansi`, do not need it. Only `all` and `jsonl` read `passes`; the other operations ignore it. Any other `op`, `null` included, is an error. With `jsonl`, a text that is not JSON gets the passes after `redactJsonLine` on the whole string (`redactHome` runs only when `passes` is absent or names `home`). For `both`, `jsonl` and `all` the counts of the passes are merged. With `passes` on a JSON line, `cards` and `email` read string values only: a card number written as a JSON number stays visible.
 
@@ -127,7 +127,7 @@ Do not give `all`, `redactAll`, `redact`, `redactAnsi`, op `ansi` or a request w
 
 | Option | Meaning |
 |---|---|
-| `--all` | Also scan gitignored and hidden files, and each repository `.git/config` |
+| `--all` | Also scan gitignored files, hidden ones included, and each repository `.git/config`. Hidden files that git does not ignore are scanned without it |
 | `--passes LIST` | Comma list of `secrets`, `cards`, `email`, `home`. Default `secrets,cards` |
 | `--jobs N` | Workers. Default: CPU count minus one, between 1 and 8 |
 | `--out PATH` | Findings file. Default `~/.secrets_shield/scans/<root name>-<time>.jsonl`. A path inside a git work tree is refused |
