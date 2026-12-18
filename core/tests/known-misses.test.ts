@@ -424,6 +424,15 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     check('redact hides the token', redact(d).text.indexOf(token) === -1)
     check('redactText hides the token', redactText(d).text.indexOf(token) === -1)
     check('redactJsonLine output parses', parses(redactJsonLine(d).text))
+    check('redactAll output parses', parses(redactAll(d, []).text))
+    check('redactAll hides the token', redactAll(d, []).text.indexOf(token) === -1)
+    const line = '//r.example.com/:_authToken='
+    const slash = String.fromCharCode(92)
+    const inner = token.slice(0, 8) + slash + token.slice(8)
+    check('a backslash inside the value is hidden with it', redact(line + inner).text === line + mark('npmrc-auth-token'))
+    const short = token.slice(0, 15)
+    check('15 characters and one backslash are hidden, the backslash stays', redact(line + short + slash).text === line + mark('npmrc-auth-token') + slash)
+    check('several trailing backslashes stay', redact(line + token + slash + slash).text === line + mark('npmrc-auth-token') + slash + slash)
   })
 
   test('KNOWN MISS gitlab-session-cookie-under-16-chars: a session cookie cut to 15 characters is not hidden, with 16 characters it is', () => {
