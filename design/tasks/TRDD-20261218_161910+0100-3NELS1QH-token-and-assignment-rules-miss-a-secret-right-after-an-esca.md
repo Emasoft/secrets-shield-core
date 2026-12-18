@@ -4,7 +4,7 @@ title: Token and assignment rules miss a secret right after an escape such as ba
 column: testing
 status: tasked
 created: 2026-12-18T16:19:10+0100
-updated: 2026-12-18T21:22:32+0100
+updated: 2026-12-18T22:22:08+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -37,3 +37,4 @@ Limit of the changed-line count: test fixtures are assembled at run time, so few
 Rerun on the final code: all 24 core test files and 3 scan test files ran, some of them grouped in one command; the only failures are 11 time or linearity limits in patterns.test.ts, at a load above 100. Those 11 were not rerun alone on the final code, so a slowdown is not ruled out.
 On 2026-12-18 21:06 the 39 patterns.test.ts tests named under a second, under 100 ms or under 12 times as long were rerun on the final code at load 100 to 156: 38 passed and 1 failed (a repeated, 256 KB, 109.7 ms against 100 ms). Whether these 39 include all 11 earlier failures was not compared. Still to do: rerun that one test on a quiet machine, on this code and on an unchanged copy, to tell load from a slowdown.
 Report from the janitor session, not verified here: the escape fix fails its test for long keys cut below half (issue 17).
+Later runs of the failed test (a repeated, 256 KB): v050 110 ms against 100 ms, the v030 branch passed, one run each at load about 40. redact alone on that input measured 42-44 ms on v050 and 43-49 ms on v030. Cause unknown. Next run: before any push, as part of the full suite.
