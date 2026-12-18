@@ -144,14 +144,14 @@ Do not give `all`, `redactAll`, `redact`, `redactAnsi`, op `ansi` or a request w
 
 ### The vault
 
-Every redacted value is kept in plain text in `~/.secrets_shield/vault.db`, a SQLite file that is not encrypted: anyone who can read the files of that account can read every value.
+By default every redacted value is kept in plain text in `~/.secrets_shield/vault.db`, a SQLite file that is not encrypted: anyone who can read the files of that account can read every value.
 
 - `bun scan/vault.ts list` prints one TAB-separated row per value, without the value: uuid, type, origin, first seen, last seen, count.
 - `bun scan/vault.ts delete <uuid>` removes one row. Exit 0 deleted, 1 not found, 2 error.
 
 ### scan/restore.ts
 
-`bun scan/restore.ts [--any-origin] [--max-large-mb N] <file|root>` puts the vaulted values back in place of their markers. It is for a person at a terminal: agents never run it, and it refuses when stdin is not a terminal. That check stops accidental and unattended runs only; it is not a security boundary.
+`bun scan/restore.ts [--any-origin] [--max-large-mb N] <file|root>` puts the vaulted values back in place of their markers. It is for a person at a terminal: agents never run it, and with the default vault it refuses when stdin is not a terminal. That check stops accidental and unattended runs only; it is not a security boundary.
 
 - `--any-origin`: also restore a marker found outside the file it was made in, as after a project was moved or copied. By default such a marker is left.
 - `--max-large-mb N`: a text file over N MB is not read. Default 1024.
