@@ -67,7 +67,7 @@ Limits, all pinned by tests and listed in `KNOWN-MISSES.md`: give it the whole o
 
 | Export | Signature | What it does |
 |---|---|---|
-| `redactEmails` | `(text: string, options?: EmailOptions) => { text: string; hits: Hits }` | Hides email addresses. Addresses at the GitHub no-reply domain, example.com and example.org, and `noreply` at the Anthropic domain stay visible. By default a git clone address over SSH also stays visible, which the report sanitizer does not do; pass `{ cloneAddresses: 'hidden' }` to hide it, which gives the sanitizer's spans. |
+| `redactEmails` | `(text: string, options?: EmailOptions) => { text: string; hits: Hits }` | Hides email addresses. Addresses at the GitHub no-reply domain, example.com and example.org, and `noreply` at the Anthropic domain stay visible. By default a git clone address over SSH also stays visible, which the report sanitizer does not do; pass `{ cloneAddresses: 'hidden' }` to hide it. |
 | `findEmails` | `(text: string, options?: EmailOptions) => EmailSpan[]` | The spans `redactEmails` would hide. |
 | `EmailOptions`, `EmailSpan`, `DEFAULT_EMAIL_OPTIONS` | `{ cloneAddresses: 'visible' \| 'hidden' }`, `{ start; end }`, `{ cloneAddresses: 'visible' }` | |
 
@@ -111,7 +111,7 @@ Not a module: a script that reads one JSON request per stdin line and writes one
 | `{"op": "all", "t": text, "homes": [...], "passes": [...]}` | `redactAll`; `passes` is optional, a non-empty array of `secrets`, `cards`, `email`, `home` |
 | `{"op": "ansi", "t": text}` | `redactAnsi` |
 
-Response: `{"t": <text>, "h": {<kind>: <count>}}`. A failure while handling a request is one line `{"error": "<fixed text>"}` and exit code 2, and nothing else is written; an error while reading stdin itself writes no error line. A caller must fail closed on an error line and on any non-zero exit: a skipped redaction sends secrets out.
+Response: `{"t": <text>, "h": {<kind>: <count>}}`. A request the bridge rejects, or a redaction that throws, gives one line `{"error": "<fixed text>"}` and exit code 2. A failure while reading stdin or writing the response writes no error line. A caller must fail closed on an error line, on any non-zero exit and on a request that got no response line: a skipped redaction sends secrets out.
 
 `homes`, an array of strings, is required for `home`, `both`, `jsonl` and `all`; a request with no `op`, and `ansi`, do not need it. Only `all` and `jsonl` read `passes`; the other operations ignore it. Any other `op`, `null` included, is an error. With `jsonl`, a text that is not JSON gets the passes after `redactJsonLine` on the whole string (`redactHome` runs only when `passes` is absent or names `home`). For `both`, `jsonl` and `all` the counts of the passes are merged. With `passes` on a JSON line, `cards` and `email` read string values only: a card number written as a JSON number stays visible.
 
