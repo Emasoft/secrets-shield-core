@@ -1,10 +1,10 @@
 ---
 trdd-id: 1A6NTTA5
 title: An AWS secret key assignment after a literal backslash-n is left visible
-column: todo
-status: tasked
+column: cancelled
+status: archived
 created: 2026-12-18T15:03:59+0100
-updated: 2026-12-18T15:48:02+0100
+updated: 2026-12-18T15:49:59+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -24,6 +24,7 @@ Confirmed with a fake value on v050 and on the 0.4.0 release branch. The assignm
 ## Approval log
 
 - 2026-12-18T15:03:59+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-18T15:49:59+0100 — CANCELLED by main-agent@secrets-shield-core. Duplicate of the recorded defect TRDD-5VZTPXBJ.
 
 ## Scope check
 
