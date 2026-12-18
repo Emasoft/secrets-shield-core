@@ -1,10 +1,10 @@
 ---
 trdd-id: C5VCXD6H
 title: Audit findings on token boundaries, bearer line breaks and lone key headers
-column: todo
+column: human_review
 status: tasked
 created: 2026-12-18T11:54:04+0100
-updated: 2026-12-18T13:43:27+0100
+updated: 2026-12-18T23:06:26+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -38,3 +38,4 @@ Any fix changes output, so it needs a minor version and the consumers' confirmat
 Finding 1 is narrower than stated. The glued sk- key is hidden after a secret name such as an API key assignment. It is visible in bare text and in a JSON value under an unrelated key. KNOWN-MISSES.md already records the same leading word boundary for tokens after backslash-n, percent-22 and backslash-t (TRDD-5VZTPXBJ) and for card numbers glued to a letter. No entry for tokens glued to a letter or underscore was found. Also confirmed: plain redact does not hide a digit-free bearer token inside an escaped JSON string, while redactJsonLine does. Same results on v0.3.0.
 Audit still open. 23 of 27 source files have no report, core/patterns.ts among them. The retry on patterns.ts failed because no model of the llm-ext free profile was working. No retry is scheduled. Retry with llm-ext llm ask on that file once the free pool recovers.
 A retry of the folder audit was started later the same day as background job b1vrey44q. See card JUCQD6QL.
+Both bridge leads probed on v050. Line splitting: 2 MB took 1.0 s and 8 MB 2.5 s, so no more than linear growth was seen. Closed reader: the bridge exits 0 with an empty stderr, so lost output is not signalled; confirmed, not changed. Finding 1 is tracked by TRDD-TAZDN7T1. Findings 2 and 3 are over-hiding and stay under the hide-all ruling unless the user says otherwise.
