@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url'
 import { isPass, PASS_ORDER, type Pass } from '../core/pipeline.ts'
 import { findGitTop, newStats, noteSkip, SKIP_REASONS, walkFiles, type FileItem, type SetStats, type SkipReason } from './fileset.ts'
 import { HOME_KIND, WRITE_SKIP_REASONS, type RedactJob, type RedactReply, type WriteSkipReason } from './redact.ts'
+import { VERSION } from './version.ts'
 
 const MB = 1048576
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -173,14 +174,17 @@ function coreSha256(): string {
 }
 
 function pluginVersion(): string {
-  // WHY the environment variable is read first: a copy of scan.ts vendored byte-identical into another repo has no .claude-plugin/plugin.json under its PLUGIN_ROOT, so the manifest read alone exits 2 on every scan; that caller sets SHIELD_SCAN_VERSION instead. The value goes verbatim into the summary JSON, so a set value that is empty, longer than 64 characters, or contains whitespace or a control character fails fast, with no fallback to plugin.json.
+  // WHY the environment variable is read first: a caller that vendors these sources may need the summary to carry its own version. The value goes verbatim into the summary JSON, so a set value that is empty, longer than 64 characters, or contains whitespace or a control character fails fast, with no fallback.
   // WHY the name has no SECRET in it: the CPV skillaudit rule CRED_ENV_READ matches env names that contain SECRET, so the former name SECRETS_SHIELD_SCAN_VERSION blocked the publish gate although this is a plain version string.
   const override = process.env.SHIELD_SCAN_VERSION
   if (override !== undefined) {
     if (override === '' || override.length > 64 || /[\s\p{Cc}]/u.test(override)) throw new ScanError('SHIELD_SCAN_VERSION is set but empty or malformed')
     return override
   }
-  const version = (JSON.parse(readFileSync(join(PLUGIN_ROOT, '.claude-plugin', 'plugin.json'), 'utf8')) as { version?: unknown }).version
+  const manifest = join(PLUGIN_ROOT, '.claude-plugin', 'plugin.json')
+  // A copy of these sources has no plugin manifest, so it reports the version it was released as. A manifest that exists and cannot be read still fails.
+  if (!existsSync(manifest)) return VERSION
+  const version = (JSON.parse(readFileSync(manifest, 'utf8')) as { version?: unknown }).version
   if (typeof version !== 'string') throw new ScanError('plugin.json holds no version')
   return version
 }

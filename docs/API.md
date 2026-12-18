@@ -157,7 +157,7 @@ Exit codes: 3 incomplete; otherwise 1 when a marker was left or a file with mark
 
 ### Environment
 
-`SHIELD_SCAN_VERSION` sets the version written in the summary, for a copy of the sources with no `.claude-plugin/plugin.json`. It must be non-empty, at most 64 characters, without whitespace or control characters.
+`SHIELD_SCAN_VERSION` overrides the version written in the summary. Without it the version comes from `.claude-plugin/plugin.json` when that file exists, else from `scan/version.ts`. A set value must be non-empty, at most 64 characters, without whitespace or control characters.
 
 ## Versioning
 

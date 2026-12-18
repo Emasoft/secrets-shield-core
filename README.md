@@ -38,7 +38,7 @@ Compatibility. This is one library, used as a dependency by many of the owner's 
 
 ## Using it
 
-Consumers use a released version of this library instead of keeping their own diverging copy. Pin an exact tag (for example `v0.3.0`), never a branch. Each release has an archive of the sources with a `.sha256` file, built by `bun pm pack` from the `files` list in `package.json`. A Claude Code mod can import only files inside its own plugin folder, so such a consumer keeps a pinned, checksum-verified copy of the release in its tree; `tools/vendor_into.py` writes that copy and its `UPSTREAM.json` pin (below). `scan/scan.ts` reads its version from `.claude-plugin/plugin.json` of the repo root, which this repo does not have, so the caller sets `SHIELD_SCAN_VERSION`.
+Consumers use a released version of this library instead of keeping their own diverging copy. Pin an exact tag (for example `v0.3.0`), never a branch. Each release has an archive of the sources with a `.sha256` file, built by `bun pm pack` from the `files` list in `package.json`. A Claude Code mod can import only files inside its own plugin folder, so such a consumer keeps a pinned, checksum-verified copy of the release in its tree; `tools/vendor_into.py` writes that copy and its `UPSTREAM.json` pin (below). `scan/scan.ts` writes the version of `scan/version.ts` in its summary. A `.claude-plugin/plugin.json` at the root of the sources takes its place when present, and `SHIELD_SCAN_VERSION` overrides both.
 
 ## Vendoring into a consumer
 
