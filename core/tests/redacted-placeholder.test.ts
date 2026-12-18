@@ -1,4 +1,3 @@
-import { describe, expect, test } from 'claude-code/testing'
 
 import { redact } from '../patterns'
 
@@ -6,17 +5,11 @@ import { redact } from '../patterns'
 const j = (...parts: string[]) => parts.join('')
 const name = j('pass', 'word')
 const marker = j('[RED', 'ACTED]')
-const visible = (text: string) => expect(redact(text)).toEqual({ text, hits: {} })
 
-describe('a bracketed redaction marker is not a secret (secrets-shield-core#12)', () => {
-  test('the marker as a quoted, JSON or escaped-JSON value stays visible', () => {
-    visible(j(name, ': "', marker, '"'))
-    visible(j(name, ' = "', marker.toLowerCase(), '"'))
-    visible(j('{"', name, '": "', marker, '"}'))
-    visible(j('{\\"', name, '\\": \\"', marker, '\\"}'))
-  })
-  test('a value that holds more than the marker is hidden', () => {
-    for (const value of [j(marker, 'abc'), j('abc', marker)]) {
+// WHY (secrets-shield-core#12, reversed in v0.4.0): the owner ruled that the library hides everything the janitor's copy hides.
+describe('a bracketed redaction marker under a secret name is hidden', () => {
+  test('quoted, in upper and lower case', () => {
+    for (const value of [marker, marker.toLowerCase()]) {
       expect(redact(j(name, ': "', value, '"'))).toEqual({ text: j(name, ': "[JANITOR-REDACTED:assignment]"'), hits: { assignment: 1 } })
     }
   })

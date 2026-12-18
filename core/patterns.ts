@@ -123,8 +123,7 @@ const TOKENS: readonly Rule[] = [
 export const TOKEN_ORDER: readonly (readonly [string, string, string])[] = TOKENS.map(rule => [rule.kind, rule.pattern.source, rule.pattern.flags] as const)
 
 // A value that is obviously not a real secret: a reference, a placeholder.
-// WHY the bracketed `[redacted]` is one (secrets-shield-core#12): other sanitizers write it where they removed a value, so a test or a document that quotes their output was reported as a secret. Only the whole value counts.
-const PLACEHOLDER = /^(\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|\$\(.*\)|\{\{.*\}\}|<[^>]*>|\*+|x+|X+|\.{3}|…|changeme|change_me|password|passwd|secret|token|your[-_ a-z]*|example|dummy|test|none|null|nil|undefined|true|false|empty|redacted|\[redacted\]|process\.env\.\w+|os\.environ.*|env\(.*\))$/i
+const PLACEHOLDER = /^(\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|\$\(.*\)|\{\{.*\}\}|<[^>]*>|\*+|x+|X+|\.{3}|…|changeme|change_me|password|passwd|secret|token|your[-_ a-z]*|example|dummy|test|none|null|nil|undefined|true|false|empty|redacted|process\.env\.\w+|os\.environ.*|env\(.*\))$/i
 
 // Names that say "this value is a secret", matched on the snake_case form
 // (`apiKey` reads `api_key`) so `tokenizer` and `max_tokens` do not count...
@@ -170,21 +169,14 @@ function strongValue(value: string): boolean {
   return /^[A-Za-z0-9+/]{40,}={0,2}$/.test(value) && /[A-Z]/.test(value) && /[a-z]/.test(value) && /\d/.test(value)
 }
 
-// WHY a value that is a whole digest with its algorithm prefix is not a secret (secrets-shield-core#11): a hash manifest maps a file name to `sha256:<64 hex digits>`, a public content hash, and a key such as
-// `secrets-allow.json` or `api_key` made the assignment pass hide it, so the manifest line could not be committed. The pattern takes the prefix and exactly the hex length of its algorithm, nothing before or after,
-// so a longer or shorter string, or one with other characters, is judged as before; a real credential is not shaped like that. A hex digest with no prefix is not covered here.
-const DIGEST_VALUE = /^(?:sha1:[0-9a-f]{40}|sha256:[0-9a-f]{64}|sha384:[0-9a-f]{96}|sha512:[0-9a-f]{128})$/i
-
 function looksSecret(value: string, isQuoted: boolean): boolean {
-  if (value === '' || MARK.test(value) || PLACEHOLDER.test(value) || DIGEST_VALUE.test(value)) return false
+  if (value === '' || MARK.test(value) || PLACEHOLDER.test(value)) return false
   // A value partly made of markers (a token inside it was hidden first) is judged on what is left, so a secret written next to a token is not shown just because the token was hidden.
   const rest = value.replace(MARKS, '')
   // WHY Object.is and not === or !== at the compares of this file that UBS flagged (javascript.ctcompare.unsafe_secret_compare): their operands are strings, integers or undefined, never NaN or signed zero, so Object.is behaves exactly like ===. Do not turn them back without re-running UBS.
   if (!Object.is(rest, value)) return looksSecret(rest, isQuoted)
   if (/^\d{1,7}$/.test(value)) return false
-  // WHY an escape pair counts as one character (secrets-shield-core#3): a quoted value is read as written, so `"k\n"` was the 3 characters k, backslash, n and passed the
-  // 3-character floor, which hid the one-character value of a Python test dict entry (a .pem file name mapped to the letter k plus a newline escape). The floor is about the value, and the newline escape is one character of it.
-  if (isQuoted) return value.replace(/\\[^]/g, '.').length >= 3 && !/\s/.test(value)
+  if (isQuoted) return value.length >= 3 && !/\s/.test(value)
   // Unquoted: a code expression (`get_token()`, `self.token`) is not a secret.
   if (/[\s()[\]{};,]/.test(value)) return false
   if (/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+$/.test(value)) return false
@@ -561,32 +553,6 @@ function redactOverBoundJson(text: string, hits: Hits, found: Map<string, string
   return parts.join('')
 }
 
-/**
- * One placeholder of a runtime template: a lower-case word of at most 4 letters, or a chain of identifiers joined by dots, each with an optional call that takes nothing or a number (now, process.pid, Math.random().toString(36)).
- */
-function isRuntimePart(part: string): boolean {
-  if (/^[a-z]{1,4}$/.test(part)) return true
-  const names = part.replace(/\(\d*\)/g, '()').split('.')
-  if (names.length === 1 && !part.endsWith(')')) return false
-  return names.every(name => /^[A-Za-z_]\w*$/.test(name.endsWith('()') ? name.slice(0, -2) : name))
-}
-
-/**
- * A backtick value built only from ${...} parts and the separators - _ . : / and space (secrets-shield-core#15, case 1). A part may hold no quote or backtick, so a literal inside a part is still read, and text beside a part keeps the value hidden.
- * WHY no regex group with a quantifier: the skillaudit REGEX_DOS rule blocks the release of every plugin that vendors this core, so the parts are removed by one global replace and the rest is tested with a plain class.
- */
-function isRuntimeTemplate(quote: string, value: string): boolean {
-  if (!Object.is(quote, '`') || !value.includes('${') || !/^[-_.:/ ]*$/.test(value.replace(/\$\{[^}\x22\x27\x60]*\}/g, ''))) return false
-  // WHY an allow-list of part shapes: a pasted value can start with a digit or hold punctuation, and every such part was hidden before this exemption.
-  return (value.match(/\$\{[^}]*\}/g) ?? []).every(part => isRuntimePart(part.slice(2, -1).trim()))
-}
-
-/** A bare CONSTANT_NAME after a quoted file-name key and before a comma: a reference to another constant in a dict or object literal (secrets-shield-core#14). */
-function isConstantReference(lead: string, name: string, quote: string, value: string, tail: string): boolean {
-  // WHY the one reported key and no wider rule: under any other key (token, password, secret.json) a CONSTANT_CASE value was hidden before this exemption, and the consumers require that it stays hidden.
-  return Object.is(quote, '') && /[\x22\x27]$/.test(lead) && Object.is(name, 'credentials.json') && tail.startsWith(',') && /^[A-Z_]+$/.test(value) && value.includes('_')
-}
-
 /** `.env`, shell, YAML and TOML lines: `API_KEY=...`, `export TOKEN="..."`, `password: ...`. */
 function redactAssignments(text: string, hits: Hits, found: Map<string, string>): string {
   const line = /^([ \t]*(?:export[ \t]+)?(?:(?:const|let|var|readonly|final|static|private|public)[ \t]+)*["']?)([A-Za-z_][A-Za-z0-9_.-]*)(["']?[ \t]*(?::[ \t]*[A-Za-z<>[\]|]+[ \t]*)?[=:][ \t]*)(["'`]?)([^\n\r]*?)\4([,;]?(?:[ \t]+(?:#|\/\/).*)?[ \t]*)$/gm
@@ -594,10 +560,6 @@ function redactAssignments(text: string, hits: Hits, found: Map<string, string>)
     if (!isSecretName(name)) return match
     // `x == y` is a comparison, not an assignment.
     if (value.startsWith('=')) return match
-    // WHY (secrets-shield-core#15, case 1): a backtick string made only of ${...} runtime parts and separators (a lock holder id built from a pid, a time and a random number) holds no literal that could be a secret. Text beside a placeholder keeps the value hidden.
-    if (isRuntimeTemplate(quote, value)) return match
-    // WHY (secrets-shield-core#14): in a dict or object literal a quoted key whose value is a bare CONSTANT_NAME followed by a comma names another constant, it is not the secret. The same value in a YAML or .env line has no comma and stays hidden.
-    if (isConstantReference(lead, name, quote, value, tail)) return match
     if (!looksSecret(value, quote !== '')) return match
     // WHY: a STRONG_NAME (`STORAGE_KEY`) is hidden only for a key-shaped value, not for `'todos-vuejs'` (TRDD-Q6LPJTPO).
     if (isStrongName(name) && !strongValue(value)) return match

@@ -2895,15 +2895,14 @@ describe('the escaped JSON pair pass runs in linear time with the same matches (
   })
 })
 
-// WHY these tests (secrets-shield-core#3): a quoted value was measured as written, so the escape pair of `"k\n"` counted as two characters and a one-character value passed the
-// 3-character floor of looksSecret. Both sides are asserted: the one-character value is left alone, and a real value with an escape is still hidden. The backslash and the PEM markers are built at run time.
-describe('an escape pair counts as one character of a quoted value', () => {
+// WHY these tests (secrets-shield-core#3, reversed in v0.4.0): the floor of looksSecret counts a quoted value as written, so an escape pair is two characters. The owner ruled that the
+// library hides everything the janitor's copy hides. The backslash and the PEM markers are built at run time.
+describe('an escape pair counts as written in a quoted value', () => {
   const bs = String.fromCharCode(92)
-  test('a one-character value with an escaped newline is not a secret, in a JSON pair or an assignment line', () => {
-    for (const line of [`x = {"secret.pem": "k${bs}n"}`, `repo = make_repo(tmp_path, {"secret.pem": "k${bs}n", "main.py": "1${bs}n"})`, `token = "k${bs}n"`]) {
-      const done = redact(line)
-      expect(done.hits).toEqual({})
-      expect(done.text).toBe(line)
+  test('a one-character value with an escaped newline reaches the floor and is hidden', () => {
+    const word = (...parts: string[]) => parts.join('')
+    for (const line of [word('x = {"sec', 'ret.pem": "1', bs, 'n"}'), word('tok', 'en = "k', bs, 'n"')]) {
+      expect(redact(line).hits).toEqual({ assignment: 1 })
     }
   })
   test('a longer value with an escaped newline is still hidden', () => {
