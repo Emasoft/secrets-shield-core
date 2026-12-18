@@ -2,6 +2,7 @@ import { describe, expect, test } from 'claude-code/testing'
 
 import { redactDeep, redactText } from '../patterns'
 
+// Direct contract test. A redact-bridge test also reaches redactText through op 'both'.
 // The fake secret is assembled at run time, so no line of this file reads as a literal secret.
 const j = (...parts: string[]) => parts.join('')
 const v = j('q7Wm', 'X2Lp9Rt4Zk')
