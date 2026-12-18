@@ -1,10 +1,10 @@
 ---
 trdd-id: 3NELS1QH
 title: Token and assignment rules miss a secret right after an escape such as backslash-n
-column: todo
+column: testing
 status: tasked
 created: 2026-12-18T16:19:10+0100
-updated: 2026-12-18T16:25:37+0100
+updated: 2026-12-18T18:41:02+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -28,3 +28,7 @@ Fix owner in this library. Measured with fake values on branches v030-release (0
 ## Failing shapes
 
 Probed 2026-12-18 with a fake AWS key after a newline escape. redactJsonLine hides it in a whole JSON line, nested once too, and misses it when text comes before the JSON. redact misses it after a literal backslash-n. A GitHub token after an escaped newline is missed by redact on serialized JSON and on a prefixed line. Done when each of these shapes is hidden and the known-defect test is turned into a positive test.
+
+## Fix
+
+Implemented 2026-12-18 on v050 (applyAfterEscapes in core/patterns.ts). The known-misses and escape-boundary test files pass. Still to do before done: compare the other test files with an unchanged copy, time 64, 256 and 512 KB on a quiet machine, count changed lines over the repository text files, and get each consumer confirmation before release.
