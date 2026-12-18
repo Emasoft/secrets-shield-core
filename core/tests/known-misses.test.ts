@@ -569,11 +569,16 @@ describe('known misses: session names and cookies', () => {
 })
 
 describe('open defects found by the 2026-12-18 audit', () => {
-  test('KNOWN DEFECT TRDD-EIQVEAD9 ansi-escape-eats-first-letter: redactAnsi misses a key written right after a lone ESC, redact hides it', () => {
+  test('KNOWN DEFECT TRDD-EIQVEAD9 ansi-escape-eats-first-letter: redactAnsi misses a key whose first letter ends an escape with parameters, and hides it after a bare introducer', () => {
     const key = fake(j('s', 'k-', 'Lp4Qz7Wm2Xc9', 'Vb5Nt8Rj3Gk6', 'Hd1Fs0Ya4Ue7', 'Io2Pa5Zr8Mx3'))
-    const text = `x ${String.fromCharCode(27)}${key}`
-    check('redactAnsi shows it', redactAnsi(text).text.indexOf(key.slice(1)) !== -1)
-    check('redact hides it', redact(text).text.indexOf(key.slice(1)) === -1)
+    const esc = String.fromCharCode(27)
+    for (const opener of [esc, esc + '[', String.fromCharCode(155)]) {
+      const out = redactAnsi('x ' + opener + key).text
+      check('hidden after a bare introducer', out.indexOf(key.slice(1)) === -1)
+      check('the escape bytes are kept', out.startsWith('x ' + opener + 's'))
+    }
+    check('redactAnsi shows it after parameters', redactAnsi('x ' + esc + '[1;2' + key).text.indexOf(key.slice(1)) !== -1)
+    check('plain words after a cursor move are left', redactAnsi(esc + '[Aplain words here').text === esc + '[Aplain words here')
   })
 
   test('KNOWN DEFECT TRDD-264LU2EZ invisible-character-splits-token: a zero-width space inside a key hides it from redact and redactAnsi, without it both hide the key', () => {

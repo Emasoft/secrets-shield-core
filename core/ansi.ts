@@ -263,5 +263,55 @@ export function redactAnsi(text: string): { text: string; hits: Hits } {
       return i => line || (i === end - 1 && borders.has(i) && !borders.has(i - 1))
     })
   }
+  // An escape that is no real control can take the first letters of a secret with it (`ESC s` before an `sk-` key, TRDD-EIQVEAD9). One more
+  // reading keeps what such a sequence took, so the rules see the whole value. The sequence itself is never painted.
+  const extra = swallowedReading(text)
+  if (extra !== undefined) {
+    const done = redact(extra.reading)
+    const ranges = hiddenRanges(extra.reading, done.text)
+    const index = new Map(at.map((place, i) => [place, i]))
+    let masks = false
+    for (const [start, end] of ranges ?? [[0, extra.reading.length]]) {
+      for (let i = start; i < end; i++) {
+        const seen = index.get(extra.at[i] ?? -1)
+        if (seen === undefined || (extra.at[i] ?? -1) < 0 || hidden[seen] === 1 || letters.has(seen) || borders.has(seen)) continue
+        hidden[seen] = 1
+        masks = true
+      }
+    }
+    if (masks) for (const [kind, n] of Object.entries(done.hits)) hits[kind] = Math.max(hits[kind] ?? 0, n)
+  }
   return { text: paint(text, at, hidden), hits }
+}
+
+// ESC, ESC [ or the 8-bit CSI with no parameters; m, K, H and J after a CSI are everyday controls and are left as controls, and so are the character set switches `ESC ( x` and `ESC ) x`.
+const SWALLOWS = /^(?:(?:\x1b\[|\x9b)(?![mKHJ])[A-Za-z]|\x1b(?![\[\]PX^_()])[ -/]*[0-~])$/
+
+/** The text with every escape removed but what a sequence matching SWALLOWS took kept (place -1); undefined when the text holds none. */
+function swallowedReading(text: string): { reading: string; at: number[] } | undefined {
+  const parts: string[] = []
+  const at: number[] = []
+  let done = 0
+  let swallowed = false
+  const show = (end: number): void => {
+    if (end <= done) return
+    parts.push(text.slice(done, end))
+    for (let i = done; i < end; i++) at.push(i)
+  }
+  for (const match of text.matchAll(SEQUENCE)) {
+    show(match.index)
+    const sequence = match[0]
+    done = match.index + sequence.length
+    if (SWALLOWS.test(sequence)) {
+      swallowed = true
+      const taken = sequence.slice(sequence.startsWith("\x1b[") ? 2 : 1)
+      parts.push(taken)
+      for (let i = 0; i < taken.length; i++) at.push(-1)
+    } else if (cursorGap(sequence) !== "") {
+      parts.push(cursorGap(sequence) as string)
+      at.push(-1)
+    }
+  }
+  show(text.length)
+  return swallowed ? { reading: parts.join(""), at } : undefined
 }

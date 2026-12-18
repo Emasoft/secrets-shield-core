@@ -539,10 +539,10 @@ Test: KNOWN DEFECT TRDD-264LU2EZ invisible-character-splits-token: a zero-width 
 ## ansi-escape-eats-first-letter
 
 Reason: (d) an open defect, to be fixed (TRDD-EIQVEAD9).
-Shape: An sk- key written right after a lone ESC character (0x1b). redactAnsi leaves it visible from its second character on.
-Hidden instead: The same key after the same ESC character, hidden by redact.
+Shape: A key starting with s written right after an escape sequence with parameters whose final byte is that s. redactAnsi leaves it visible from its second character on.
+Hidden instead: The same key after a lone ESC, after ESC [ or after the 8-bit CSI, hidden by redactAnsi.
 Card: TRDD-EIQVEAD9
-Test: KNOWN DEFECT TRDD-EIQVEAD9 ansi-escape-eats-first-letter: redactAnsi misses a key written right after a lone ESC, redact hides it
+Test: KNOWN DEFECT TRDD-EIQVEAD9 ansi-escape-eats-first-letter: redactAnsi misses a key whose first letter ends an escape with parameters, and hides it after a bare introducer
 
 ## other-written-escapes
 
