@@ -434,11 +434,51 @@ Test: KNOWN MISS url-user-token-not-key-shaped: a short or word-like token in th
 
 ## session-name-with-ordinary-value
 
-Reason: (a) `session`, `sessionid` and `sessid` name many things that are not secrets (a mode, a number, a window name), so the value is hidden only when it is key-shaped: 40 or more base64 characters with an upper-case letter, a lower-case letter and a digit (secrets-shield-core#7).
-Shape: a bare session name with a shorter value, or one without upper case, such as a 32-character lowercase hex session id.
-Hidden instead: the same name with a 40-character key-shaped value, and any value under a name with `session_key` in it.
+Reason: (a) `session`, `sessionid` and `sessid` name many things that are not secrets (a mode, a number, a window name), so outside a cookie context the value is hidden only when it is key-shaped: 40 or more base64 characters with an upper-case letter, a lower-case letter and a digit (secrets-shield-core#7).
+Shape: a bare session name with a shorter value, or one without upper case, such as a 32-character lowercase hex session id, outside a Cookie or Set-Cookie header, a curl -b or --cookie argument and a "Cookie" key.
+Hidden instead: the same name with a 40-character key-shaped value, the same pair in a cookie context, and any value under a name with `session_key` in it.
 Card: none
-Test: KNOWN MISS session-name-with-ordinary-value: a bare session name with a lowercase hex value is not hidden, with a long key-shaped value it is
+Test: KNOWN MISS session-name-with-ordinary-value: a bare session name with a lowercase hex value is not hidden, with a long key-shaped value or in a cookie context it is
+
+## cookie-name-outside-the-list
+
+Reason: (c) a deliberate scope of the cookie passes (core/patterns.ts cookiePairs): a cookie value is hidden when isSecretName accepts its name, or the name is session, sessionid, sessid, phpsessid or jsessionid. Other names of session cookies are not guessed.
+Shape: a session cookie under another name, such as connect.sid, __Host-session, _app_session or session_id, in a cookie context.
+Hidden instead: the same value under session or PHPSESSID.
+Card: none
+Test: KNOWN MISS cookie-name-outside-the-list: a session cookie value under another name is not hidden, under a listed name it is
+
+## cookie-pair-after-a-comma
+
+Reason: (c) a deliberate scope of the cookie passes (core/patterns.ts cookiePairs): pairs are separated by a semicolon only. Reading a comma as a separator would read the arguments of code such as a signature `(cookie: str, password=default)`.
+Shape: several Set-Cookie headers folded into one line with commas, the secret pair after a comma.
+Hidden instead: the same pair after a semicolon or after its own Set-Cookie header.
+Card: none
+Test: KNOWN MISS cookie-pair-after-a-comma: a secret pair after a comma in a folded Set-Cookie is not hidden, after a semicolon it is
+
+## cookie-value-partly-a-marker
+
+Reason: (c) a deliberate scope, as for connection strings: a value that holds a marker was hidden by an earlier rule, which already counted it; hiding it again would count it twice and change its kind.
+Shape: a cookie value made of a token with a known prefix and more text glued to it.
+Hidden instead: the token itself, under its own kind.
+Card: none
+Test: KNOWN MISS cookie-value-partly-a-marker: the text glued to a token in a cookie value stays, the token is hidden
+
+## curl-after-an-open-quote
+
+Reason: (c) a bound of the curl walk (core/patterns.ts curlCommand): a quote that opens a word runs over lines to its closing quote, as in a shell, and only a line that starts with a curl command ends it early. Reading again from every curl inside a quote would not be linear.
+Shape: a curl command left with an open quote, then on a later line a second curl command that does not start its line, then a later closing quote, with the cookie argument in the second command.
+Hidden instead: the same second command at the start of its line, or after a shell prompt.
+Card: none
+Test: KNOWN MISS curl-after-an-open-quote: a curl command in the middle of a line, inside a quote that an earlier curl left open, is not read, at the start of its line it is
+
+## cookie-set-by-code
+
+Reason: (c) a deliberate scope of the cookie passes: the contexts are a Cookie or Set-Cookie name followed by a colon, a curl -b or --cookie argument and a "Cookie" object key. Assignments and call arguments in source code are not read.
+Shape: a cookie string assigned to a header by code, or passed to a call next to the header name, such as headers["Cookie"] = "..." or set("Cookie", "...").
+Hidden instead: the same pairs after the name and a colon.
+Card: none
+Test: KNOWN MISS cookie-set-by-code: a cookie string assigned to a header by code or passed to a call is not hidden, after the header name and a colon it is
 
 ## ansi-hidden-payload
 

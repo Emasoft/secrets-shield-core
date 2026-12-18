@@ -1616,7 +1616,7 @@ describe('the GitLab session cookie is hidden whole, the cookie name is kept', (
     ['a YAML pair whose value is short', `${NAME}: true`],
     ['the name followed by a colon in prose', `The ${NAME}: see the docs for details.`],
     ['a cookie with a similar name', `Cookie: _gitlab_sess=${hex32}`],
-    ['a cookie named session', `Cookie: session=${hex32}`],
+    ['a cookie named _app_session', `Cookie: _app_session=${hex32}`],
     ['a cookie whose name lacks the leading underscore', `Cookie: gitlab_session=${hex32}`],
     ['a HAR pair of another cookie, name first', `{"name": "other_cookie", "value": "${hex32}"}`],
     ['a HAR pair of another cookie, value first', `{"value": "${hex32}", "name": "other_cookie"}`],

@@ -722,7 +722,7 @@ function redactInlineAssignments(text: string, hits: Hits, found: Map<string, st
 
 // WHY a pass of its own for cookies: a cookie value is a credential by where it stands, so `session=<32 hex>`, which the assignment passes leave (a strong name wants a long key), is hidden in a
 // cookie context: (a) a `Cookie:` or `Set-Cookie:` header, (c) the pair `"Cookie": "..."` (the same pattern, with the quote of the key), and (b) the -b / --cookie argument of curl.
-// Every pattern below is one run of a single character class or a fixed literal; no quantified group holds a quantifier (skillaudit REGEX_DOS).
+// No pattern below repeats a group, and each repeat inside one is of a single character class or character (skillaudit REGEX_DOS).
 const COOKIE_OPENER = /(?<![A-Za-z0-9_-])(?:set-)?cookie(?:\\*[\x22\x27])?[ \t]*:[ \t]*(?:[rfbu]?\\*[\x22\x27\x60])?/gi
 // Group 1 the name, 2 the quote that opens the value (also written `\"`), 3 the quoted value, 4 the unquoted one.
 const COOKIE_PAIR = /[ \t]*([A-Za-z0-9_.-]+)=(?:(\\*[\x22\x27])([^;\x22\x27\x60\x5c\s]*)(?:\2|(?=\r?$))|([^;\x22\x27\x60\x5c\s]+))/my
@@ -777,6 +777,8 @@ function hideSpans(text: string, spans: Array<[number, number]>, hits: Hits, fou
 
 /** The pairs after each cookie header or key. WHY the pairs of one opener are read only up to the next one: each character is read once, however many openers a line holds. */
 function redactCookieHeaders(text: string, hits: Hits, found: Map<string, string>): string {
+  // WHY: a text without the word takes no scan by the opener, whose lookbehind is tried at every position.
+  if (!/cookie/i.test(text)) return text
   const spans: Array<[number, number]> = []
   const openers = [...text.matchAll(COOKIE_OPENER)]
   openers.forEach((opener, i) => {
@@ -789,15 +791,18 @@ function redactCookieHeaders(text: string, hits: Hits, found: Map<string, string
 const CURL = /(?<![A-Za-z0-9_-])curl(?:\.exe)?(?=[ \t]|\\\r?\n)/g
 // -b and --cookie, also -b after short flags that take no value (`-sSb`). Not --cookie-jar.
 const CURL_COOKIE_FLAG = /^(?:--cookie(?:=|$)|-[sSLkvifgN46#]*b)/
+// A line that starts with a curl command, also after a shell prompt.
+const CURL_LINE = /[ \t]*(?:[$>#][ \t]+)?curl[ \t]/y
 
 /**
  * Walks the shell command that goes on at `from`, adds the spans of its cookie arguments to `spans` and returns where it ends: an unquoted line end (not after a backslash),
- * `;`, `|`, `&` (not of a `>&` redirect), or `outer`, the quote the command name stands in. A quote that opens a word may run over lines, any other ends with its line.
+ * `;`, `|`, `&` (not of a `>&` redirect), or `outer`, the quote the command name stands in. A quote that opens a word may run over lines (but not over one that starts a curl command), any other ends with its line.
  */
-function curlCommand(text: string, from: number, outer: string, spans: Array<[number, number]>): number {
+function curlCommand(text: string, from: number, outer: string, spans: Array<[number, number]>, unclosed: Set<string>): number {
   let at = from
   let start = -1
   let quote = ''
+  let opened = 0
   let multiline = false
   let wantsCookie = false
   const endWord = (): void => {
@@ -816,7 +821,11 @@ function curlCommand(text: string, from: number, outer: string, spans: Array<[nu
     if (quote !== '') {
       if (char === '\\' && quote !== "'") at++
       else if (char === quote) quote = ''
-      else if (char === '\n' && !multiline) break
+      // A line that starts a curl command inside a quote says the quote was prose or cut off: the command ends here, so that one is read.
+      else if (char === '\n') {
+        CURL_LINE.lastIndex = at + 1
+        if (!multiline || CURL_LINE.test(text)) break
+      }
       continue
     }
     if (char === outer) break
@@ -830,11 +839,19 @@ function curlCommand(text: string, from: number, outer: string, spans: Array<[nu
       if (char === '\\') at++
       else if (char === '"' || char === "'") {
         quote = char
-        multiline = start === at || text[at - 1] === '='
+        opened = at
+        // WHY `unclosed`: each kind of quote runs unclosed to the end of the text once at most, which keeps the walk linear.
+        multiline = !unclosed.has(char) && (start === at || text[at - 1] === '=')
       }
     }
   }
   endWord()
+  // A quote that never closes is prose (`the curl 'guide`), not shell: the search goes on at the next line, so a later command is still read.
+  if (quote !== '' && multiline && at >= text.length) {
+    unclosed.add(quote)
+    const lineEnd = text.indexOf('\n', opened)
+    return lineEnd === -1 ? text.length : lineEnd
+  }
   return at
 }
 
@@ -843,9 +860,10 @@ function redactCurlCookies(text: string, hits: Hits, found: Map<string, string>)
   if (!text.includes('curl')) return text
   const spans: Array<[number, number]> = []
   CURL.lastIndex = 0
+  const unclosed = new Set<string>()
   for (let match = CURL.exec(text); match !== null; match = CURL.exec(text)) {
     const before = text.charAt(match.index - 1)
-    CURL.lastIndex = curlCommand(text, CURL.lastIndex, before === '"' || before === "'" || before === '`' ? before : '', spans)
+    CURL.lastIndex = curlCommand(text, CURL.lastIndex, before === '"' || before === "'" || before === '`' ? before : '', spans, unclosed)
   }
   return hideSpans(text, spans, hits, found)
 }
@@ -859,6 +877,9 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>): strin
   out = redactUrlPasswords(out, hits, found)
   out = redactAssignments(out, hits, found)
   out = redactConnectionStrings(out, hits, found)
+  // WHY before the mid-line pass: that pass ends an unquoted value at `&`, `,` or `#`, and a value that then holds a marker is not read again, so the rest of a cookie value stayed visible.
+  out = redactCookieHeaders(out, hits, found)
+  out = redactCurlCookies(out, hits, found)
   // WHY here (TRDD-0UVFDPQP, core issue 7): the mid-line assignments (`cd app; DB_PASSWORD=...`, `--password ...`) run after every pass that reads a whole line or a URL, so those keep their kinds, and before jwtWide, which must stay the last `out =` statement.
   out = redactInlineAssignments(out, hits, found)
   // WHY jwtWide is the LAST pass and not a TOKENS entry (TRDD-6A3XW3VO): measured over 39072 contextual inputs (22 contexts x 8 tails x 222 tokens), jwtWide in
@@ -1002,14 +1023,15 @@ export function addHits(into: Hits, from: Hits): Hits {
 }
 
 // Maps every string of a plain JSON value through `f`, keeping its shape (nodes deeper than 12 levels are left as they are).
+// `key` is the object key that holds the string, also through arrays (Node gives `set-cookie` as an array).
 // Exported for known.ts, so both walks of a tool result treat every string the same way.
-export const mapStrings = (value: unknown, f: (text: string) => string): unknown => {
-  const walk = (node: unknown, depth: number): unknown => {
-    if (typeof node === 'string') return f(node)
+export const mapStrings = (value: unknown, f: (text: string, key?: string) => string): unknown => {
+  const walk = (node: unknown, depth: number, key?: string): unknown => {
+    if (typeof node === 'string') return f(node, key)
     if (depth > 12 || node === null || typeof node !== 'object') return node
-    if (Array.isArray(node)) return node.map(item => walk(item, depth + 1))
+    if (Array.isArray(node)) return node.map(item => walk(item, depth + 1, key))
     const out: Record<string, unknown> = {}
-    for (const [key, item] of Object.entries(node)) out[key] = walk(item, depth + 1)
+    for (const [name, item] of Object.entries(node)) out[name] = walk(item, depth + 1, name)
     return out
   }
   return walk(value, 0)
@@ -1024,9 +1046,11 @@ export const mapStrings = (value: unknown, f: (text: string) => string): unknown
 export function redactDeep(value: unknown): { value: unknown; hits: Hits } {
   const hits: Hits = {}
   const found = new Map<string, string>()
-  const first = mapStrings(value, node => {
+  const first = mapStrings(value, (node, key) => {
     const done: Hits = {}
-    const out = redactInto(node, done, found)
+    // WHY the header is put in front: under a `Cookie` or `set-cookie` key the pairs arrive without the text that makes them a cookie context.
+    const header = key !== undefined && COOKIE_KEY.test(key) ? 'Cookie: ' : ''
+    const out = redactInto(header + node, done, found).slice(header.length)
     if (countOf(done) === 0) return node
     addHits(hits, done)
     return out
@@ -1068,16 +1092,20 @@ export function stringSpans(doc: string): Array<[number, number]> {
 
 /**
  * `doc` with every string token passed through `f` as its decoded text; only a token whose decoded text changed is rewritten (JSON.stringify), every other byte, a number included, is kept.
- * `key` is the decoded text of the string token right before a `:` that leads to this token (the key of an object member), else undefined.
+ * `key` is the decoded text of the string token right before a `:` that leads to this token (the key of an object member), also for each string of an array under a cookie key, else undefined.
  */
 function mapStringTokens(doc: string, f: (decoded: string, key: string | undefined) => string): string {
   let out = ''
   let last = 0
   let previous: { decoded: string; end: number } | undefined
+  let cookieList: string | undefined
   for (const [start, end] of stringSpans(doc)) {
     const token = doc.slice(start, end)
     const decoded: string = token.includes('\\') ? JSON.parse(token) : token.slice(1, -1)
-    const key = previous !== undefined && /^\s*:\s*$/.test(doc.slice(previous.end, start)) ? previous.decoded : undefined
+    const gap = previous === undefined ? '' : doc.slice(previous.end, start)
+    if (previous !== undefined && /^\s*:\s*\[\s*$/.test(gap) && COOKIE_KEY.test(previous.decoded)) cookieList = previous.decoded
+    else if (!/^\s*,\s*$/.test(gap)) cookieList = undefined
+    const key = previous !== undefined && /^\s*:\s*$/.test(gap) ? previous.decoded : cookieList
     previous = { decoded, end }
     const next = f(decoded, key)
     if (next === decoded) continue

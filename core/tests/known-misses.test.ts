@@ -452,13 +452,44 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
   })
 })
 
-describe('known misses: session names', () => {
-  test('KNOWN MISS session-name-with-ordinary-value: a bare session name with a lowercase hex value is not hidden, with a long key-shaped value it is', () => {
+describe('known misses: session names and cookies', () => {
+  test('KNOWN MISS session-name-with-ordinary-value: a bare session name with a lowercase hex value is not hidden, with a long key-shaped value or in a cookie context it is', () => {
     const hex = fake(j('7c1e9a4f2b8d6035', 'ae17c94b2f60d8a3'))
     const key = fake(j('Qm4Xv9Tz2Lp7Rc3Hn8Wd', 'Bk5Jf1Gs6Ya0Ue4Ii2Oo'))
     expect(hex.length).toBe(32)
     expect(key.length).toBe(40)
     expect(shown(j('session', '=', hex), hex)).toBe(true)
     check('the key-shaped value is hidden', hiddenAs(j('session', '=', key), key, 'assignment'))
+    check('the hex value in a Cookie header is hidden', hiddenAs(j('Cookie: session', '=', hex), hex, 'assignment'))
+  })
+
+  test('KNOWN MISS cookie-name-outside-the-list: a session cookie value under another name is not hidden, under a listed name it is', () => {
+    const value = fake(j('3d9b1f7a5c2e8046', 'bd28a05c3e71f9b4'))
+    for (const name of ['connect.sid', '__Host-session', '_app_session', 'session_id']) expect(shown(`Cookie: ${name}=${value}`, value)).toBe(true)
+    check('the value under session is hidden', hiddenAs(`Cookie: session=${value}`, value, 'assignment'))
+  })
+
+  test('KNOWN MISS cookie-pair-after-a-comma: a secret pair after a comma in a folded Set-Cookie is not hidden, after a semicolon it is', () => {
+    const value = fake(j('5a8c0e2b4d6f9137', 'ce39b16d4f820ac5'))
+    expect(shown(`Set-Cookie: theme=dark, session=${value}`, value)).toBe(true)
+    check('the pair after a semicolon is hidden', hiddenAs(`Set-Cookie: theme=dark; session=${value}`, value, 'assignment'))
+  })
+
+  test('KNOWN MISS cookie-value-partly-a-marker: the text glued to a token in a cookie value stays, the token is hidden', () => {
+    const token = fake(j('gh', 'p_', 'A1b2C3d4E5f6G7h8I9j0', 'K1l2M3n4O5p6Q7r8'))
+    const glued = fake(j('.Zt8Rw3', 'Kp6Ny1Hd'))
+    check('the token is hidden', hiddenAs(`Cookie: session=${token}${glued}`, token, 'github-token'))
+  })
+
+  test('KNOWN MISS curl-after-an-open-quote: a curl command in the middle of a line, inside a quote that an earlier curl left open, is not read, at the start of its line it is', () => {
+    const value = fake(j('9f2c6a0e4b8d1357', 'df40c27e5a931bd6'))
+    expect(shown(`curl 'cut\nthen run curl -b session=${value} u\nit's ok`, value)).toBe(true)
+    check('at the start of its line it is hidden', hiddenAs(`curl 'cut\ncurl -b session=${value} u\nit's ok`, value, 'assignment'))
+  })
+
+  test('KNOWN MISS cookie-set-by-code: a cookie string assigned to a header by code or passed to a call is not hidden, after the header name and a colon it is', () => {
+    const value = fake(j('0b4d8f2a6c1e9357', 'ea51d38f6ba42ce7'))
+    for (const text of [`headers["Cookie"] = "session=${value}"`, `h.set("Cookie", "session=${value}")`]) expect(shown(text, value)).toBe(true)
+    check('after a colon it is hidden', hiddenAs(`headers = {"Cookie": "session=${value}"}`, value, 'assignment'))
   })
 })
