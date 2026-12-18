@@ -1,10 +1,10 @@
 ---
 trdd-id: CX4BL2Q0
 title: Bridge op jsonl takes an optional pass set
-column: dev
+column: publish
 status: tasked
 created: 2026-12-18T15:54:29+0100
-updated: 2026-12-18T16:14:26+0100
+updated: 2026-12-18T16:41:17+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: feature
@@ -19,11 +19,11 @@ approval-datetime: 2026-12-18T15:54:29+0100
 
 # Bridge op jsonl takes an optional pass set
 
-Asked by the janitor session so a consumer can leave out the home rewrite. Not implemented.
+Asked by the janitor session so a consumer can leave out the home rewrite. Implemented in 42e6839 on branch v050, not released.
 
 Design. passes absent keeps today's behaviour. With passes, the secrets pass stays redactJsonLine as a whole, because it judges a value with its key and hides known copies, and the other named passes run on the decoded strings after it. A test must show a password that only its key identifies stays hidden with passes set.
 
-Open point. jsonl ignores passes today, so a caller already sending it would see a change.
+Compatibility. Released builds ignore passes on jsonl, so a caller already sending it will see a change. The one janitor caller sends none, by the janitor session.
 
 ## Approval log
 
