@@ -4,7 +4,7 @@ title: Verify every statement of docs/API.md against the code
 column: todo
 status: tasked
 created: 2026-12-18T21:34:11+0100
-updated: 2026-12-19T00:43:32+0100
+updated: 2026-12-19T00:49:34+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: docs
@@ -32,3 +32,4 @@ CMR518ZG now has a known-defect test and a KNOWN-MISSES.md entry. API.md stateme
 Lines 1-60 verified 2026-12-18 (71 true, 3 false and fixed, 11 not checked), report reports_dev/cheap-worker/20261218_215738+0100-api-verify-001-060.md. The range cost 338k subagent tokens; lines 61-344 and the README claims are not verified.
 2026-12-19: docs/API.md lines 61-130 checked against the code (worker report): 57 true, 5 false (fixed), 10 not checked; redactAnsi body not read. Lines 131-344 and the README claims are still unverified.
 2026-12-19: lines 131-230 checked (worker report): 65 true, 7 false (5 fixed; 2 about the test-only vault variable left out of the docs on purpose), 7 not checked. Lines 231-344 and the README are still unverified.
+2026-12-19: rows 147 and 154 are now worded as defaults, so all 7 false rows of lines 131-230 are fixed; this replaces the note above that two were left out.
