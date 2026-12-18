@@ -4,7 +4,7 @@ title: Glued provider keys and a digit-free bearer in escaped JSON stay visible
 column: todo
 status: tasked
 created: 2026-12-18T16:54:28+0100
-updated: 2026-12-18T16:54:28+0100
+updated: 2026-12-18T16:56:19+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -24,3 +24,7 @@ Probed 2026-12-18 with fake values on v030-release. An sk- or hf_ key glued to a
 ## Approval log
 
 - 2026-12-18T16:54:28+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Probed shapes
+
+redactDeep also leaves a glued sk- key visible (probed 2026-12-18 on v050). redactJsonLine also leaves the digit-free bearer visible when text comes before the JSON. An sk- key that follows a secret name is hidden. Done when covers the prefixed line too.
