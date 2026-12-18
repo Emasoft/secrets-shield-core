@@ -4,7 +4,7 @@ title: Verify every statement of docs/API.md against the code
 column: todo
 status: tasked
 created: 2026-12-18T21:34:11+0100
-updated: 2026-12-18T21:45:44+0100
+updated: 2026-12-18T21:48:49+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: docs
@@ -28,3 +28,4 @@ The check of 2026-12-18 was partial: it recorded false statements but no verifie
 ## Progress
 
 KNOWN-MISSES.md entries added for TAZDN7T1, 264LU2EZ, EIQVEAD9, Z5T7IXAW, ZY42VOQ1, LYDQNS0T. Still missing: CMR518ZG (no known-defect test). API.md statement verdicts not started.
+CMR518ZG now has a known-defect test and a KNOWN-MISSES.md entry. API.md statement verdicts not started.
