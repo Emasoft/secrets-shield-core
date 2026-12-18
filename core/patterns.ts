@@ -720,6 +720,136 @@ function redactInlineAssignments(text: string, hits: Hits, found: Map<string, st
   return named.includes('--') ? hideInline(named, INLINE_LONG_FLAG, hits, found, true) : named
 }
 
+// WHY a pass of its own for cookies: a cookie value is a credential by where it stands, so `session=<32 hex>`, which the assignment passes leave (a strong name wants a long key), is hidden in a
+// cookie context: (a) a `Cookie:` or `Set-Cookie:` header, (c) the pair `"Cookie": "..."` (the same pattern, with the quote of the key), and (b) the -b / --cookie argument of curl.
+// Every pattern below is one run of a single character class or a fixed literal; no quantified group holds a quantifier (skillaudit REGEX_DOS).
+const COOKIE_OPENER = /(?<![A-Za-z0-9_-])(?:set-)?cookie(?:\\*[\x22\x27])?[ \t]*:[ \t]*(?:[rfbu]?\\*[\x22\x27\x60])?/gi
+// Group 1 the name, 2 the quote that opens the value (also written `\"`), 3 the quoted value, 4 the unquoted one.
+const COOKIE_PAIR = /[ \t]*([A-Za-z0-9_.-]+)=(?:(\\*[\x22\x27])([^;\x22\x27\x60\x5c\s]*)(?:\2|(?=\r?$))|([^;\x22\x27\x60\x5c\s]+))/my
+// A quoted value with a space in it (`theme="dark mode"`): stepped over, so the pairs after it are still read.
+const COOKIE_SPACED = /[ \t]*[A-Za-z0-9_.-]+=(\\*[\x22\x27])[^;\x22\x27\x5c\r\n]*\1(?=[ \t]*;)/y
+const COOKIE_REST = /[^;\x22\x27\x60\x5c\r\n]*/y
+const COOKIE_KEY = /^(?:set-)?cookie$/i
+// Matched on the raw name: snakeName reads `sessionId` as `session_id`, which NOT_SECRET_NAME refuses.
+const COOKIE_SESSION_NAME = /^(?:session|sessionid|sessid|phpsessid|jsessionid)$/i
+// Pagination and continuation names are not secrets. WHY `token` must follow page/next/prev: `next-auth.session-token` is a session cookie.
+const PAGE_NAME = /(^|_)(page|next|prev|previous)(_page)?_?token(_|$)|(^|_)(cursor|continuation|pagination|paging)(_|$)/
+
+/** Reads the `;`-separated pairs at the start of `text` and adds `offset` + [start, end) of each value to hide to `spans`. */
+function cookiePairs(text: string, offset: number, spans: Array<[number, number]>): void {
+  for (let at = 0; ; at++) {
+    COOKIE_PAIR.lastIndex = at
+    const pair = COOKIE_PAIR.exec(text)
+    if (pair !== null) {
+      const name = pair[1]!
+      const value = pair[3] ?? pair[4] ?? ''
+      const start = offset + pair.index + pair[0].indexOf('=') + 1 + (pair[2]?.length ?? 0)
+      at = COOKIE_PAIR.lastIndex
+      if (
+        (COOKIE_SESSION_NAME.test(name) || isSecretName(name)) && !PAGE_NAME.test(snakeName(name)) && value.length >= 3 &&
+        value.replace(MARKS, '') === value && !value.startsWith('[REDACTED-BY-SECRET-SHIELD') && !PLACEHOLDER.test(value)
+      ) spans.push([start, start + value.length])
+    } else {
+      COOKIE_SPACED.lastIndex = at
+      if (COOKIE_SPACED.test(text)) at = COOKIE_SPACED.lastIndex
+    }
+    COOKIE_REST.lastIndex = at
+    COOKIE_REST.test(text)
+    at = COOKIE_REST.lastIndex
+    if (text[at] !== ';') return
+  }
+}
+
+/** `text` with each span (in order, not overlapping) replaced by the assignment mark. */
+function hideSpans(text: string, spans: Array<[number, number]>, hits: Hits, found: Map<string, string>): string {
+  let out = ''
+  let last = 0
+  for (const [start, end] of spans) {
+    const value = text.slice(start, end)
+    hits.assignment = (hits.assignment ?? 0) + 1
+    // As hideInline: an identifier-shaped value is hidden but its copies are not hunted for.
+    if (propagates(value) && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) found.set(value, 'assignment')
+    out += text.slice(last, start) + mark('assignment')
+    last = end
+  }
+  return out + text.slice(last)
+}
+
+/** The pairs after each cookie header or key. WHY the pairs of one opener are read only up to the next one: each character is read once, however many openers a line holds. */
+function redactCookieHeaders(text: string, hits: Hits, found: Map<string, string>): string {
+  const spans: Array<[number, number]> = []
+  const openers = [...text.matchAll(COOKIE_OPENER)]
+  openers.forEach((opener, i) => {
+    const from = opener.index + opener[0].length
+    cookiePairs(text.slice(from, openers[i + 1]?.index ?? text.length), from, spans)
+  })
+  return hideSpans(text, spans, hits, found)
+}
+
+const CURL = /(?<![A-Za-z0-9_-])curl(?:\.exe)?(?=[ \t]|\\\r?\n)/g
+// -b and --cookie, also -b after short flags that take no value (`-sSb`). Not --cookie-jar.
+const CURL_COOKIE_FLAG = /^(?:--cookie(?:=|$)|-[sSLkvifgN46#]*b)/
+
+/**
+ * Walks the shell command that goes on at `from`, adds the spans of its cookie arguments to `spans` and returns where it ends: an unquoted line end (not after a backslash),
+ * `;`, `|`, `&` (not of a `>&` redirect), or `outer`, the quote the command name stands in. A quote that opens a word may run over lines, any other ends with its line.
+ */
+function curlCommand(text: string, from: number, outer: string, spans: Array<[number, number]>): number {
+  let at = from
+  let start = -1
+  let quote = ''
+  let multiline = false
+  let wantsCookie = false
+  const endWord = (): void => {
+    if (start < 0) return
+    const word = text.slice(start, at)
+    const flag = wantsCookie ? '' : CURL_COOKIE_FLAG.exec(word)?.[0]
+    wantsCookie = flag !== undefined && flag !== '' && flag.length === word.length && !flag.endsWith('=')
+    if (flag !== undefined && !wantsCookie) {
+      const skip = flag.length + (/^\$?\\*[\x22\x27]?/.exec(word.slice(flag.length))?.[0].length ?? 0)
+      cookiePairs(word.slice(skip), start + skip, spans)
+    }
+    start = -1
+  }
+  for (; at < text.length; at++) {
+    const char = text[at]!
+    if (quote !== '') {
+      if (char === '\\' && quote !== "'") at++
+      else if (char === quote) quote = ''
+      else if (char === '\n' && !multiline) break
+      continue
+    }
+    if (char === outer) break
+    if (char === ' ' || char === '\t') endWord()
+    else if (char === '\n' || char === ';' || char === '|' || (char === '&' && text[at - 1] !== '>' && text[at + 1] !== '>')) break
+    else if (char === '\\' && (text[at + 1] === '\n' || text.startsWith('\r\n', at + 1))) {
+      endWord()
+      at += text[at + 1] === '\n' ? 1 : 2
+    } else {
+      if (start < 0) start = at
+      if (char === '\\') at++
+      else if (char === '"' || char === "'") {
+        quote = char
+        multiline = start === at || text[at - 1] === '='
+      }
+    }
+  }
+  endWord()
+  return at
+}
+
+/** The -b / --cookie argument of each curl command, also on a later line of a command split with trailing backslashes. */
+function redactCurlCookies(text: string, hits: Hits, found: Map<string, string>): string {
+  if (!text.includes('curl')) return text
+  const spans: Array<[number, number]> = []
+  CURL.lastIndex = 0
+  for (let match = CURL.exec(text); match !== null; match = CURL.exec(text)) {
+    const before = text.charAt(match.index - 1)
+    CURL.lastIndex = curlCommand(text, CURL.lastIndex, before === '"' || before === "'" || before === '`' ? before : '', spans)
+  }
+  return hideSpans(text, spans, hits, found)
+}
+
 /** Every rule and pass over `text`, counting into `hits` and recording each hidden value that propagates() accepts in `found`. */
 function redactInto(text: string, hits: Hits, found: Map<string, string>): string {
   let out = text
