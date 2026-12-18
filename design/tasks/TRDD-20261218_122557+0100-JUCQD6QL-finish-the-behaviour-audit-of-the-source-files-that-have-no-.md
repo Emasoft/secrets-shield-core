@@ -1,10 +1,10 @@
 ---
 trdd-id: JUCQD6QL
-title: Finish the behaviour audit of the 23 source files without a report
+title: Finish the behaviour audit of the source files that have no report
 column: dev
 status: tasked
 created: 2026-12-18T12:25:57+0100
-updated: 2026-12-18T13:54:36+0100
+updated: 2026-12-18T14:05:53+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: audit
@@ -17,7 +17,7 @@ approval-judge: main-agent@secrets-shield-core
 approval-datetime: 2026-12-18T12:25:57+0100
 ---
 
-# Finish the behaviour audit of the 23 source files without a report
+# Finish the behaviour audit of the source files that have no report
 
 Only 4 of 27 source files under core and scan have an audit report (core/rows.ts, core/rules/ai.ts, core/rules/key-material.ts, core/redact_bridge.ts). The other 23, core/patterns.ts among them, have none. The free model pool of llm-ext was not working on the last retry. No retry is scheduled.
 
