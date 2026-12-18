@@ -80,4 +80,20 @@ describe('the two exemptions stay narrow (v0.3.1)', () => {
     const lead = j('pass', 'word = `')
     hiddenAs(j(lead, '${', j('Zqkp', 'mXvlt'), '}-${b}`'), j(lead, MARK, '`'))
   })
+
+  test('a part that starts with a digit or holds punctuation keeps the value hidden', () => {
+    const lead = j('pass', 'word = `')
+    for (const part of [j('9f3k', 'Qz7LmP2x'), j('Zq7k', '-P2mX'), j('Zqkp', '!mXvl'), j('Zqkp', '=mXvl')]) {
+      hiddenAs(j(lead, '${', part, '}-${b}`'), j(lead, MARK, '`'))
+    }
+  })
+})
+
+describe('known misses of the template exemption', () => {
+  test('KNOWN MISS runtime-template-uninspected-part: a dotted part or a word of at most 4 letters is not hidden, a longer word is', () => {
+    const lead = j('pass', 'word = `')
+    visible(j(lead, '${', j('Zqkp', '.mXvl'), '}-${b}`'))
+    visible(j(lead, '${qzkv}-${b}`'))
+    hiddenAs(j(lead, '${qzkvx}-${b}`'), j(lead, MARK, '`'))
+  })
 })
