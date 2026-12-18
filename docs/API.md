@@ -273,7 +273,7 @@ These names are exported by the source files but are not described elsewhere in 
 - `relOf`: Returns the path of a file relative to the scan root, with forward slashes, or a dot for the root itself.
 - `noteSkip`: Counts one skipped file under its reason and adds a skip record when the reason is a recorded one.
 - `findGitTop`: Walks up from a folder to the nearest folder that holds a git entry and returns it with whether it is readable, or null when none exists.
-- `walkFiles`: Async generator that yields each file to scan under the root, applying git ignore rules unless `all` is set.
+- `walkFiles`: Async generator that yields each file to scan under the root; unless `all` is set it applies git ignore rules inside repositories, except that a root for which an enclosing repository lists nothing is walked without that repository's rules.
 
 ### scan/jsonl.ts
 
