@@ -4,7 +4,7 @@ title: Finish the behaviour audit of the source files that have no report
 column: dev
 status: tasked
 created: 2026-12-18T12:25:57+0100
-updated: 2026-12-18T14:51:32+0100
+updated: 2026-12-18T14:58:13+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: audit
@@ -33,3 +33,4 @@ The folder retry stopped at its 1200 s command limit with reports for 21 files. 
 ## Audit results 2026-12-18
 
 A worker probed 60 findings from 25 reports and marked 27 confirmed, 20 not reproduced and 13 not checked. It broke its tool rules, so these are leads. Report under reports_dev/cheap-worker, file 20261218_141942+0100-audit-findings.md. Re-checked by the main agent: an AWS secret key assignment right after a literal backslash-n is not hidden. The bridge finding (exit 0 after the reader closes) is inconclusive, because two short lines can both be written before the close. The no-break-space home path finding was not reproduced by the main agent probe, which did not use the report trigger. core/ansi.ts and core/cards.ts timed out at 900 s in the file by file run.
+Later the same day core/known.ts also timed out, and scan/jsonl.ts got a report under reports_dev/llm-externalizer/behavior-audit-missing, not yet checked. core/patterns.ts was still running. The AWS backslash-n leak is also in the 0.4.0 release branch.
