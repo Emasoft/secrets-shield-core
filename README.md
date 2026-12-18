@@ -53,6 +53,20 @@ The options `--into`, `--dir` and `--ref` are required. The script copies the fi
 - Deletion follows the previous `UPSTREAM.json` only: a file it lists that the new ref lacks is deleted, then its parent folders if they are now empty. With no previous pin nothing is deleted, and files that no pin lists (the consumer's own) are never touched.
 - The run refuses when `--into` is not a git work tree, when `--dir` is absolute or is not strictly inside `--into`, and when `git status --porcelain` shows anything under the target, because git could not restore uncommitted changes there.
 
+## Source layout
+
+- `core/rules/cloud.ts`: rules for cloud provider keys (AWS, Google, DigitalOcean).
+- `core/rules/code-hosts.ts`: rules for GitHub and GitLab tokens and the GitLab session cookie.
+- `core/rules/dev-services.ts`: rules for npm, PyPI, Docker and SendGrid tokens, XML passwords and .npmrc auth tokens.
+- `core/rules/key-material.ts`: rules for bearer and authorization values, JSON Web Tokens, PEM private keys and SSH public keys.
+- `core/rules/messaging-payments.ts`: rules for Slack tokens and webhooks and Stripe keys.
+- `core/rules/rule.ts`: the type of one redaction rule.
+- `scan/fileset.ts`: the file walk that decides which files are scanned and which are skipped.
+- `scan/jsonl.ts`: the JSON-aware planner for .jsonl and .ndjson files.
+- `scan/redact.ts`: the pure planner that redacts one file, with the alignment, the sweep, the marker text and the restore check.
+- `scan/worker.ts`: the child process that scans one file at a time and redacts it when the job asks; the driver kills it at the per-file limit.
+- `scan/writeguard.ts`: the checks before a write and the atomic write itself.
+
 ## Licence
 
 MIT, see `LICENSE`. Derived from secret-shield 1.0.0 of awesome-claude-mods; see `NOTICE` for the upstream source, the changes and the rules taken from other projects.

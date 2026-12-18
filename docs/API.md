@@ -164,4 +164,181 @@ Exit codes: 3 incomplete; otherwise 1 when a marker was left or a file with mark
 
 ## Versioning
 
-The version in `package.json` follows semver for the exports listed in this file: a removal, rename or signature change needs a major version; a new export a minor one. A change to what an existing call hides or leaves visible is a minor version at least and is named in the release notes with the lines it changes, because a consumer test that pins exact output breaks on it. The `pattern.source` of a rule is not a contract.
+The version in `package.json` follows semver for the exports listed in this file outside "Other exports": a removal, rename or signature change needs a major version; a new export a minor one. A change to what an existing call hides or leaves visible is a minor version at least and is named in the release notes with the lines it changes, because a consumer test that pins exact output breaks on it. The `pattern.source` of a rule is not a contract.
+
+## Other exports
+
+These names are exported by the source files but are not described elsewhere in this document. None of them is among the consumer exports that the README lists under "Public API", and the versioning rule above does not cover this section.
+
+### core/patterns.ts
+
+- `applyRule`: Applies one rule to a text, replacing each match with its kind marker and counting it in hits; with a capture group only the captured secret inside the match is replaced, and when found is given the secrets worth searching for are recorded in it.
+- `isDottedName`: Tests whether a value is a dotted name: letters, digits, hyphens and dots, with at least one dot, no doubled dot and no dot at either end.
+- `isLowercaseSlug`: Tests whether a value is a lowercase slug: lowercase letters with at least one separator (dot, slash, underscore or hyphen), no doubled separator and no separator at either end.
+- `TOKEN_ORDER`: The token rules reduced to a list of kind, pattern source and flags triples, in rule order.
+- `mapJsonLineStrings`: Applies a function to every decoded string value of one JSON line and returns the rewritten line.
+- `mapStrings`: Walks a JSON-like value to a depth of 12 and returns a copy in which each string is replaced by the function result, with its key passed along.
+- `propagates`: Decides whether a value found by a rule is a real secret to search for elsewhere in the text, returning false for markers, placeholders, short values, paths, emails, plain identifiers and similar non-secrets.
+- `stringSpans`: Returns the start and end index of every string token in a JSON document, skipping escaped quotes, and throws when a string has no closing quote.
+- `URL_PASSWORD_BOUND`: The limit of 4096 on the colons and markers counted in a URL span before the URL password rule works on it.
+- `JSON_ESCAPE_BOUND`: The limit of 49152 on the backslashes and escape pairs in a JSON value that the escape handling counts.
+- `JSON_ESCAPED`: A regular expression that finds a key and value pair written inside a JSON string, with backslash-escaped quotes, so that the value in it can be hidden.
+- `MARK_BODY`: The regular expression source of the JANITOR-REDACTED marker form, without a capture group, used to build the marker patterns.
+
+### core/rules/ai.ts
+
+- `anthropicKey`: A rule that finds Anthropic API keys and captures the key value.
+- `openaiProjectKey`: A rule that finds OpenAI project, service account and admin keys.
+- `openaiLegacyKey`: A rule that finds the legacy OpenAI key form, which holds a fixed internal segment.
+- `openaiKey48`: A rule that finds the generic sk- style OpenAI key, with 20 or more characters after the prefix.
+- `huggingfaceToken`: A rule that finds Hugging Face access tokens with the hf_ prefix.
+
+### core/rules/cloud.ts
+
+- `awsAccessKey`: A rule that finds AWS access key IDs with the AKIA or ASIA prefix.
+- `awsSecretKeyAssignment`: A rule that finds an AWS secret access key written as a name and value assignment.
+- `awsSecretKeyJson`: A rule that finds an AWS SecretAccessKey field in JSON.
+- `awsSessionToken`: A rule that finds an AWS SessionToken field in JSON.
+- `googleApiKey`: A rule that finds Google API keys with the AIza prefix.
+- `googleOAuthClientSecret`: A rule that finds Google OAuth client secrets with the GOCSPX- prefix.
+- `googleOAuthAccessToken`: A rule that finds Google OAuth access tokens with the ya29. prefix.
+- `googleOAuthRefreshToken`: A rule that finds Google OAuth refresh tokens with the 1//0 prefix.
+- `digitaloceanPat`: A rule that finds DigitalOcean personal access tokens with the dop_v1_ prefix.
+- `digitaloceanOAuthToken`: A rule that finds DigitalOcean OAuth tokens with the doo_v1_ prefix.
+- `digitaloceanRefreshToken`: A rule that finds DigitalOcean refresh tokens with the dor_v1_ prefix.
+
+### core/rules/code-hosts.ts
+
+- `githubTokenClassic`: A rule that finds classic GitHub tokens, a gh prefix followed by p, o, u, s or r and an underscore.
+- `githubTokenFineGrained`: A rule that finds fine-grained GitHub personal access tokens with the github_pat_ prefix.
+- `gitlabPat`: A rule that finds GitLab personal access tokens with the glpat- prefix.
+- `gitlabOAuthAppSecretRule`: A rule that finds GitLab OAuth application secrets with the gloas- prefix.
+- `gitlabDeployToken`: A rule that finds GitLab deploy tokens with the gldt- prefix.
+- `gitlabRunnerToken`: A rule that finds GitLab runner tokens with the glrt- or glrtr- prefix.
+- `gitlabRunnerRegistrationToken`: A rule that finds GitLab runner registration tokens by their fixed prefix.
+- `gitlabCicdJobToken`: A rule that finds GitLab CI/CD job tokens with the glcbt- prefix.
+- `gitlabTriggerToken`: A rule that finds GitLab pipeline trigger tokens with the glptt- prefix.
+- `gitlabFeedToken`: A rule that finds GitLab feed tokens with the glft- prefix.
+- `gitlabIncomingMailToken`: A rule that finds GitLab incoming mail tokens with the glimt- prefix.
+- `gitlabAgentToken`: A rule that finds GitLab agent tokens with the glagent- prefix.
+- `gitlabWorkspaceTokenRule`: A rule that finds GitLab workspace tokens with the glwt- prefix.
+- `gitlabScimToken`: A rule that finds GitLab SCIM tokens with the glsoat- prefix.
+- `gitlabFeatureFlagClientToken`: A rule that finds GitLab feature flag client tokens with the glffct- prefix.
+- `gitlabSessionCookie`: A rule that finds a GitLab session cookie named _gitlab_session and captures its value.
+- `gitlabSessionCookieValueFirst`: A rule that finds a GitLab session cookie whose value is written before its name in a JSON object.
+
+### core/rules/dev-services.ts
+
+- `xmlPassword`: A rule that finds a password or passphrase written as an XML element and captures the value.
+- `pypiToken`: A rule that finds PyPI upload tokens with the pypi-AgE prefix.
+- `npmToken`: A rule that finds npm access tokens with the npm_ prefix.
+- `npmrcAuthToken`: A rule that finds an _authToken value in an .npmrc line and captures the value.
+- `dockerPat`: A rule that finds Docker personal access tokens and OAT tokens with the dckr_pat_ or dckr_oat_ prefix.
+- `sendgridKey`: A rule that finds SendGrid API keys with the SG. prefix.
+
+### core/rules/key-material.ts
+
+- `bearerBare`: A rule that finds a bare Bearer value that holds a digit and is at least 8 characters long.
+- `jwtWide`: A rule that finds JSON Web Tokens with three dot-separated parts, each at least 8 characters long, the first starting with eyJ.
+- `bearerToken`: A rule that finds an Authorization or Proxy-Authorization value with a Bearer, Basic or token scheme and captures the credential.
+- `sshPublicKey`: A rule that finds an SSH public key by its key type and captures the base64 key data.
+- `jwt`: A rule that finds JSON Web Tokens whose first two parts start with eyJ and are at least 10 characters long.
+- `privateKey`: A rule that finds a PEM private key block from its BEGIN line to its matching END line, or to the end of the text.
+
+### core/rules/messaging-payments.ts
+
+- `slackToken`: A rule that finds Slack tokens with the xox prefix.
+- `slackAppToken`: A rule that finds Slack app-level tokens with the xapp- prefix.
+- `slackConfigAccessToken`: A rule that finds Slack app configuration access tokens.
+- `slackConfigRefreshToken`: A rule that finds Slack app configuration refresh tokens with the xoxe- prefix.
+- `stripeWebhookSecret`: A rule that finds Stripe webhook signing secrets with the whsec_ prefix.
+- `stripeApiKey`: A rule that finds Stripe secret and restricted keys in live and test mode.
+- `slackWebhook`: A rule that finds Slack incoming webhook URLs and captures the URL.
+
+### core/rules/rule.ts
+
+- `Rule`: The type of one redaction rule: a kind name, a pattern and the number of the capture group that holds the secret.
+
+### scan/fileset.ts
+
+- `SkipRecord`: The interface of one skipped file, with its path and skip reason.
+- `SetStats`: The interface of the counters of one file walk, including repositories, gitignored entries, skip counts and skip records.
+- `FileItem`: The interface of one file the walk yields, with its relative and absolute path, its size and its lane.
+- `SetOptions`: The interface of the options of one file walk: the root, the all flag, the byte limits and the excluded paths.
+- `SKIP_REASONS`: The list of every reason a file can be skipped, such as binary, symlink, timeout or crash.
+- `SkipReason`: The type of one skip reason, an element of SKIP_REASONS.
+- `RECORDED_REASONS`: The set of skip reasons that are kept as skip records.
+- `BINARY_PROBE_BYTES`: The number of bytes, 8192, read from the start of a file to tell whether it is binary.
+- `newStats`: Returns a new counter set with every count at zero.
+- `relOf`: Returns the path of a file relative to the scan root, with forward slashes, or a dot for the root itself.
+- `noteSkip`: Counts one skipped file under its reason and adds a skip record when the reason is a recorded one.
+- `findGitTop`: Walks up from a folder to the nearest folder that holds a git entry and returns it with whether it is readable, or null when none exists.
+- `walkFiles`: Async generator that yields each file to scan under the root, applying git ignore rules unless `all` is set.
+
+### scan/jsonl.ts
+
+- `JsonlStats`: The interface of the counts of one JSONL plan: lines, blank lines, JSON and non-JSON lines, stretches and causes.
+- `brokenLines`: Counts the lines that parsed before a rewrite and no longer parse after it, or returns -1 when the two texts have a different number of lines.
+- `isJsonlPath`: Tests whether a path ends in .jsonl or .ndjson, in any case.
+- `jsonlHits`: Counts the hits of a JSONL text, line by line for JSON lines and as plain text for each run of other lines.
+- `newNonce`: Makes the random per-run marker kind, ss followed by six base36 characters, that the text does not already contain.
+- `parses`: Tests whether a text parses as JSON.
+- `planJsonl`: Plans the redaction of a whole JSONL text without writing anything and returns the hits, the per-line hits, the plan or null, and the stats.
+- `skipReasonOf`: Maps the cause counts of a failed plan to a skip reason: json-broken when a JSON line could not be hidden, else align-error.
+- `JsonlCause`: The type of one reason a line cannot be planned, an element of JSONL_CAUSES.
+- `JSONL_CAUSES`: The list of the nine causes a line can fail planning with.
+- `LineHit`: The type of one located hit: a kind, a 1-based line number and a count.
+- `JSON_UNREDACTABLE`: The hit kind counted for a JSON line that could not be hidden without breaking its JSON.
+
+### scan/redact.ts
+
+- `Plan`: The interface of a redaction plan: the ordered parts of the text and the stretches of values it replaces.
+- `Stretch`: The interface of one value that a plan replaces, with the value and its kind.
+- `Piece`: The type of one alignment piece: kept text, or a replaced stretch with its value and kind.
+- `Part`: The type of one part of a plan: kept text, an old marker kept as it is, or a new marker for a stretch.
+- `CORE_MARKER`: The regular expression source of a core marker, with the kind captured in a group.
+- `WRITE_SKIP_REASONS`: The list of the fourteen reasons a file with findings is left unwritten, in the order the worker checks them.
+- `WriteSkipReason`: The type of one write skip reason, an element of WRITE_SKIP_REASONS.
+- `RedactJob`: The type of a redaction job sent by the driver: the minimum file age in milliseconds and the scan root.
+- `RedactReply`: The type of the worker reply to a redaction job: written, skipped with a reason, or a vault error.
+- `HOME_KIND`: The hit kind home-path, under which a home-directory rewrite is counted.
+- `HOME_ONLY`: The pass set that holds only the home pass.
+- `alignStretches`: Aligns an original text with its marker version and returns the kept text and the stretches the markers replaced, or null when they cannot be aligned.
+- `cutMarkers`: Splits a text at every shield or core marker and returns the plain segments and the markers as separate items.
+- `finalText`: Writes the final text of a plan, with each new stretch replaced by a shield marker that holds its kind and vault uuid.
+- `finalTextAligned`: Works like finalText but adds newlines after each marker so that the line count of the text stays the same.
+- `markerFreeHits`: Counts the hits the passes find in the plain segments of a text, leaving out the markers.
+- `planRedaction`: Plans the redaction of one plain text by running the marker passes on each stretch and aligning the output, and returns the hits and the plan or null.
+- `residualHits`: Counts what the passes still find in a final text outside its markers.
+- `restoreCheck`: Checks that the planned uuids and values put the original text back exactly, and returns true only when they do.
+- `sweepPlan`: Adds a stretch for each other copy of a matched value in the plain parts of a plan, so that no copy is left unmarked.
+- `vaultEntries`: Returns one vault entry per distinct value of a plan and, for each stretch, the index of its entry.
+- `withoutHome`: Returns the pass set without the home pass, which the worker runs last on the final text.
+
+### scan/restore.ts
+
+- `restoreAllowed`: Returns true when restore may run, that is when a vault folder is set or stdin is a terminal.
+
+### scan/vault.ts
+
+- `VAULT_FILE`: The file name vault.db of the vault inside its folder.
+- `VAULT_DIR_ENV`: The name of the environment variable, SECRETS_SHIELD_VAULT_DIR, that sets the vault folder.
+- `VaultEntry`: The interface of one value to store in the vault: the value, its type and its encoding.
+- `VaultMeta`: The interface of a vault row without its value: uuid, type, origin, encoding, first and last seen, and count.
+- `VaultRow`: The interface of a vault row: the metadata plus the stored value.
+- `VaultError`: The error class of vault failures, with a fixed message that never holds a value.
+- `Vault`: The interface of an open vault, with methods to look up, insert, read, list, remove and close rows.
+- `Encoding`: The type of a vault value encoding; only raw is accepted.
+- `accountHome`: Returns the home folder of the current account, read from the system user database, or throws a VaultError.
+- `openVault`: Opens or creates vault.db in the vault folder, sets WAL mode and secure delete, creates the table when it is missing, and returns the vault.
+- `resolveVaultDir`: Returns the vault folder, set by the environment variable or the .secrets_shield folder under the account home, without creating it.
+
+### scan/version.ts
+
+- `VERSION`: The version string written in the scan summary.
+
+### scan/writeguard.ts
+
+- `checkWriteTarget`: Returns ok for a regular file inside the scan root that is not a symlink, else the skip reason not-regular-at-write or outside-root.
+- `gitOperation`: Reports the state of the repository that holds a file: none (also when the file is outside any repository), operation (a merge, cherry-pick, revert, rebase or bisect is in progress) or failed (git could not tell).
+- `writeAtomic`: Writes bytes to a temp file beside the target, checks that size, mtime and inode are unchanged, then renames it over the target, and returns written, changed-during-redact or write-error.
