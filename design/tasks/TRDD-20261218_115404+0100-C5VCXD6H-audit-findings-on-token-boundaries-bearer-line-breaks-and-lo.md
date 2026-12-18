@@ -4,7 +4,7 @@ title: Audit findings on token boundaries, bearer line breaks and lone key heade
 column: human_review
 status: tasked
 created: 2026-12-18T11:54:04+0100
-updated: 2026-12-18T23:06:26+0100
+updated: 2026-12-18T23:07:28+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -39,3 +39,4 @@ Finding 1 is narrower than stated. The glued sk- key is hidden after a secret na
 Audit still open. 23 of 27 source files have no report, core/patterns.ts among them. The retry on patterns.ts failed because no model of the llm-ext free profile was working. No retry is scheduled. Retry with llm-ext llm ask on that file once the free pool recovers.
 A retry of the folder audit was started later the same day as background job b1vrey44q. See card JUCQD6QL.
 Both bridge leads probed on v050. Line splitting: 2 MB took 1.0 s and 8 MB 2.5 s, so no more than linear growth was seen. Closed reader: the bridge exits 0 with an empty stderr, so lost output is not signalled; confirmed, not changed. Finding 1 is tracked by TRDD-TAZDN7T1. Findings 2 and 3 are over-hiding and stay under the hide-all ruling unless the user says otherwise.
+Narrower reading of the probe above: the reader cancelled stdout and the bridge exited 0 with empty stderr; loss of output was not observed. The line-split timing covered one long line only, not many short lines. For review: should the over-hiding of findings 2 and 3 stay?
