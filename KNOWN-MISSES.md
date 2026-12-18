@@ -519,3 +519,11 @@ Reason: (a) without these exceptions the mid-line pass hides ordinary code and p
 Shape: in the middle of a line, a value after the label PASS with a colon; include, omit or same-origin under credentials; an unquoted word of letters that starts with a capital and ends in a question mark; a backticked file name, dotted version number or text holding a ${ placeholder.
 Hidden instead: PASS with an equals sign, any other value in those places, and the same pair as a whole line when the line pass accepts it.
 Card: none
+
+## npmrc-quoted-in-serialized-json
+
+Reason: (c) an open defect, to be fixed (TRDD-OMD9D9I5).
+Shape: serialized JSON holding an npmrc _authToken line whose value is in quotes, so each quote is escaped. redact and redactAll leave the value visible.
+Hidden instead: the same value through redactText and redactJsonLine.
+Card: TRDD-OMD9D9I5
+Test: KNOWN DEFECT TRDD-OMD9D9I5 npmrc-quoted-in-serialized-json: redact and redactAll leave a quoted _authToken value inside serialized JSON visible, redactText and redactJsonLine hide it

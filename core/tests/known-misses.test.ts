@@ -599,3 +599,14 @@ describe('open defects found by the 2026-12-18 audit', () => {
     check('the value is masked', (done.value as Record<string, unknown>).other !== value)
   })
 })
+
+describe('known defect: quoted npmrc token in serialized JSON', () => {
+  test('KNOWN DEFECT TRDD-OMD9D9I5 npmrc-quoted-in-serialized-json: redact and redactAll leave a quoted _authToken value inside serialized JSON visible, redactText and redactJsonLine hide it', () => {
+    const token = fake(j('Qr4St8Uv2Wx6', 'Yz1Ab5Cd'))
+    const d = JSON.stringify({ rc: '//r.example.com/:_authToken="' + token + '"' })
+    check('redact shows it', redact(d).text.indexOf(token) !== -1)
+    check('redactAll shows it', redactAll(d, []).text.indexOf(token) !== -1)
+    check('redactText hides it', redactText(d).text.indexOf(token) === -1)
+    check('redactJsonLine hides it', redactJsonLine(d).text.indexOf(token) === -1)
+  })
+})
