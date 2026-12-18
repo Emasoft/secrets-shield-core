@@ -132,13 +132,13 @@ Do not give `all`, `redactAll`, `redact`, `redactAnsi`, op `ansi` or a request w
 | `--jobs N` | Workers. Default: CPU count minus one, between 1 and 8 |
 | `--out PATH` | Findings file. Default `~/.secrets_shield/scans/<root name>-<time>.jsonl`. A path inside a git work tree is refused |
 | `--max-file-mb N` | Larger files are skipped, except as `--max-large-mb` says. Default 64 |
-| `--redact` | Rewrite the files: each secret is replaced by a marker and its value is stored in the vault |
+| `--redact` | Rewrite the files: in a file that is written, each secret found is replaced by a marker and its value is stored in the vault, except what is still found after the last round, which is left in place and reported as residual. A file that is skipped is left as it is |
 | `--max-large-mb N` | With `--redact`, a text file over `--max-file-mb` and up to N MB is redacted on its own. Default 1024; with `--redact` it must be at least `--max-file-mb` |
 | `--min-age-minutes N` | With `--redact`, a file modified within the last N minutes is not written. Default 10 |
 | `--file-timeout-base S` | Time limit per file, fixed part, in seconds. Default 30 |
 | `--file-timeout-per-mb S` | Time limit per file, added per MB. Default 5 |
 
-`stdout` holds the summary line and the path of the findings file. Records hold paths, kinds and line numbers, never a value. Exit codes: 0 complete with nothing found (with `--redact`: every finding redacted); 1 complete with findings (with `--redact`: something was left unredacted); 3 incomplete; 2 usage or fatal error.
+`stdout` holds the summary line and the path of the findings file. Records hold paths, kinds and line numbers, never a value. Exit codes: 0 complete with nothing found (with `--redact`: nothing but home paths left unredacted); 1 complete with findings (with `--redact`: a finding other than a home path was left unredacted, or a residual hit); 3 incomplete; 2 usage or fatal error.
 
 `--redact` changes files only. Secrets already committed stay in git history. Home paths rewritten to `~` are not stored and cannot be restored.
 
@@ -172,15 +172,15 @@ These names are exported by the source files but are not described elsewhere in 
 
 ### core/patterns.ts
 
-- `applyRule`: Applies one rule to a text, replacing each match with its kind marker and counting it in hits; with a capture group only the captured secret inside the match is replaced, and when found is given the secrets worth searching for are recorded in it.
+- `applyRule`: Applies one rule to a text, replacing each match with its kind marker and counting it in hits, except that a match whose captured secret is empty or already a marker is left unchanged and not counted; with a capture group only the captured secret inside the match is replaced, and when found is given the secrets worth searching for are recorded in it.
 - `isDottedName`: Tests whether a value is a dotted name: letters, digits, hyphens and dots, with at least one dot, no doubled dot and no dot at either end.
 - `isLowercaseSlug`: Tests whether a value is a lowercase slug: lowercase letters with at least one separator (dot, slash, underscore or hyphen), no doubled separator and no separator at either end.
 - `TOKEN_ORDER`: The token rules reduced to a list of kind, pattern source and flags triples, in rule order.
 - `mapJsonLineStrings`: Applies a function to every decoded string value of one JSON line and returns the rewritten line.
-- `mapStrings`: Walks a JSON-like value to a depth of 12 and returns a copy in which each string is replaced by the function result, with its key passed along.
+- `mapStrings`: Walks a JSON-like value and returns a copy in which each string it reaches is replaced by the function result, with its key passed along. Objects and arrays nested more than 12 levels deep are returned unchanged, with the strings in them.
 - `propagates`: Decides whether a value found by a rule is a real secret to search for elsewhere in the text, returning false for markers, placeholders, short values, paths, emails, plain identifiers and similar non-secrets.
 - `stringSpans`: Returns the start and end index of every string token in a JSON document, skipping escaped quotes, and throws when a string has no closing quote.
-- `URL_PASSWORD_BOUND`: The limit of 4096 on the colons and markers counted in a URL span before the URL password rule works on it.
+- `URL_PASSWORD_BOUND`: The limit of 4096 on the markers in a URL user part and the colons in its password span. Above it the password is still hidden, but a port is not told apart from a password and the password is not propagated.
 - `JSON_ESCAPE_BOUND`: The limit of 49152 on the backslashes and escape pairs in a JSON value that the escape handling counts.
 - `JSON_ESCAPED`: A regular expression that finds a key and value pair written inside a JSON string, with backslash-escaped quotes, so that the value in it can be hidden.
 - `MARK_BODY`: The regular expression source of the JANITOR-REDACTED marker form, without a capture group, used to build the marker patterns.
