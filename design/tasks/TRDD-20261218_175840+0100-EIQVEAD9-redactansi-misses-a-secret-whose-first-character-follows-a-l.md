@@ -1,0 +1,26 @@
+---
+trdd-id: EIQVEAD9
+title: redactAnsi misses a secret whose first character follows a lone escape introducer
+column: todo
+status: tasked
+created: 2026-12-18T17:58:40+0100
+updated: 2026-12-18T17:58:40+0100
+current-owner: main-agent@secrets-shield-core
+created-by: main-agent@secrets-shield-core
+task-type: bugfix
+min-approval-requirement: none
+assignee: main-agent@secrets-shield-core
+mandate: true
+mandated-by: none
+approved: true
+approval-judge: main-agent@secrets-shield-core
+approval-datetime: 2026-12-18T17:58:40+0100
+---
+
+# redactAnsi misses a secret whose first character follows a lone escape introducer
+
+Audit worker finding, rechecked 2026-12-18 with a fake sk- key on v0.3.0 and v030-release: ESC written right before the key gives no hit in redactAnsi, while redact hides it. The escape pattern reads ESC plus the first letter as a two-byte sequence. Also seen by the worker with ESC bracket and the 8-bit CSI. Done when the key is hidden and the escape bytes are kept.
+
+## Approval log
+
+- 2026-12-18T17:58:40+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
