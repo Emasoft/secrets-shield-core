@@ -115,7 +115,7 @@ Response: `{"t": <text>, "h": {<kind>: <count>}}`. Any failure is one line `{"er
 
 `homes`, an array of strings, is required for `home`, `both`, `jsonl` and `all`; a request with no `op`, and `ansi`, do not need it. Only `all` and `jsonl` read `passes`; the other operations ignore it. Any other `op`, `null` included, is an error. With `jsonl`, a text that is not JSON gets the passes after `redactJsonLine` on the whole string (`redactHome` runs only when `passes` is absent or names `home`). For `both`, `jsonl` and `all` the counts of the passes are merged. With `passes` on a JSON line, `cards` and `email` read string values only: a card number written as a JSON number stays visible.
 
-Do not give `all`, `redactAll`, `redact`, `redactAnsi`, op `ansi` or a request with no `op` serialized JSON: they read the text as given, so a line break inside a JSON string is the two characters backslash and n, and a secret after it can stay visible. Use `jsonl` or `redactJsonLine` for one JSON line. A line with text before the JSON (a grep or numbered Read line) can still miss.
+Do not give `all`, `redactAll`, `redact`, `redactAnsi`, op `ansi` or a request with no `op` serialized JSON: they read the text as given, so a line break inside a JSON string is the two characters backslash and n. A provider token or an AWS secret assignment right after a written backslash-n, r or t, or a percent escape, is hidden. Other secrets there can stay visible, for example a bearer value with no digit. Use `jsonl` or `redactJsonLine` for one JSON line. A line with text before the JSON (a grep or numbered Read line) can still miss.
 
 ## scan/: the file scanner
 

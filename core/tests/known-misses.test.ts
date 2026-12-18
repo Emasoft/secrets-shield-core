@@ -325,8 +325,8 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     expect(JSON.stringify(redactBlocks([asText]).content).indexOf(body)).toBe(-1)
   })
 
-  // Fixed by TRDD-5VZTPXBJ (applyAfterEscapes in ../patterns.ts). Kept in this file for its token table.
-  test("FIXED TRDD-5VZTPXBJ escape-boundary: a valid token right after a backslash-n, %22, a backslash-t or a backslash-r is hidden by every rule that starts with a word boundary or a lookbehind", () => {
+  // Fixed by TRDD-3NELS1QH (applyAfterEscapes in ../patterns.ts); TRDD-5VZTPXBJ is the card of the janitor copy. Kept in this file for its token table.
+  test("FIXED TRDD-3NELS1QH escape-boundary: a valid token right after a backslash-n, %22, a backslash-t or a backslash-r is hidden by every rule that starts with a word boundary or a lookbehind", () => {
     const rules: Record<string, Rule> = { ...ai, ...cloud, ...codeHosts, ...devServices, ...keyMaterial, ...messaging }
     const tokens: Record<string, { lead?: string; prefix: string; secret: string }> = {
       awsAccessKey: { prefix: j('AK', 'IA'), secret: fake('84853HRPO22WAJW5') },
@@ -360,6 +360,7 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
       ['backslash-t', token => `a${BS}t${token}`],
       ['backslash-r', token => `a${BS}r${token}`],
     ]
+    // The rules are told apart by their pattern text only: running a shared /g RegExp directly keeps its lastIndex (rules/rule.ts).
     const led = Object.entries(rules)
       .filter(([, rule]) => /^(\\b|\(\?<[!=])/.test(rule.pattern.source))
       .map(([name]) => name)
@@ -374,6 +375,10 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     }
   })
 
+  test("KNOWN DEFECT TRDD-Z5T7IXAW other-written-escapes: a token right after a written u0026, a colour code or a form feed stays visible through redact", () => {
+    const token = fake(j("gh", "p_", "Zt4Kq9Wm2Xr7Vb5Nc8Lj1Hg6Fd3Sa0PoIuYe"))
+    for (const lead of ["a" + BS + "u0026", BS + "u001b[32m", BS + "x1b[32m", "a" + BS + "f"]) check("shown after " + lead, shown(lead + token, token))
+  })
   test('KNOWN DEFECT TRDD-TAZDN7T1 glued-key: an sk- key and an hf_ key glued after x_ stay visible through redact, redactJsonLine, redactAll and redactAnsi, the same key standing alone is hidden by each of them', () => {
     const openai = fake(j('s', 'k-', 'Qm3Lx8Rt2Vn6', 'Pw9Ds4Hk1Yc7', 'Gb5Zj0Fa8Mu3', 'Eq6Tr2Wo9Ni4'))
     const huggingface = fake(j('h', 'f_', 'Ry3Kd8Lw1Nq6', 'Vs0Tg5Bh4Mx9', 'Ea2Zu7Cp3J'))

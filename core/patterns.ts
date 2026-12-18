@@ -223,7 +223,11 @@ export function propagates(value: string): boolean {
   return (/[A-Za-z]/.test(value) && hasDigit) || value.length >= 16
 }
 /** Replaces each match of `rule` with its mark, counting into `hits`; a hidden value that propagates() accepts is recorded in `found`. Exported so tests can drive a synthetic rule. */
-export function applyRule(text: string, rule: Rule, hits: Hits, found?: Map<string, string>, after?: string): string {
+export function applyRule(text: string, rule: Rule, hits: Hits, found?: Map<string, string>): string {
+  return applyRuleFrom(text, rule, hits, found)
+}
+
+function applyRuleFrom(text: string, rule: Rule, hits: Hits, found?: Map<string, string>, after?: string): string {
   // String.prototype.replace with a /g pattern sets lastIndex to 0 before it starts, so a lastIndex left behind by
   // anyone who ran .test() or .exec() on this shared RegExp cannot make it skip text. Keep it a replace (no exec loop).
   return text.replace(rule.pattern, (match: string, ...groups: unknown[]) => {
@@ -894,8 +898,8 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>): strin
   // whole value, and leave the value's tail visible (an Authorization header holding `Bearer <jr-shape token>+/=xyz` became `Bearer [mark]+/=xyz`). As the last pass it only hides what
   // every other rule left, so those values keep their kind and their whole hide (0 regressions over the same inputs). The jwt rule keeps its TOKENS position; its own
   // pre-emption of current-shape tokens in those contexts is older and tracked separately.
-  // It must stay the final applyRule before return: a pass added below it would be pre-empted the same way and re-create the regression,
-  // pinned by tests/test_secret_shield_jwtwide_last_pass.py.
+  // It must stay the last of the passes above: a pass added between it and the escape run would be pre-empted the same way and re-create the regression,
+  // pinned by tests/test_secret_shield_jwtwide_last_pass.py of the janitor copy.
   // The escape run below (applyAfterEscapes) keeps jwtWide as its last rule and changes only text that no pass above has hidden.
   out = applyRule(out, jwtWide, hits, found)
   return applyAfterEscapes(out, hits, found)
@@ -909,12 +913,11 @@ function applyAfterEscapes(text: string, hits: Hits, found: Map<string, string>)
   let code = 0xe000
   while (text.includes(String.fromCharCode(code))) code++
   const sentinel = String.fromCharCode(code)
-  const mine = new Map<string, string>()
   let out = text.replace(WRITTEN_ESCAPE, escape => escape + sentinel)
+  // No rule of this run has a negated class or a dot, so a match, and a value recorded in `found`, cannot hold the marker (tests/escape-boundary.test.ts pins it).
   for (const rule of [...TOKENS, jwtWide]) {
-    if (/^(\\b|\(\?<[!=])/.test(rule.pattern.source)) out = applyRule(out, rule, hits, mine, sentinel)
+    if (/^(\\b|\(\?<[!=])/.test(rule.pattern.source)) out = applyRuleFrom(out, rule, hits, found, sentinel)
   }
-  for (const [value, kind] of mine) found.set(value.split(sentinel).join(''), kind)
   return out.split(sentinel).join('')
 }
 

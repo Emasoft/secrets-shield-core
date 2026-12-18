@@ -197,8 +197,9 @@ describe('redactJsonLine hides a secret behind each escape form', () => {
 })
 
 describe('the detector of this file can see a leak', () => {
-  test('the plain-text pass redact() leaves a github token whole after an escaped newline and when written as backslash-u escapes; redactJsonLine hides both', () => {
-    for (const form of ['2n', '5b'] as const) {
+  // The escaped-newline form (2n) left this list with TRDD-3NELS1QH: redact() now hides a token behind a written newline.
+  test("the plain-text pass redact() leaves a github token whole when written as backslash-u escapes; redactJsonLine hides it", () => {
+    for (const form of ["5b"] as const) {
       const k = kindNamed('control', 'github-token')
       const line = lineFor(build(k, form)!, 7000)
       expect(outcomeOf(k.units, redact(line).text)).toBe('fully left')
