@@ -33,4 +33,4 @@ Open point. jsonl ignores passes today, so a caller already sending it would see
 ## Design cases
 
 redactJsonLine runs first whatever passes holds. The other named passes then run on the decoded strings, or on the whole string when the text is not JSON. When passes is absent the present code path stays as it is.
-Correction 2026-12-18: the secrets pass (redactJsonLine) always runs for op jsonl, whatever passes holds. This replaces the sentence above about passes without secrets. Reason: a caller that sends passes today gets secrets hidden, and must keep getting them hidden.
+Correction 2026-12-18: the secrets pass (redactJsonLine) always runs for op jsonl, whatever passes holds. This holds also when passes leaves secrets out. Reason: a caller that sends passes today gets secrets hidden, and must keep getting them hidden.
