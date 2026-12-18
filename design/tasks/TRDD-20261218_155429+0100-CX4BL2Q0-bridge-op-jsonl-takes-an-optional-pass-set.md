@@ -1,10 +1,10 @@
 ---
 trdd-id: CX4BL2Q0
 title: Bridge op jsonl takes an optional pass set
-column: backburner
+column: dev
 status: tasked
 created: 2026-12-18T15:54:29+0100
-updated: 2026-12-18T15:54:29+0100
+updated: 2026-12-18T16:03:09+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: feature
@@ -28,3 +28,8 @@ Open point. jsonl ignores passes today, so a caller already sending it would see
 ## Approval log
 
 - 2026-12-18T15:54:29+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-18T16:03:09+0100 — column → dev by main-agent@secrets-shield-core.
+
+## Design cases
+
+If passes lacks secrets, redactJsonLine does not run and only the named passes run on the decoded strings, as the caller asked. Text that is not JSON gets redactJsonLine first when secrets is named, then the other named passes on the whole string. When passes is absent the present code path stays as it is.
