@@ -1,10 +1,10 @@
 ---
 trdd-id: JUCQD6QL
 title: Finish the behaviour audit of the 23 source files without a report
-column: todo
+column: dev
 status: tasked
 created: 2026-12-18T12:25:57+0100
-updated: 2026-12-18T12:25:57+0100
+updated: 2026-12-18T13:40:32+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: audit
@@ -24,3 +24,7 @@ Only 4 of 27 source files under core and scan have an audit report (core/rows.ts
 ## Approval log
 
 - 2026-12-18T12:25:57+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Retry 2026-12-18
+
+A retry of the folder scan with the free profile is running as background job b1vrey44q over 27 files of v050. It replaces the earlier line saying no retry is scheduled.
