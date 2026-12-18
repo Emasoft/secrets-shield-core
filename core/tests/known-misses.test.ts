@@ -627,3 +627,20 @@ describe('known defect: card number written as a JSON number', () => {
     check('the string is hidden', !(await run(JSON.stringify({ card }))).includes(card))
   })
 })
+
+describe('known defect: secrets given to command-line tools and URLs', () => {
+  test('KNOWN DEFECT TRDD-ZY42VOQ1 tool-contexts: a URL query token, a netrc password, a config set value, sshpass -p, docker login -p, curl --user, openssl -k and a glued mysql -p stay visible through redact', () => {
+    const v = fake(j('Qz7Lm2Kd', 'Xc9Rt4Wb'))
+    const cases: Array<[string, string]> = [
+      ['url query', 'https://x.example.com/a?token=' + v],
+      ['netrc', 'machine x.example.com login bob password ' + v],
+      ['config set', 'aws configure set aws_secret_access_key ' + v],
+      ['sshpass', 'sshpass -p ' + v + ' ssh bob@host'],
+      ['docker login', 'docker login -u bob -p ' + v],
+      ['curl --user', 'curl --user bob:' + v + ' https://x.example.com'],
+      ['openssl', 'openssl enc -aes-256-cbc -k ' + v],
+      ['mysql', 'mysql -u bob -p' + v + ' db'],
+    ]
+    for (const [name, text] of cases) check(name + ' shows it', shown(text, v))
+  })
+})

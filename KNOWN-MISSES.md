@@ -184,14 +184,6 @@ Hidden instead: The same token in a text block.
 Card: TRDD-0VOXC39W
 Test: KNOWN DEFECT TRDD-0VOXC39W nontext-blocks: a token in a tool_use input or a thinking block is not hidden, in a text block it is
 
-## escape-boundary
-
-Reason: (d) an open defect: every token rule whose pattern starts with a word boundary or a lookbehind (23 rules, the count pinned by the test) misses a valid token right after a backslash-n inside a JSON string, after %22, and after a backslash-t.
-Shape: A valid token of each of the 23 rules directly after each of the three escapes.
-Hidden instead: The same token standalone, for each rule. Since TRDD-CAZIKQVH also the same token after a backslash-n or a backslash-t inside a string of a line that is a whole JSON object or array, in redactDeep, redactBlocks, redactText and the bridge op "both", which share the JSON-line walk (pinned through redactText for 4 of the 23 rules by tests/json-text.test.ts); a line with a prefix, such as a grep or numbered Read line, still misses it, and redact() and the pipeline still miss it everywhere.
-Card: TRDD-5VZTPXBJ
-Test: KNOWN DEFECT TRDD-5VZTPXBJ escape-boundary: a valid token right after a backslash-n, %22 or a backslash-t is not hidden by any rule that starts with a word boundary or a lookbehind
-
 ## gitlab-body-under-20-chars
 
 Reason: (c) a bound kept for a stated reason: the body floor of the 13 GitLab rules is 20 characters (hooks/secret-shield/rules/code-hosts.ts:18-22 and :31). GitLab documents no length; 20 is the shortest body of any GitLab rule in gitleaks v8.30.1 (gitlab.go), and a prefix followed by fewer characters reads as a name or a placeholder.
@@ -583,3 +575,11 @@ Shape: A card number stored as a JSON number, sent to bridge op jsonl with a pas
 Hidden instead: The same number stored as a JSON string.
 Card: TRDD-CMR518ZG
 Test: KNOWN DEFECT TRDD-CMR518ZG card-as-json-number: op jsonl with the cards pass leaves a card number stored as a JSON number and hides it stored as a string
+
+## tool-contexts
+
+Reason: (d) an open defect, to be fixed (TRDD-ZY42VOQ1).
+Shape: A secret as a URL query token, a netrc password, a config set value, or after sshpass -p, docker login -p, curl --user, openssl -k or a glued mysql -p. It stays visible through redact.
+Hidden instead: Not asserted by this test.
+Card: TRDD-ZY42VOQ1
+Test: KNOWN DEFECT TRDD-ZY42VOQ1 tool-contexts: a URL query token, a netrc password, a config set value, sshpass -p, docker login -p, curl --user, openssl -k and a glued mysql -p stay visible through redact
