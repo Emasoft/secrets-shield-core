@@ -148,7 +148,7 @@ Every redacted value is kept in plain text in `~/.secrets_shield/vault.db`, a SQ
 
 ### scan/restore.ts
 
-`bun scan/restore.ts [--any-origin] [--max-large-mb N] <file|root>` puts the vaulted values back in place of their markers. It is for a person at a terminal: agents never run it, and it refuses when stdin is not a terminal.
+`bun scan/restore.ts [--any-origin] [--max-large-mb N] <file|root>` puts the vaulted values back in place of their markers. It is for a person at a terminal: agents never run it, and it refuses when stdin is not a terminal. That check stops accidental and unattended runs only; it is not a security boundary.
 
 - `--any-origin`: also restore a marker found outside the file it was made in, as after a project was moved or copied. By default such a marker is left.
 - `--max-large-mb N`: a text file over N MB is not read. Default 1024.
