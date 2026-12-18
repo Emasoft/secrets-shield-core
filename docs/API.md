@@ -15,7 +15,7 @@ Conventions that hold for every function below:
 
 | Export | Signature | What it does |
 |---|---|---|
-| `redact` | `(text: string) => { text: string; hits: Hits }` | Hides every secret the rules find in `text`: tokens by vendor shape, `name=value` and `name: value` assignments (at the start of a line and in the middle of one), connection-string keys, URL passwords, private keys, bearer values. The other helpers apply the same rules. |
+| `redact` | `(text: string) => { text: string; hits: Hits }` | Hides every secret the rules find in `text`: tokens by vendor shape, `name=value` and `name: value` assignments (at the start of a line and in the middle of one), connection-string keys, URL passwords, private keys, bearer values. `redactText`, `redactJsonLine`, `redactDeep` and `redactBlocks` apply the same rules. |
 | `redactText` | `(text: string) => { text: string; hits: Hits }` | `redact`, then the strings of each line that is a JSON object or array, read as JSON. Use it for text that may hold JSON lines. |
 | `redactJsonLine` | `(line: string) => { text: string; hits: Hits }` | For one JSONL line: finds a secret behind a JSON escape too, and returns a line that still parses when the input parsed. A line that is not JSON goes through `redact`. |
 | `redactDeep` | `(value: unknown) => { value: unknown; hits: Hits }` | Redacts the strings inside a plain JSON value (a tool result), keeping its shape. Objects and arrays nested deeper than 12 levels are returned unchanged. The value itself comes back when nothing was hidden. A value hidden in one string is hidden in every other string the walk reaches. JSON lines inside a string are read as JSON. |
