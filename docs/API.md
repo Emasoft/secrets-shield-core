@@ -34,7 +34,7 @@ Behaviour a consumer can rely on:
 - A pair is also read in the middle of a line (`cd app; DB_PASSWORD=<v> npm start`, `--password=<v>`, `--password <v>`), with the exceptions listed under `inline-code-shape` in `KNOWN-MISSES.md`.
 - A cookie value is hidden in a `Cookie:` or `Set-Cookie:` header, under a `Cookie` key, and in the `-b` / `--cookie` argument of `curl`, when the cookie name is secret or is `session`, `sessionid`, `sessid`, `phpsessid` or `jsessionid`. The cookie pass leaves pagination tokens, placeholders and values under 3 characters, but an older assignment rule still hides a value that looks like a secret (one with a digit, for example) under names such as `page_token`, `next_token`, `prev_token`, `nextPageToken` and `continuation_token`. The cookie forms left visible are listed in `KNOWN-MISSES.md`.
 - In the middle of a line any backticked value holding `${` is left (`inline-code-shape` in `KNOWN-MISSES.md`).
-- A plain word under a secret key (`secret: 'PRIVATE-README-SENTINEL'`) is hidden: its shape is the shape of a password. This is a known false positive, pinned by a test.
+- A quoted value such as `secret: 'PRIVATE-README-SENTINEL'` is hidden although it is a readme marker and no secret: its shape is the shape of a password. This is a known false positive, pinned by a test.
 
 ## core/ansi.ts: terminal output
 
