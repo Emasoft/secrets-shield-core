@@ -1,0 +1,26 @@
+---
+trdd-id: NVBYKV9I
+title: Verify every statement of docs/API.md against the code
+column: todo
+status: tasked
+created: 2026-12-18T21:34:11+0100
+updated: 2026-12-18T21:34:11+0100
+current-owner: main-agent@secrets-shield-core
+created-by: main-agent@secrets-shield-core
+task-type: docs
+min-approval-requirement: none
+assignee: main-agent@secrets-shield-core
+mandate: true
+mandated-by: none
+approved: true
+approval-judge: main-agent@secrets-shield-core
+approval-datetime: 2026-12-18T21:34:11+0100
+---
+
+# Verify every statement of docs/API.md against the code
+
+The check of 2026-12-18 was partial: it recorded false statements but no verified ones (reports_dev/cheap-worker/20261218_210503+0100-doc-claims-rev3-partial.md). Also: open miss cards TAZDN7T1, 264LU2EZ, EIQVEAD9, Z5T7IXAW, ZY42VOQ1, CMR518ZG, LYDQNS0T have no KNOWN-MISSES.md entry found by their ids, while docs/API.md says what is left visible is listed there. Done when each statement has a verdict with a code line and the list is complete.
+
+## Approval log
+
+- 2026-12-18T21:34:11+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.

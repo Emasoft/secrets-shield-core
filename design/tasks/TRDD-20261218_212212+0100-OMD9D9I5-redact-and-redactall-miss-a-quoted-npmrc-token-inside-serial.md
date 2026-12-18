@@ -1,10 +1,10 @@
 ---
 trdd-id: OMD9D9I5
 title: redact and redactAll miss a quoted npmrc token inside serialized JSON
-column: todo
+column: testing
 status: tasked
 created: 2026-12-18T21:22:12+0100
-updated: 2026-12-18T21:22:12+0100
+updated: 2026-12-18T21:34:10+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
