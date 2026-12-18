@@ -614,3 +614,16 @@ describe('quoted npmrc token in serialized JSON', () => {
     check('a quoted placeholder is left', redact(kept).text === kept)
   })
 })
+
+describe('known defect: card number written as a JSON number', () => {
+  test('KNOWN DEFECT TRDD-CMR518ZG card-as-json-number: op jsonl with the cards pass leaves a card number stored as a JSON number and hides it stored as a string', async () => {
+    const card = fake(j('41111111', '11111111'))
+    const run = async (t: string): Promise<string> => {
+      const child = Bun.spawn(['bun', import.meta.dir + '/../redact_bridge.ts'], { stdin: new Blob([JSON.stringify({ op: 'jsonl', t, homes: [], passes: ['cards'] })]), stdout: 'pipe', stderr: 'pipe', env: { PATH: process.env.PATH } })
+      const out = await new Response(child.stdout).text()
+      return (JSON.parse(out) as { t: string }).t
+    }
+    check('the number stays', (await run('{"card":' + card + '}')).includes(card))
+    check('the string is hidden', !(await run(JSON.stringify({ card }))).includes(card))
+  })
+})
