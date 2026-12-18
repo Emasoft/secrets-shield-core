@@ -4,11 +4,11 @@ This is the reference for the exports a consumer may import. Signatures are copi
 
 Conventions that hold for every function below:
 
-- **Pure.** No function reads the environment, the file system or the clock, and none prints. The only exceptions are the `scan/` files, which are a command-line tool and have no library API.
+- **Pure.** No function reads the environment, the file system or the clock, and none prints. The exceptions are `core/redact_bridge.ts`, a script that reads stdin and writes stdout, and the `scan/` files, which are a command-line tool and have no library API.
 - **`hits`** is a `Record<string, number>`: the kind of each thing hidden and how many were hidden. `countOf(hits)` is the total. An empty `hits` means the text came back unchanged.
 - **Markers.** The secret rules in `core/patterns.ts` write `[JANITOR-REDACTED:<kind>]` (`mark(kind)`). The vault of `scan/` writes `[REDACTED-BY-SECRET-SHIELD. Type: <kind>. ID: <uuid>]` (`shieldMarker`). Both are plain text; neither contains the secret.
 - **Idempotent.** Running a function on its own output hides nothing more and counts nothing, except where an entry below says otherwise.
-- **Linear time.** Every pass is written to run in time linear in the text. A consumer that vendors this core is subject to the CPV `REGEX_DOS` rule, so a rule never holds a quantified group that holds a quantifier.
+- **Linear time.** Every pass is written to run in time linear in the text. A consumer that vendors this core is subject to the CPV `REGEX_DOS` rule, so the rules are written to avoid a repeated group that holds a quantifier (an optional group is not a repeated one).
 - **What is not hidden** is listed in `KNOWN-MISSES.md`, each entry pinned by a test. A value the shield leaves visible is a documented limit, not an undefined behaviour.
 
 ## core/patterns.ts: secrets
@@ -24,13 +24,13 @@ Conventions that hold for every function below:
 | `countOf` | `(hits: Hits) => number` | The sum of the counts. |
 | `addHits` | `(into: Hits, from: Hits) => Hits` | Adds `from` into `into` and returns `into`. |
 | `label` | `(kind: string, n = 1) => string` | A kind name for people, with its count: `1 AWS access key`, `2 GitHub tokens`. An unknown kind is used as its own name. |
-| `isSecretFile` | `(path: string) => boolean` | True when the last part of `path` names a file that usually holds secrets: `.env` and `.env.*` (not `.env.example`, `.env.sample`, `.env.template` and similar), `.envrc`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `*.asc`, `*.gpg`, `id_rsa`, `id_dsa`, `id_ecdsa`, `id_ed25519`, `.netrc`, `.npmrc`, `.pypirc`, `.git-credentials`, `credentials`, `service-account*.json`, `secrets.yaml`, `.htpasswd`, and files in `.ssh`, `.aws`, `.docker` and `.kube` that hold credentials. A path test only; it reads nothing. |
+| `isSecretFile` | `(path: string) => boolean` | True when the last part of `path` names a file that usually holds secrets: `.env` and `.env.*` (not `.env.example`, `.env.sample`, `.env.template` and similar), `.envrc`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `*.asc`, `*.gpg`, `id_rsa`, `id_dsa`, `id_ecdsa`, `id_ed25519`, `.netrc`, `.npmrc`, `.pypirc`, `.git-credentials`, `credentials`, `service-account*.json`, `secrets.yaml`, `.htpasswd`, any file in `.ssh` except `*.pub`, `known_hosts`, `config` and `authorized_keys`, and `.aws/credentials`, `.aws/config`, `.docker/config.json` and `.kube/config`. A test of the name only; it reads nothing. |
 | `mark` | `(kind: string) => string` | The text `[JANITOR-REDACTED:<kind>]`. |
 | `Hits` | `type Hits = Record<string, number>` | The count map every function returns. |
 
 Behaviour a consumer can rely on:
 
-- An assignment is read when the name says secret (`password`, `token`, `api_key`, names ending in `password`, `passwd` or `passphrase`, `SSHPASS`, `REDISCLI_AUTH`, and a bare `session` only with a long key-shaped value) and the value looks like a secret. Placeholders (`changeme`, `<your-token>`), file paths, calls (`token=fetchToken(x)`), bare identifiers without a digit, and values that already hold a marker are left.
+- An assignment is read when the name says secret (`password`, `token`, `api_key`, names ending in `password`, `passwd` or `passphrase`, `SSHPASS`, `REDISCLI_AUTH`, and a bare `session` only with a long key-shaped value) and the value looks like a secret. Placeholders (`changeme`, `<your-token>`), calls (`token=fetchToken(x)`), dotted names and values that are only markers are left. At the start of a line an unquoted value is otherwise hidden when it has 16 or more characters, or 6 or more with a digit, so a long identifier or a path with a digit can be hidden there.
 - A pair is also read in the middle of a line (`cd app; DB_PASSWORD=<v> npm start`, `--password=<v>`, `--password <v>`), with the exceptions listed under `inline-code-shape` in `KNOWN-MISSES.md`.
 - A cookie value is hidden in a `Cookie:` or `Set-Cookie:` header, under a `Cookie` key, and in the `-b` / `--cookie` argument of `curl`, when the cookie name is secret or is `session`, `sessionid`, `sessid`, `phpsessid` or `jsessionid`. The cookie pass leaves pagination tokens, placeholders and values under 3 characters, but an older assignment rule still hides a value that looks like a secret (one with a digit, for example) under names such as `page_token`, `next_token`, `prev_token`, `nextPageToken` and `continuation_token`. The cookie forms left visible are listed in `KNOWN-MISSES.md`.
 - In the middle of a line any backticked value holding `${` is left (`inline-code-shape` in `KNOWN-MISSES.md`).
@@ -284,7 +284,7 @@ These names are exported by the source files but are not described elsewhere in 
 - `newNonce`: Makes the random per-run marker kind, ss followed by six base36 characters, that the text does not already contain.
 - `parses`: Tests whether a text parses as JSON.
 - `planJsonl`: Plans the redaction of a whole JSONL text without writing anything and returns the hits, the per-line hits, the plan or null, and the stats.
-- `skipReasonOf`: Maps the cause counts of a failed plan to a skip reason: json-broken when a JSON line could not be hidden, else align-error.
+- `skipReasonOf`: Maps the cause counts of a failed plan to a skip reason: json-broken when redactJsonLine threw on a line, else align-error.
 - `JsonlCause`: The type of one reason a line cannot be planned, an element of JSONL_CAUSES.
 - `JSONL_CAUSES`: The list of the nine causes a line can fail planning with.
 - `LineHit`: The type of one located hit: a kind, a 1-based line number and a count.
