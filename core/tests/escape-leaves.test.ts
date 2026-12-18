@@ -32,3 +32,10 @@ describe("a truncated token a rule already hides", () => {
     expect(redact(`line${BS}n${cut}`).text.includes(body)).toBe(false)
   })
 })
+
+describe("a value truncated too short for its rule", () => {
+  test("stays visible alone and after a written escape", () => {
+    const cut = ["gh", "p_", "Kq8Rz2Wm5Xc9Vb4", "..."].join("")
+    for (const text of [`see ${cut}`, `line${BS}n${cut}`, `q=%22${cut}%22`]) expect(redact(text).text).toBe(text)
+  })
+})
