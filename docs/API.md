@@ -112,9 +112,52 @@ Not a module: a script that reads one JSON request per stdin line and writes one
 
 Response: `{"t": <text>, "h": {<kind>: <count>}}`. Any failure is one line `{"error": "<fixed text>"}` and exit code 2, and nothing else is written. A caller must fail closed on an error line: a skipped redaction sends secrets out.
 
+`homes`, an array of strings, is required for `home`, `both`, `jsonl` and `all`; a request with no `op`, and `ansi`, do not need it. Only `all` reads `passes`; the other operations ignore it. Any other `op`, `null` included, is an error. With `jsonl`, a text that is not JSON gets the home pass on the whole string. For `both`, `jsonl` and `all` the counts of the passes are merged.
+
 ## scan/: the file scanner
 
-`scan/scan.ts` is a command-line tool: it scans a tree and can redact it in place, with a vault and a restore step. It has no documented library API; the other `scan/` files are its internals and may change in any release.
+`scan/scan.ts` is a command-line tool: it scans a folder and can redact it in place, with a vault and a restore step. It has no documented library API; the other `scan/` files are its internals and may change in any release. The three commands below run with `bun` from a copy of the sources.
+
+### scan/scan.ts
+
+`bun scan/scan.ts [options] [root]`. The root defaults to the current folder. It needs `git` on the PATH.
+
+| Option | Meaning |
+|---|---|
+| `--all` | Also scan gitignored and hidden files, and each repository `.git/config` |
+| `--passes LIST` | Comma list of `secrets`, `cards`, `email`, `home`. Default `secrets,cards` |
+| `--jobs N` | Workers. Default: CPU count minus one, between 1 and 8 |
+| `--out PATH` | Findings file. Default `~/.secrets_shield/scans/<root name>-<time>.jsonl`. A path inside a git work tree is refused |
+| `--max-file-mb N` | Larger files are skipped, except as `--max-large-mb` says. Default 64 |
+| `--redact` | Rewrite the files: each secret is replaced by a marker and its value is stored in the vault |
+| `--max-large-mb N` | With `--redact`, a text file over `--max-file-mb` and up to N MB is redacted on its own. Default 1024; with `--redact` it must be at least `--max-file-mb` |
+| `--min-age-minutes N` | With `--redact`, a file modified within the last N minutes is not written. Default 10 |
+| `--file-timeout-base S` | Time limit per file, fixed part, in seconds. Default 30 |
+| `--file-timeout-per-mb S` | Time limit per file, added per MB. Default 5 |
+
+`stdout` holds the summary line and the path of the findings file. Records hold paths, kinds and line numbers, never a value. Exit codes: 0 complete with nothing found (with `--redact`: every finding redacted); 1 complete with findings (with `--redact`: something was left unredacted); 3 incomplete; 2 usage or fatal error.
+
+`--redact` changes files only. Secrets already committed stay in git history. Home paths rewritten to `~` are not stored and cannot be restored.
+
+### The vault
+
+Every redacted value is kept in plain text in `~/.secrets_shield/vault.db`, a SQLite file that is not encrypted: anyone who can read the files of that account can read every value.
+
+- `bun scan/vault.ts list` prints one TAB-separated row per value, without the value: uuid, type, origin, first seen, last seen, count.
+- `bun scan/vault.ts delete <uuid>` removes one row. Exit 0 deleted, 1 not found, 2 error.
+
+### scan/restore.ts
+
+`bun scan/restore.ts [--any-origin] [--max-large-mb N] <file|root>` puts the vaulted values back in place of their markers. It is for a person at a terminal: agents never run it, and it refuses when stdin is not a terminal.
+
+- `--any-origin`: also restore a marker found outside the file it was made in, as after a project was moved or copied. By default such a marker is left.
+- `--max-large-mb N`: a text file over N MB is not read. Default 1024.
+
+Exit codes: 3 incomplete; otherwise 1 when a marker was left or a file with markers was skipped; otherwise 0; 2 usage, guard, missing or broken vault, or fatal error.
+
+### Environment
+
+`SHIELD_SCAN_VERSION` sets the version written in the summary, for a copy of the sources with no `.claude-plugin/plugin.json`. It must be non-empty, at most 64 characters, without whitespace or control characters.
 
 ## Versioning
 
