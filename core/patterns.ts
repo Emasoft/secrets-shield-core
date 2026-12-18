@@ -562,6 +562,16 @@ function redactOverBoundJson(text: string, hits: Hits, found: Map<string, string
 }
 
 /**
+ * One placeholder of a runtime template: a lower-case word of at most 4 letters, or a chain of identifiers joined by dots, each with an optional call that takes nothing or a number (now, process.pid, Math.random().toString(36)).
+ */
+function isRuntimePart(part: string): boolean {
+  if (/^[a-z]{1,4}$/.test(part)) return true
+  const names = part.replace(/\(\d*\)/g, '()').split('.')
+  if (names.length === 1 && !part.endsWith(')')) return false
+  return names.every(name => /^[A-Za-z_]\w*$/.test(name.endsWith('()') ? name.slice(0, -2) : name))
+}
+
+/**
  * A backtick value built only from ${...} parts and the separators - _ . : / and space (secrets-shield-core#15, case 1). A part may hold no quote or backtick, so a literal inside a part is still read, and text beside a part keeps the value hidden.
  * WHY no regex group with a quantifier: the skillaudit REGEX_DOS rule blocks the release of every plugin that vendors this core, so the parts are removed by one global replace and the rest is tested with a plain class.
  */
