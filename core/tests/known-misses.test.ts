@@ -7,7 +7,9 @@
 // proved on a value of the shape the entry names. No assertion prints a fake: they compare booleans.
 import { describe, expect, test } from 'claude-code/testing'
 
-import { countOf, mark, redact, redactBlocks, redactDeep } from '../patterns'
+import { redactAnsi } from '../ansi'
+import { countOf, mark, redact, redactBlocks, redactDeep, redactJsonLine, redactText } from '../patterns'
+import { redactAll } from '../pipeline'
 import * as ai from '../rules/ai'
 import * as cloud from '../rules/cloud'
 import * as codeHosts from '../rules/code-hosts'
@@ -368,6 +370,53 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
       check(`${name} standalone hidden`, hiddenAs(`see ${token} here`, secret, rules[name].kind))
       for (const [context, frame] of contexts) check(`${name} after ${context} visible`, shown(frame(token), secret))
     }
+  })
+
+  test('KNOWN DEFECT TRDD-TAZDN7T1 glued-key: an sk- key and an hf_ key glued after x_ stay visible through redact, redactJsonLine, redactAll and redactAnsi, the same key standing alone is hidden by each of them', () => {
+    const openai = fake(j('s', 'k-', 'Qm3Lx8Rt2Vn6', 'Pw9Ds4Hk1Yc7', 'Gb5Zj0Fa8Mu3', 'Eq6Tr2Wo9Ni4'))
+    const huggingface = fake(j('h', 'f_', 'Ry3Kd8Lw1Nq6', 'Vs0Tg5Bh4Mx9', 'Ea2Zu7Cp3J'))
+    const runs: Array<[string, (text: string) => string]> = [
+      ['redact', text => redact(text).text],
+      ['redactJsonLine', text => redactJsonLine(text).text],
+      ['redactAll', text => redactAll(text, []).text],
+      ['redactAnsi', text => redactAnsi(text).text],
+    ]
+    const keys: Array<[string, string]> = [['openai', openai], ['huggingface', huggingface]]
+    for (const [kind, key] of keys) {
+      for (const [name, run] of runs) {
+        check(`${name} shows the ${kind} key glued after x_`, run(`see x_${key} here`).indexOf(key) !== -1)
+        check(`${name} hides the ${kind} key standing alone`, run(`see ${key} here`).indexOf(key) === -1)
+      }
+    }
+  })
+
+  test('KNOWN DEFECT TRDD-TAZDN7T1 digit-free-bearer: a Bearer value of letters only, nested in a JSON string, stays visible through redact, redactAll, redactAnsi and redactJsonLine after a line-number prefix, and redactJsonLine hides it on the bare line', () => {
+    const t = fake(j('Zxcvbnmlkjhg', 'Qwertyuiopas'))
+    const l = JSON.stringify({ msg: JSON.stringify({ Authorization: 'Bearer ' + t }) })
+    check('redact shows it', redact(l).text.indexOf(t) !== -1)
+    check('redactAll shows it', redactAll(l, []).text.indexOf(t) !== -1)
+    check('redactAnsi shows it', redactAnsi(l).text.indexOf(t) !== -1)
+    check('redactJsonLine after a line-number prefix shows it', redactJsonLine('12: ' + l).text.indexOf(t) !== -1)
+    check('redactJsonLine on the bare line hides it', redactJsonLine(l).text.indexOf(t) === -1)
+  })
+
+  test('KNOWN DEFECT TRDD-AHKVGOA6 npmrc-broken-json: redact and redactText hide an _authToken inside a JSON string followed by an escaped quote, but their output no longer parses as JSON, redactJsonLine keeps the JSON valid', () => {
+    const token = fake(j('Ab3Cd7Ef1Gh9', 'Ij5Kl2Mn'))
+    expect(/^[A-Za-z0-9]{20}$/.test(token)).toBe(true)
+    const d = JSON.stringify({ rc: '//r.example.com/:_authToken=' + token + '"x' })
+    const parses = (text: string): boolean => {
+      try {
+        JSON.parse(text)
+        return true
+      } catch {
+        return false
+      }
+    }
+    check('redact output does not parse', !parses(redact(d).text))
+    check('redactText output does not parse', !parses(redactText(d).text))
+    check('redact hides the token', redact(d).text.indexOf(token) === -1)
+    check('redactText hides the token', redactText(d).text.indexOf(token) === -1)
+    check('redactJsonLine output parses', parses(redactJsonLine(d).text))
   })
 
   test('KNOWN MISS gitlab-session-cookie-under-16-chars: a session cookie cut to 15 characters is not hidden, with 16 characters it is', () => {
