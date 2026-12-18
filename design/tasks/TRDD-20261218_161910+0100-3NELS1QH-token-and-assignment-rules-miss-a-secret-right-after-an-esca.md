@@ -19,7 +19,7 @@ approval-datetime: 2026-12-18T16:19:10+0100
 
 # Token and assignment rules miss a secret right after an escape such as backslash-n
 
-Fix owner in this library. Measured on the 0.4.0 branch with fake values: an AWS secret key assignment after a literal backslash-n stays visible through redact and redactDeep (also in v0.3.0), and through redactJsonLine when text comes before the JSON; a whole JSON line is hidden by redactJsonLine. By the janitor session, plain-text scanning of a whole JSON line in a .json file misses it too. The janitor card TRDD-5VZTPXBJ (ai-maestro-janitor project) tracks the same defect for their copy. The known-defect test in core/tests/known-misses.test.ts pins it. A fix changes output, so it needs each consumer confirmation before release (README Compatibility).
+Fix owner in this library. Measured with fake values on branches v030-release (0.4.0) and v050: an AWS secret key assignment after a literal backslash-n stays visible through redact and redactDeep (also in v0.3.0), and through redactJsonLine when text comes before the JSON; a whole JSON line is hidden by redactJsonLine. By the janitor session, plain-text scanning of a whole JSON line in a .json file misses it too. The janitor card TRDD-5VZTPXBJ (ai-maestro-janitor project) tracks the same defect for their copy. The known-defect test in core/tests/known-misses.test.ts pins it. A fix changes output, so it needs each consumer confirmation before release (README Compatibility).
 
 ## Approval log
 
