@@ -1,10 +1,10 @@
 ---
 trdd-id: NVBYKV9I
 title: Verify every statement of docs/API.md against the code
-column: dev
+column: todo
 status: tasked
 created: 2026-12-18T21:34:11+0100
-updated: 2026-12-18T22:22:07+0100
+updated: 2026-12-18T22:22:15+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: docs
