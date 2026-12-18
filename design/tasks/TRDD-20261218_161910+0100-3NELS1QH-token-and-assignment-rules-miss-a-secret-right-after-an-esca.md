@@ -27,7 +27,7 @@ Fix owner in this library. Measured with fake values on branches v030-release (0
 
 ## Failing shapes
 
-These shapes were visible before 8fcc22d and are hidden since. Probed 2026-12-18 with a fake AWS key after a newline escape. redactJsonLine then hid it in a whole JSON line, nested once too, and misses it when text comes before the JSON. redact misses it after a literal backslash-n. A GitHub token after an escaped newline is missed by redact on serialized JSON and on a prefixed line. Done when each of these shapes is hidden and the known-defect test is turned into a positive test.
+These shapes were visible before 8fcc22d and are hidden since. Probed 2026-12-18 with a fake AWS key after a newline escape. redactJsonLine then hid it in a whole JSON line, nested once too, and missed it when text came before the JSON. redact missed it after a literal backslash-n. A GitHub token after an escaped newline was missed by redact on serialized JSON and on a prefixed line. The known-defect test is now a positive test.
 
 ## Fix
 
