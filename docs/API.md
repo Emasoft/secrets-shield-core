@@ -107,15 +107,15 @@ Not a module: a script that reads one JSON request per stdin line and writes one
 | `{"t": text}` | `redact` |
 | `{"op": "home", "t": text, "homes": [...]}` | `redactHome` |
 | `{"op": "both", "t": text, "homes": [...]}` | `redactText`, then `redactHome` |
-| `{"op": "jsonl", "t": text, "homes": [...]}` | `redactJsonLine`, then `redactHome` on each decoded string |
+| `{"op": "jsonl", "t": text, "homes": [...], "passes": [...]}` | `redactJsonLine` always, then on each decoded string `redactHome` when `passes` is absent; with `passes` (a non-empty array as for `all`) `redactAll` runs only the named passes among `cards`, `email`, `home`, so `home` is applied only when named and `secrets` in it adds nothing |
 | `{"op": "all", "t": text, "homes": [...], "passes": [...]}` | `redactAll`; `passes` is optional, a non-empty array of `secrets`, `cards`, `email`, `home` |
 | `{"op": "ansi", "t": text}` | `redactAnsi` |
 
 Response: `{"t": <text>, "h": {<kind>: <count>}}`. Any failure is one line `{"error": "<fixed text>"}` and exit code 2, and nothing else is written. A caller must fail closed on an error line: a skipped redaction sends secrets out.
 
-`homes`, an array of strings, is required for `home`, `both`, `jsonl` and `all`; a request with no `op`, and `ansi`, do not need it. Only `all` reads `passes`; the other operations ignore it. Any other `op`, `null` included, is an error. With `jsonl`, a text that is not JSON gets the home pass on the whole string. For `both`, `jsonl` and `all` the counts of the passes are merged.
+`homes`, an array of strings, is required for `home`, `both`, `jsonl` and `all`; a request with no `op`, and `ansi`, do not need it. Only `all` and `jsonl` read `passes`; the other operations ignore it. Any other `op`, `null` included, is an error. With `jsonl`, a text that is not JSON gets the passes after `redactJsonLine` on the whole string (`redactHome` runs only when `passes` is absent or names `home`). For `both`, `jsonl` and `all` the counts of the passes are merged. With `passes` on a JSON line, `cards` and `email` read string values only: a card number written as a JSON number stays visible.
 
-Do not give `all`, `redactAll` or a request with no `op` serialized JSON: they read the text as given, so a line break inside a JSON string is the two characters backslash and n, and a secret after it can stay visible. Use `jsonl` for one JSON line.
+Do not give `all`, `redactAll`, `redact`, `redactAnsi`, op `ansi` or a request with no `op` serialized JSON: they read the text as given, so a line break inside a JSON string is the two characters backslash and n, and a secret after it can stay visible. Use `jsonl` or `redactJsonLine` for one JSON line. A line with text before the JSON (a grep or numbered Read line) can still miss.
 
 ## scan/: the file scanner
 

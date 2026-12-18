@@ -4,7 +4,7 @@
 //   {"t": s}                                   -> redact(s)
 //   {"op": "home", "t": s, "homes": [...]}     -> redactHome(s, homes)
 //   {"op": "both", "t": s, "homes": [...]}     -> redactText(s) first (the old plain walks, then the strings of each line that still is a JSON object or array read as redactJsonLine reads them), then redactHome on its output
-//   {"op": "jsonl", "t": s, "homes": [...]}    -> redactJsonLine(s) first (a secret behind a JSON escape too; a line that is not JSON goes through redact), then redactHome on each decoded string of its output (on the whole text when it is not JSON); the line stays valid JSON when it was
+//   {"op": "jsonl", "t": s, "homes": [...], "passes": [...]} -> redactJsonLine(s) first, always (a secret behind a JSON escape too; a line that is not JSON goes through redact), then on each decoded string of its output: redactHome when "passes" is absent, else only the passes it names among "cards", "email", "home" (redactHome runs only when "home" is named), on the whole text when it is not JSON; the line stays valid JSON when it was
 //   {"op": "all", "t": s, "homes": [...], "passes": [...]} -> redactAll(s, homes, passes): every pass of the pipeline (pipeline.ts) in its own order; "passes" is optional (absent = all four) and, when present, a non-empty array of "secrets", "cards", "email", "home"
 //   {"op": "ansi", "t": s}                     -> redactAnsi(s): terminal output with escape codes; each on-screen character of a secret becomes "*" and nothing moves
 // Response {"t": <redacted text>, "h": {<kind>: <count>}}; for "both", "jsonl" and "all" the counts of the passes are merged.
@@ -52,9 +52,9 @@ const handle = async (line: string): Promise<void> => {
   const homes = fields?.homes
   // "ansi" takes no homes: a home rewrite changes the length of the text, and this op must not move anything.
   if (op !== undefined && op !== "ansi" && !(Array.isArray(homes) && homes.every((h) => typeof h === "string"))) return fail("homes is not an array of strings")
-  // passes belongs to op "all" only: the other ops take no pass set and ignore the field, as they always ignored unknown fields. An empty array is refused: it would return the text unredacted.
+  // passes belongs to ops "all" and "jsonl" only: the other ops take no pass set and ignore the field, as they always ignored unknown fields. An empty array is refused: it would return the text unredacted.
   const rawPasses = fields?.passes
-  if (op === "all" && rawPasses !== undefined && !(Array.isArray(rawPasses) && rawPasses.length > 0 && rawPasses.every(isPass))) return fail("passes is not a non-empty array of passes")
+  if ((op === "all" || op === "jsonl") && rawPasses !== undefined && !(Array.isArray(rawPasses) && rawPasses.length > 0 && rawPasses.every(isPass))) return fail("passes is not a non-empty array of passes")
   let out: string
   const hits: Hits = {}
   try {
@@ -71,6 +71,23 @@ const handle = async (line: string): Promise<void> => {
       const r = redactHome(text, homes as string[])
       out = r.text
       addHits(hits, r.hits)
+    } else if (op === "jsonl" && rawPasses !== undefined) {
+      // WHY redactJsonLine always runs, whatever passes holds: it judges a value with its key and hides known copies, so a passes value without "secrets" must never leave a secret visible. passes only adds the other passes (cards, email, home) on each decoded string.
+      const passes = new Set<Pass>(rawPasses as Pass[])
+      const secrets = redactJsonLine(text)
+      const line = secrets.text
+      addHits(hits, secrets.hits)
+      const rest = new Set<Pass>([...passes].filter((pass) => pass !== "secrets"))
+      if (rest.size === 0) {
+        out = line
+      } else {
+        const runRest = (value: string): string => {
+          const r = redactAll(value, homes as string[], rest)
+          addHits(hits, r.hits)
+          return r.text
+        }
+        out = isJson(text) ? mapJsonLineStrings(line, runRest) : runRest(line)
+      }
     } else if (op === "jsonl") {
       // WHY redactJsonLine first, then the home pass on each decoded string: redactJsonLine decodes the escapes of the line to find a secret hidden behind them, and a plain-text home rewrite of the raw line could change the escapes or the text around a secret before that pass reads it. The home pass reads each decoded string (mapJsonLineStrings), so a home written with an escaped slash or backslash cannot hide, and a home literal can never rewrite JSON syntax (a quote in it is a character of the string, not the end of it). A line that is not JSON keeps the plain-text home pass on the whole text. mapJsonLineStrings throws a fixed message if the line stops being JSON, and the catch below answers with a fixed text, never with the input.
       const secrets = redactJsonLine(text)
