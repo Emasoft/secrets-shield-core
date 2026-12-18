@@ -4,7 +4,7 @@ title: Token and assignment rules miss a secret right after an escape such as ba
 column: testing
 status: tasked
 created: 2026-12-18T16:19:10+0100
-updated: 2026-12-18T19:02:00+0100
+updated: 2026-12-18T19:38:38+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -27,10 +27,11 @@ Fix owner in this library. Measured with fake values on branches v030-release (0
 
 ## Failing shapes
 
-Probed 2026-12-18 with a fake AWS key after a newline escape. redactJsonLine hides it in a whole JSON line, nested once too, and misses it when text comes before the JSON. redact misses it after a literal backslash-n. A GitHub token after an escaped newline is missed by redact on serialized JSON and on a prefixed line. Done when each of these shapes is hidden and the known-defect test is turned into a positive test.
+These shapes were visible before 8fcc22d and are hidden since. Probed 2026-12-18 with a fake AWS key after a newline escape. redactJsonLine then hid it in a whole JSON line, nested once too, and misses it when text comes before the JSON. redact misses it after a literal backslash-n. A GitHub token after an escaped newline is missed by redact on serialized JSON and on a prefixed line. Done when each of these shapes is hidden and the known-defect test is turned into a positive test.
 
 ## Fix
 
 Implemented 2026-12-18 on v050 (applyAfterEscapes in core/patterns.ts). The known-misses and escape-boundary test files pass. Still to do before done: compare the other test files with an unchanged copy, time 64, 256 and 512 KB on a quiet machine, count changed lines over the repository text files, and get each consumer confirmation before release.
 Compared with an unchanged copy on 2026-12-18: pipeline, cookie-context and redact-bridge pass on both; the timing tests of patterns.test.ts pass on both when run alone; json-line had one control test that expected the old miss, updated in ae75a56. redact changed 0 lines over the 80 text files of the repository. Timings at 64, 256 and 512 KB are not measured.
 Limit of the changed-line count: test fixtures are assembled at run time, so few literal tokens follow an escape in the repository files and the count could hardly report a change. A truncated token that a rule hides on its own is now hidden after a written escape too (bdf6a7e).
+Rerun on the final code (bdf6a7e behaviour, the change itself is 8fcc22d): the comparison above covered only the 8fcc22d code. On the final code all 24 core test files and 3 scan test files ran one at a time; the only failures are 11 time or linearity limits in patterns.test.ts, at a load above 100.
