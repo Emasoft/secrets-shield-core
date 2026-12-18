@@ -71,4 +71,13 @@ describe('the two exemptions stay narrow (v0.3.1)', () => {
     const lead = j('pass', 'word = `')
     hiddenAs(j(lead, '${', value, '}-${b}`'), j(lead, MARK, '`'))
   })
+
+  test('a constant under a file-name key other than credentials.json is hidden', () => {
+    const key = j('sec', 'ret.json')
+    hiddenAs(j('"', key, '": ', constant, ','), j('"', key, '": ', MARK, ','))
+  })
+  test('a digit-free pasted word beside another part keeps the value hidden', () => {
+    const lead = j('pass', 'word = `')
+    hiddenAs(j(lead, '${', j('Zqkp', 'mXvlt'), '}-${b}`'), j(lead, MARK, '`'))
+  })
 })

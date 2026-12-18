@@ -567,14 +567,14 @@ function redactOverBoundJson(text: string, hits: Hits, found: Map<string, string
  */
 function isRuntimeTemplate(quote: string, value: string): boolean {
   if (!Object.is(quote, '`') || !value.includes('${') || !/^[-_.:/ ]*$/.test(value.replace(/\$\{[^}\x22\x27\x60]*\}/g, ''))) return false
-  // WHY a bare identifier with a digit keeps the value hidden: `${Zq7kP2mX9}-${b}` was hidden before this exemption, and such a part can be a pasted secret; the reported lock id holds only process.pid, now and a call.
-  return !(value.match(/\$\{[^}]*\}/g) ?? []).some(part => /^\$\{ *[A-Za-z_]*\d[A-Za-z0-9_]* *\}$/.test(part))
+  // WHY a bare identifier part must be a short lower-case word (the reported lock id holds now): any other one can be a pasted secret, and `${Zqkp...}-${b}` was hidden before this exemption.
+  return !(value.match(/\$\{[^}]*\}/g) ?? []).some(part => /^\$\{ *[A-Za-z_]\w* *\}$/.test(part) && !/^\$\{ *[a-z]{1,4} *\}$/.test(part))
 }
 
 /** A bare CONSTANT_NAME after a quoted file-name key and before a comma: a reference to another constant in a dict or object literal (secrets-shield-core#14). */
 function isConstantReference(lead: string, name: string, quote: string, value: string, tail: string): boolean {
-  // WHY the file extension: without it a "token" or "password" key with a CONSTANT_CASE value became visible; an explicit list, because "db.password" also ends in a dot and letters.
-  return Object.is(quote, '') && /[\x22\x27]$/.test(lead) && /\.(?:json|ya?ml|toml|ini|txt|py|ts|js|md)$/.test(name) && tail.startsWith(',') && /^[A-Z_]+$/.test(value) && value.includes('_')
+  // WHY the one reported key and no wider rule: under any other key (token, password, secret.json) a CONSTANT_CASE value was hidden before this exemption, and the consumers require that it stays hidden.
+  return Object.is(quote, '') && /[\x22\x27]$/.test(lead) && Object.is(name, 'credentials.json') && tail.startsWith(',') && /^[A-Z_]+$/.test(value) && value.includes('_')
 }
 
 /** `.env`, shell, YAML and TOML lines: `API_KEY=...`, `export TOKEN="..."`, `password: ...`. */
