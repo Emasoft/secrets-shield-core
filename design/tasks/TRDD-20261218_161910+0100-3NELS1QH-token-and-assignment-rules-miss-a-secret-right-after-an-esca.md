@@ -1,0 +1,26 @@
+---
+trdd-id: 3NELS1QH
+title: Token and assignment rules miss a secret right after an escape such as backslash-n
+column: todo
+status: tasked
+created: 2026-12-18T16:19:10+0100
+updated: 2026-12-18T16:19:10+0100
+current-owner: main-agent@secrets-shield-core
+created-by: main-agent@secrets-shield-core
+task-type: bugfix
+min-approval-requirement: none
+assignee: main-agent@secrets-shield-core
+mandate: true
+mandated-by: none
+approved: true
+approval-judge: main-agent@secrets-shield-core
+approval-datetime: 2026-12-18T16:19:10+0100
+---
+
+# Token and assignment rules miss a secret right after an escape such as backslash-n
+
+Fix owner in this library. Measured on the 0.4.0 branch with fake values: an AWS secret key assignment after a literal backslash-n stays visible through redact, redactJsonLine and redactDeep (also in v0.3.0). The janitor card TRDD-5VZTPXBJ (ai-maestro-janitor project) tracks the same defect for their copy. The known-defect test in core/tests/known-misses.test.ts pins it. A fix changes output, so it needs each consumer confirmation before release (README Compatibility).
+
+## Approval log
+
+- 2026-12-18T16:19:10+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
