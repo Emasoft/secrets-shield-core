@@ -152,6 +152,14 @@ describe('what stays visible', () => {
   })
 })
 
+describe('known over-hide', () => {
+  test('an older rule hides a pagination cookie value that has a digit', () => {
+    for (const name of ['page_token', 'next_token', 'prev_token', 'nextPageToken', 'continuation_token']) {
+      expect(redact(`Cookie: ${name}=${other}`).text.includes(other)).toBe(false)
+    }
+  })
+})
+
 describe('the cookie passes are linear', () => {
   // 256 KB on one line; the hit count shows every repeat was read.
   const size = 256 * 1024
