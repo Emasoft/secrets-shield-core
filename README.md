@@ -5,7 +5,7 @@ The secret, payment-card, email and home-path redaction core shared by ai-maestr
 - `core/`: the redaction passes (token rules under `core/rules/`, payment cards, email, home paths), the pipeline that runs them in a fixed order, and the known-value matcher. The engine only: the janitor's Claude Code mod registration stays in ai-maestro-janitor.
 - `scan/`: the file scanner and in-place redactor built on the core (vault, restore, JSONL handling, write guard).
 - `docs/API.md`: the reference of every export a consumer may import, with signatures and behaviour.
-- `KNOWN-MISSES.md`: the secrets the shield knowingly does not hide, each pinned by `core/tests/known-misses.test.ts`.
+- `KNOWN-MISSES.md`: the secrets the shield knowingly does not hide; its entries are pinned by tests in `core/tests/`.
 
 It is TypeScript, run by [bun](https://bun.sh). There is no build step.
 
