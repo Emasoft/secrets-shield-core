@@ -899,7 +899,7 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>): strin
   // every other rule left, so those values keep their kind and their whole hide (0 regressions over the same inputs). The jwt rule keeps its TOKENS position; its own
   // pre-emption of current-shape tokens in those contexts is older and tracked separately.
   // It must stay the last of the passes above: a pass added between it and the escape run would be pre-empted the same way and re-create the regression,
-  // pinned by tests/test_secret_shield_jwtwide_last_pass.py of the janitor copy.
+  // tests/test_secret_shield_jwtwide_last_pass.py guards this order in the janitor copy only, not in this file.
   // The escape run below (applyAfterEscapes) keeps jwtWide as its last rule and changes only text that no pass above has hidden.
   out = applyRule(out, jwtWide, hits, found)
   return applyAfterEscapes(out, hits, found)
@@ -914,7 +914,7 @@ function applyAfterEscapes(text: string, hits: Hits, found: Map<string, string>)
   while (text.includes(String.fromCharCode(code))) code++
   const sentinel = String.fromCharCode(code)
   let out = text.replace(WRITTEN_ESCAPE, escape => escape + sentinel)
-  // No rule of this run has a negated class or a dot, so a match, and a value recorded in `found`, cannot hold the marker (tests/escape-boundary.test.ts pins it).
+  // No rule of this run has a negated class or a dot, so a match, and a value recorded in `found`, cannot hold the marker (tests/escape-leaves.test.ts pins it).
   for (const rule of [...TOKENS, jwtWide]) {
     if (/^(\\b|\(\?<[!=])/.test(rule.pattern.source)) out = applyRuleFrom(out, rule, hits, found, sentinel)
   }

@@ -22,3 +22,13 @@ describe("the run behind written escapes leaves non-secrets alone", () => {
     }
   })
 })
+
+// WHY: a truncated token that still matches a rule on its own is hidden after an escape as well. This is a visible change there, which a consumer must be told.
+describe("a truncated token a rule already hides", () => {
+  test("is hidden alone and after a written newline", () => {
+    const cut = ["gh", "p_", "Kq8Rz2Wm5Xc9Vb4Nt7Lj3Hg6", "..."].join("")
+    const body = cut.slice(0, -3)
+    expect(redact(`see ${cut}`).text.includes(body)).toBe(false)
+    expect(redact(`line${BS}n${cut}`).text.includes(body)).toBe(false)
+  })
+})
