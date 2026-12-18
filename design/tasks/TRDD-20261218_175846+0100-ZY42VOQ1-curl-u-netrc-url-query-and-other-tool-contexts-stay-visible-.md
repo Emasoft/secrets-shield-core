@@ -4,7 +4,7 @@ title: curl -u, netrc, URL query and other tool contexts stay visible (issue 7 s
 column: todo
 status: tasked
 created: 2026-12-18T17:58:46+0100
-updated: 2026-12-18T17:58:46+0100
+updated: 2026-12-18T21:52:32+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -24,3 +24,7 @@ The janitor session decided these on issue 7 and they are not written: URL query
 ## Approval log
 
 - 2026-12-18T17:58:46+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Probe
+
+2026-12-18 on v050: all eight remaining shapes stay visible through redact; pinned by the tool-contexts known-defect test and listed in KNOWN-MISSES.md.
