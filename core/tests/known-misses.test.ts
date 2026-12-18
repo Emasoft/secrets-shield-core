@@ -325,7 +325,8 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     expect(JSON.stringify(redactBlocks([asText]).content).indexOf(body)).toBe(-1)
   })
 
-  test('KNOWN DEFECT TRDD-5VZTPXBJ escape-boundary: a valid token right after a backslash-n, %22 or a backslash-t is not hidden by any rule that starts with a word boundary or a lookbehind', () => {
+  // Fixed by TRDD-5VZTPXBJ (applyAfterEscapes in ../patterns.ts). Kept in this file for its token table.
+  test("FIXED TRDD-5VZTPXBJ escape-boundary: a valid token right after a backslash-n, %22, a backslash-t or a backslash-r is hidden by every rule that starts with a word boundary or a lookbehind", () => {
     const rules: Record<string, Rule> = { ...ai, ...cloud, ...codeHosts, ...devServices, ...keyMaterial, ...messaging }
     const tokens: Record<string, { lead?: string; prefix: string; secret: string }> = {
       awsAccessKey: { prefix: j('AK', 'IA'), secret: fake('84853HRPO22WAJW5') },
@@ -357,8 +358,8 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
       ['backslash-n', token => `{"m":"line${BS}n${token}"}`],
       ['percent-22', token => `q=%22${token}%22`],
       ['backslash-t', token => `a${BS}t${token}`],
+      ['backslash-r', token => `a${BS}r${token}`],
     ]
-    // The rules are told apart by their pattern text only: running a shared /g RegExp directly keeps its lastIndex (rules/rule.ts).
     const led = Object.entries(rules)
       .filter(([, rule]) => /^(\\b|\(\?<[!=])/.test(rule.pattern.source))
       .map(([name]) => name)
@@ -369,7 +370,7 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
       const { lead = '', prefix, secret } = tokens[name]
       const token = lead + prefix + secret
       check(`${name} standalone hidden`, hiddenAs(`see ${token} here`, secret, rules[name].kind))
-      for (const [context, frame] of contexts) check(`${name} after ${context} visible`, shown(frame(token), secret))
+      for (const [context, frame] of contexts) check(`${name} after ${context} hidden`, !shown(frame(token), secret))
     }
   })
 

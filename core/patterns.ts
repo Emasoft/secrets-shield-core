@@ -223,10 +223,12 @@ export function propagates(value: string): boolean {
   return (/[A-Za-z]/.test(value) && hasDigit) || value.length >= 16
 }
 /** Replaces each match of `rule` with its mark, counting into `hits`; a hidden value that propagates() accepts is recorded in `found`. Exported so tests can drive a synthetic rule. */
-export function applyRule(text: string, rule: Rule, hits: Hits, found?: Map<string, string>): string {
+export function applyRule(text: string, rule: Rule, hits: Hits, found?: Map<string, string>, after?: string): string {
   // String.prototype.replace with a /g pattern sets lastIndex to 0 before it starts, so a lastIndex left behind by
   // anyone who ran .test() or .exec() on this shared RegExp cannot make it skip text. Keep it a replace (no exec loop).
   return text.replace(rule.pattern, (match: string, ...groups: unknown[]) => {
+    // With `after`, only a match that starts right behind that character counts (applyAfterEscapes).
+    if (after !== undefined && text[groups.find(value => typeof value === 'number') as number - 1] !== after) return match
     const group = rule.group ?? 0
     const secret = group === 0 ? match : String(groups[group - 1] ?? '')
     if (secret === '' || MARK.test(secret)) return match
@@ -894,8 +896,26 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>): strin
   // pre-emption of current-shape tokens in those contexts is older and tracked separately.
   // It must stay the final applyRule before return: a pass added below it would be pre-empted the same way and re-create the regression,
   // pinned by tests/test_secret_shield_jwtwide_last_pass.py.
+  // The escape run below (applyAfterEscapes) keeps jwtWide as its last rule and changes only text that no pass above has hidden.
   out = applyRule(out, jwtWide, hits, found)
-  return out
+  return applyAfterEscapes(out, hits, found)
+}
+
+// WHY: a written escape (backslash-n, %22) ends in a word character, so a rule that starts with a word boundary or a lookbehind does not match right after it. This run reads a copy with a private-use character behind each escape and takes only the matches that start there. It runs after every other pass, so it can only hide more.
+const WRITTEN_ESCAPE = /\\[nrt]|%[0-9A-Fa-f]{2}/g
+
+function applyAfterEscapes(text: string, hits: Hits, found: Map<string, string>): string {
+  if (text.search(WRITTEN_ESCAPE) === -1) return text
+  let code = 0xe000
+  while (text.includes(String.fromCharCode(code))) code++
+  const sentinel = String.fromCharCode(code)
+  const mine = new Map<string, string>()
+  let out = text.replace(WRITTEN_ESCAPE, escape => escape + sentinel)
+  for (const rule of [...TOKENS, jwtWide]) {
+    if (/^(\\b|\(\?<[!=])/.test(rule.pattern.source)) out = applyRule(out, rule, hits, mine, sentinel)
+  }
+  for (const [value, kind] of mine) found.set(value.split(sentinel).join(''), kind)
+  return out.split(sentinel).join('')
 }
 
 /** The forms hideKnown looks for: the value, its JSON-escaped form and, when it can be URL-encoded, its URL-encoded form. */
