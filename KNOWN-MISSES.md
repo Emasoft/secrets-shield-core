@@ -472,6 +472,14 @@ Hidden instead: the same second command at the start of its line, or after a she
 Card: none
 Test: KNOWN MISS curl-after-an-open-quote: a curl command in the middle of a line, after a quote that an earlier curl left open, is not read past a quoted argument over several lines, at the start of its line it is
 
+## curl-line-in-data-after-an-open-quote
+
+Reason: (c) a bound of the curl walk (core/patterns.ts QUOTE_READINGS): each of its three readings takes one view of where quotes end; no reading both leaves out the unmatched quote and keeps the later argument whole.
+Shape: a quote left open by an earlier curl line, then a curl command whose quoted argument over several lines has a line that starts with curl, then its cookie argument.
+Hidden instead: the same command without the earlier open quote.
+Card: none
+Test: KNOWN MISS curl-line-in-data-after-an-open-quote: after a quote that an earlier curl left open, a cookie argument behind quoted data with a line that starts with curl is not hidden, without the open quote it is
+
 ## cookie-set-by-code
 
 Reason: (c) a deliberate scope of the cookie passes: the contexts are a Cookie or Set-Cookie name followed by a colon, a curl -b or --cookie argument and a "Cookie" object key. Assignments and call arguments in source code are not read.

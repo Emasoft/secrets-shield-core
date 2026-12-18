@@ -486,6 +486,14 @@ describe('known misses: session names and cookies', () => {
     const after = (lead: string): string => `curl 'cut\n${lead}curl -d '{\n}' \\\n -b session=${value} u`
     expect(shown(after('then run '), value)).toBe(true)
     check('at the start of its line it is hidden', hiddenAs(after(''), value, 'assignment'))
+    check('with the cookie argument on the line of the command it is hidden', hiddenAs(`curl 'cut\nthen run curl -b session=${value} u\nit's ok`, value, 'assignment'))
+  })
+
+  test('KNOWN MISS curl-line-in-data-after-an-open-quote: after a quote that an earlier curl left open, a cookie argument behind quoted data with a line that starts with curl is not hidden, without the open quote it is', () => {
+    const value = fake(j('6e1a9c3f5b7d0248', 'fc62e49a07b3d518'))
+    const command = `curl -d 'note:\ncurl x\n' -b session=${value} u`
+    expect(shown(`the curl 'guide\n${command}`, value)).toBe(true)
+    check('without the open quote it is hidden', hiddenAs(command, value, 'assignment'))
   })
 
   test('KNOWN MISS cookie-set-by-code: a cookie string assigned to a header by code or passed to a call is not hidden, after the header name and a colon it is', () => {
