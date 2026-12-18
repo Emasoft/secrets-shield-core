@@ -14,6 +14,7 @@ import * as ai from '../rules/ai'
 import * as cloud from '../rules/cloud'
 import * as codeHosts from '../rules/code-hosts'
 import * as devServices from '../rules/dev-services'
+import { buildKnownIndex, redactKnownDeep } from '../known'
 import * as keyMaterial from '../rules/key-material'
 import * as messaging from '../rules/messaging-payments'
 import type { Rule } from '../rules/rule'
@@ -549,5 +550,37 @@ describe('known misses: session names and cookies', () => {
     const value = fake(j('0b4d8f2a6c1e9357', 'ea51d38f6ba42ce7'))
     for (const text of [`headers["Cookie"] = "session=${value}"`, `h.set("Cookie", "session=${value}")`]) expect(shown(text, value)).toBe(true)
     check('after a colon it is hidden', hiddenAs(`headers = {"Cookie": "session=${value}"}`, value, 'assignment'))
+  })
+})
+
+describe('open defects found by the 2026-12-18 audit', () => {
+  test('KNOWN DEFECT TRDD-EIQVEAD9 ansi-escape-eats-first-letter: redactAnsi misses a key written right after a lone ESC, redact hides it', () => {
+    const key = fake(j('s', 'k-', 'Lp4Qz7Wm2Xc9', 'Vb5Nt8Rj3Gk6', 'Hd1Fs0Ya4Ue7', 'Io2Pa5Zr8Mx3'))
+    const text = `x ${String.fromCharCode(27)}${key}`
+    check('redactAnsi shows it', redactAnsi(text).text.indexOf(key.slice(1)) !== -1)
+    check('redact hides it', redact(text).text.indexOf(key.slice(1)) === -1)
+  })
+
+  test('KNOWN DEFECT TRDD-264LU2EZ invisible-character-splits-token: a zero-width space inside a key hides it from redact and redactAnsi, without it both hide the key', () => {
+    const key = fake(j('s', 'k-', 'Tn6Bv1Cq8Zx3', 'Wk9Jh2Gf5Ds7', 'Ap4Oi0Uy6Tr1', 'Ew8Qm3Nb5Vc2'))
+    const split = `x ${key.slice(0, 6)}${String.fromCharCode(0x200b)}${key.slice(6)}`
+    check('redact shows it', redact(split).text.indexOf(key.slice(6)) !== -1)
+    check('redactAnsi shows it', redactAnsi(split).text.indexOf(key.slice(6)) !== -1)
+    check('redact hides the whole key', redact(`x ${key}`).text.indexOf(key) === -1)
+    check('redactAnsi hides the whole key', redactAnsi(`x ${key}`).text.indexOf(key) === -1)
+  })
+
+  test('KNOWN DEFECT TRDD-ZY42VOQ1 curl-user-password: the password after curl -u stays visible, the same value after DB_PASSWORD= is hidden', () => {
+    const password = fake(j('Gh7Kd2', 'Qw9Lm4Xz'))
+    check('after -u it is shown', shown(`curl -u admin:${password} https://api.example.com/x`, password))
+    check('after DB_PASSWORD= it is hidden', hidden(`DB_PASSWORD=${password}`, password))
+  })
+
+  test('KNOWN DEFECT TRDD-LYDQNS0T known-object-key: redactKnownDeep leaves an object key equal to a known value and masks the same text as a value', () => {
+    const value = fake(j('Rk3Vn8', 'Ts5Bq1Jw'))
+    const index = buildKnownIndex([{ uuid: j('0b1e2c3d-4e5f-', '4a6b-8c7d-9e0f1a2b3c4d'), kind: 'password', value }]).index
+    const done = redactKnownDeep({ [value]: 'plain', other: value }, index)
+    check('the key stays', Object.keys(done.value as Record<string, unknown>).includes(value))
+    check('the value is masked', (done.value as Record<string, unknown>).other !== value)
   })
 })
