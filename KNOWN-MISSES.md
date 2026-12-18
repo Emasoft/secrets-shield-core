@@ -476,7 +476,7 @@ Card: none
 ## runtime-template-uninspected-part
 
 Reason: (c) a deliberate scope of the exemption for a value built at run time (secrets-shield-core#15): the text inside a placeholder is code, so only its shape is checked.
-Shape: a line-start backtick value made only of ${...} parts, where each part is a lower-case word of at most 4 letters or an identifier followed by a member access or a call.
+Shape: a line-start backtick value made only of ${...} parts, where each part is a lower-case word of at most 4 letters, or a chain of identifiers joined by dots, each with an optional call that takes nothing or a number.
 Hidden instead: any other part, such as one that starts with a digit or holds punctuation, and any literal text beside a part.
 Card: none
 Test: KNOWN MISS runtime-template-uninspected-part: a dotted part or a word of at most 4 letters is not hidden, a longer word is

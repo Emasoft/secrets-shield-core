@@ -567,8 +567,8 @@ function redactOverBoundJson(text: string, hits: Hits, found: Map<string, string
  */
 function isRuntimeTemplate(quote: string, value: string): boolean {
   if (!Object.is(quote, '`') || !value.includes('${') || !/^[-_.:/ ]*$/.test(value.replace(/\$\{[^}\x22\x27\x60]*\}/g, ''))) return false
-  // WHY an allow-list of part shapes and not a deny-list: a pasted value can start with a digit or hold - ! @ + = and every such part was hidden before this exemption. A part is accepted only as a lower-case word of at most 4 letters (the reported lock id holds now) or as an identifier followed by a member access or a call.
-  return (value.match(/\$\{[^}]*\}/g) ?? []).every(part => /^\$\{ *[a-z]{1,4} *\}$/.test(part) || /^\$\{ *[A-Za-z_]\w*[.(][\w.()]* *\}$/.test(part))
+  // WHY an allow-list of part shapes: a pasted value can start with a digit or hold punctuation, and every such part was hidden before this exemption.
+  return (value.match(/\$\{[^}]*\}/g) ?? []).every(part => isRuntimePart(part.slice(2, -1).trim()))
 }
 
 /** A bare CONSTANT_NAME after a quoted file-name key and before a comma: a reference to another constant in a dict or object literal (secrets-shield-core#14). */

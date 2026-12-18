@@ -87,6 +87,14 @@ describe('the two exemptions stay narrow (v0.3.1)', () => {
       hiddenAs(j(lead, '${', part, '}-${b}`'), j(lead, MARK, '`'))
     }
   })
+
+  test('a called part with a value as argument, an unbalanced one or a digit-leading segment keeps the value hidden', () => {
+    const lead = j('pass', 'word = `')
+    for (const part of [j('a(', 'Zq7kP2mX9vLt4', ')'), j('Tr0ub4', '(dor'), j('Pass.', '9f3kQz7'), j('abc', '.'), j('f(x)', 'y')]) {
+      hiddenAs(j(lead, '${', part, '}-${b}`'), j(lead, MARK, '`'))
+    }
+    visible(j(lead, '${Math.random().toString(36).slice(2)}-${process.pid}`'))
+  })
 })
 
 describe('known misses of the template exemption', () => {
