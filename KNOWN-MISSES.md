@@ -519,3 +519,59 @@ Reason: (a) without these exceptions the mid-line pass hides ordinary code and p
 Shape: in the middle of a line, a value after the label PASS with a colon; include, omit or same-origin under credentials; an unquoted word of letters that starts with a capital and ends in a question mark; a backticked file name, dotted version number or text holding a ${ placeholder.
 Hidden instead: PASS with an equals sign, any other value in those places, and the same pair as a whole line when the line pass accepts it.
 Card: none
+
+## glued-key
+
+Reason: (d) an open defect, to be fixed (TRDD-TAZDN7T1).
+Shape: An sk- key and an hf_ key written directly after x_, as in see x_<key> here.
+Hidden instead: The same key standing alone, as in see <key> here, hidden by redact, redactJsonLine, redactAll and redactAnsi.
+Card: TRDD-TAZDN7T1
+Test: KNOWN DEFECT TRDD-TAZDN7T1 glued-key: an sk- key and an hf_ key glued after x_ stay visible through redact, redactJsonLine, redactAll and redactAnsi, the same key standing alone is hidden by each of them
+
+## digit-free-bearer
+
+Reason: (d) an open defect, to be fixed (TRDD-TAZDN7T1).
+Shape: A Bearer value of letters only, with no digit, in an Authorization pair nested inside a JSON string of a JSON line. redact, redactAll and redactAnsi leave it visible, and redactJsonLine leaves it visible when a line-number prefix such as 12: comes first.
+Hidden instead: The bare JSON line, which redactJsonLine hides.
+Card: TRDD-TAZDN7T1
+Test: KNOWN DEFECT TRDD-TAZDN7T1 digit-free-bearer: a Bearer value of letters only, nested in a JSON string, stays visible through redact, redactAll, redactAnsi and redactJsonLine after a line-number prefix, and redactJsonLine hides it on the bare line
+
+## invisible-character-splits-token
+
+Reason: (d) an open defect, to be fixed (TRDD-264LU2EZ).
+Shape: An sk- key with a zero-width space (U+200B) inside it after its first six characters. The part after the space stays visible through redact and redactAnsi.
+Hidden instead: The same key with no zero-width space, hidden whole by redact and redactAnsi.
+Card: TRDD-264LU2EZ
+Test: KNOWN DEFECT TRDD-264LU2EZ invisible-character-splits-token: a zero-width space inside a key hides it from redact and redactAnsi, without it both hide the key
+
+## ansi-escape-eats-first-letter
+
+Reason: (d) an open defect, to be fixed (TRDD-EIQVEAD9).
+Shape: An sk- key written right after a lone ESC character (0x1b). redactAnsi leaves it visible from its second character on.
+Hidden instead: The same key after the same ESC character, hidden by redact.
+Card: TRDD-EIQVEAD9
+Test: KNOWN DEFECT TRDD-EIQVEAD9 ansi-escape-eats-first-letter: redactAnsi misses a key written right after a lone ESC, redact hides it
+
+## other-written-escapes
+
+Reason: (d) an open defect, to be fixed (TRDD-Z5T7IXAW).
+Shape: A GitHub-style token written right after the text \u0026, the text \u001b[32m, the text \x1b[32m or the text \f. It stays visible through redact.
+Hidden instead: Not asserted by this test.
+Card: TRDD-Z5T7IXAW
+Test: KNOWN DEFECT TRDD-Z5T7IXAW other-written-escapes: a token right after a written u0026, a colour code or a form feed stays visible through redact
+
+## curl-user-password
+
+Reason: (d) an open defect, to be fixed (TRDD-ZY42VOQ1).
+Shape: A password after the colon of curl -u admin:<password> in a curl command line. It stays visible.
+Hidden instead: The same value after DB_PASSWORD=, which is hidden.
+Card: TRDD-ZY42VOQ1
+Test: KNOWN DEFECT TRDD-ZY42VOQ1 curl-user-password: the password after curl -u stays visible, the same value after DB_PASSWORD= is hidden
+
+## known-object-key
+
+Reason: (d) an open defect, to be fixed (TRDD-LYDQNS0T).
+Shape: An object key equal to a known secret value, in an object that also has the same value as the string value of another key. redactKnownDeep leaves the key as it is.
+Hidden instead: The same value as a string value, which redactKnownDeep masks.
+Card: TRDD-LYDQNS0T
+Test: KNOWN DEFECT TRDD-LYDQNS0T known-object-key: redactKnownDeep leaves an object key equal to a known value and masks the same text as a value
