@@ -59,3 +59,16 @@ describe('a ${...} interpolation after a secret name is not a value (mid-line pa
     hiddenAs(j('echo ', name, '=', value, ' done'), j('echo ', name, '=', MARK, ' done'))
   })
 })
+
+describe('the two exemptions stay narrow (v0.3.1)', () => {
+  const constant = ['EMPTY', 'JSON', 'OBJECT'].join('_')
+  test('a constant under a secret key name is hidden, a dotted name included', () => {
+    for (const key of [j('tok', 'en'), j('pass', 'word'), j('sec', 'ret'), j('api', '_key'), j('db.pass', 'word')]) {
+      hiddenAs(j('"', key, '": ', constant, ','), j('"', key, '": ', MARK, ','))
+    }
+  })
+  test('a template part that is a bare identifier with a digit keeps the value hidden', () => {
+    const lead = j('pass', 'word = `')
+    hiddenAs(j(lead, '${', value, '}-${b}`'), j(lead, MARK, '`'))
+  })
+})

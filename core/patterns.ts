@@ -566,12 +566,15 @@ function redactOverBoundJson(text: string, hits: Hits, found: Map<string, string
  * WHY no regex group with a quantifier: the skillaudit REGEX_DOS rule blocks the release of every plugin that vendors this core, so the parts are removed by one global replace and the rest is tested with a plain class.
  */
 function isRuntimeTemplate(quote: string, value: string): boolean {
-  return Object.is(quote, '`') && value.includes('${') && /^[-_.:/ ]*$/.test(value.replace(/\$\{[^}\x22\x27\x60]*\}/g, ''))
+  if (!Object.is(quote, '`') || !value.includes('${') || !/^[-_.:/ ]*$/.test(value.replace(/\$\{[^}\x22\x27\x60]*\}/g, ''))) return false
+  // WHY a bare identifier with a digit keeps the value hidden: `${Zq7kP2mX9}-${b}` was hidden before this exemption, and such a part can be a pasted secret; the reported lock id holds only process.pid, now and a call.
+  return !(value.match(/\$\{[^}]*\}/g) ?? []).some(part => /^\$\{ *[A-Za-z_]*\d[A-Za-z0-9_]* *\}$/.test(part))
 }
 
-/** A bare CONSTANT_NAME (capitals and underscores, at least one underscore) after a quoted key and before a comma: a reference to another constant in a dict or object literal (secrets-shield-core#14). */
-function isConstantReference(lead: string, quote: string, value: string, tail: string): boolean {
-  return Object.is(quote, '') && /[\x22\x27]$/.test(lead) && tail.startsWith(',') && /^[A-Z_]+$/.test(value) && value.includes('_')
+/** A bare CONSTANT_NAME after a quoted file-name key and before a comma: a reference to another constant in a dict or object literal (secrets-shield-core#14). */
+function isConstantReference(lead: string, name: string, quote: string, value: string, tail: string): boolean {
+  // WHY the file extension: without it a "token" or "password" key with a CONSTANT_CASE value became visible; an explicit list, because "db.password" also ends in a dot and letters.
+  return Object.is(quote, '') && /[\x22\x27]$/.test(lead) && /\.(?:json|ya?ml|toml|ini|txt|py|ts|js|md)$/.test(name) && tail.startsWith(',') && /^[A-Z_]+$/.test(value) && value.includes('_')
 }
 
 /** `.env`, shell, YAML and TOML lines: `API_KEY=...`, `export TOKEN="..."`, `password: ...`. */
@@ -584,7 +587,7 @@ function redactAssignments(text: string, hits: Hits, found: Map<string, string>)
     // WHY (secrets-shield-core#15, case 1): a backtick string made only of ${...} runtime parts and separators (a lock holder id built from a pid, a time and a random number) holds no literal that could be a secret. Text beside a placeholder keeps the value hidden.
     if (isRuntimeTemplate(quote, value)) return match
     // WHY (secrets-shield-core#14): in a dict or object literal a quoted key whose value is a bare CONSTANT_NAME followed by a comma names another constant, it is not the secret. The same value in a YAML or .env line has no comma and stays hidden.
-    if (isConstantReference(lead, quote, value, tail)) return match
+    if (isConstantReference(lead, name, quote, value, tail)) return match
     if (!looksSecret(value, quote !== '')) return match
     // WHY: a STRONG_NAME (`STORAGE_KEY`) is hidden only for a key-shaped value, not for `'todos-vuejs'` (TRDD-Q6LPJTPO).
     if (isStrongName(name) && !strongValue(value)) return match
