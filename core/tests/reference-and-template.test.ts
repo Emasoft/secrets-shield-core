@@ -1,3 +1,4 @@
+import { describe, expect, test } from 'claude-code/testing'
 
 import { redact } from '../patterns'
 
