@@ -4,7 +4,7 @@ title: redactAnsi misses a secret whose first character follows a lone escape in
 column: testing
 status: tasked
 created: 2026-12-18T17:58:40+0100
-updated: 2026-12-18T22:44:34+0100
+updated: 2026-12-18T22:48:51+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -29,3 +29,4 @@ Audit worker finding, rechecked 2026-12-18 with a fake sk- key on v0.3.0 and v03
 
 Fixed on v050 2026-12-18 by an extra reading in core/ansi.ts. known-misses and ansi.test.ts passed (87 tests); ubs on ansi.ts exit 0; a 120 KB menu-style text took 50 ms. Still missed: a first letter that ends a sequence with parameters, and m K H J after a CSI. Release waits for consumer confirmation.
 Follow-up: P and X after a lone ESC covered; kept bytes are separated by a line break. 97 tests passed (known-misses, ansi, redact-bridge). On a 120 KB menu-style text redactAnsi took 48 ms against 30 ms on v030.
+Correction: X after a lone ESC was not tested; it rests on reading the pattern. After parameters any key's first letter is still taken, not only s.
