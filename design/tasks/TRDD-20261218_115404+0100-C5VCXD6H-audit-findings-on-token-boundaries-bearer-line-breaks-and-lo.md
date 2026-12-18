@@ -1,10 +1,10 @@
 ---
 trdd-id: C5VCXD6H
 title: Audit findings on token boundaries, bearer line breaks and lone key headers
-column: backburner
+column: todo
 status: tasked
 created: 2026-12-18T11:54:04+0100
-updated: 2026-12-18T11:54:04+0100
+updated: 2026-12-18T12:01:11+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -32,3 +32,7 @@ Any fix changes output, so it needs a minor version and the consumers' confirmat
 ## Approval log
 
 - 2026-12-18T11:54:04+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Further checks 2026-12-18
+
+Finding 1 is narrower than stated. The glued sk- key is hidden after a secret name such as an API key assignment. It is visible in bare text and in a JSON value under an unrelated key. KNOWN-MISSES.md already records the same leading word boundary for tokens after backslash-n, percent-22 and backslash-t (TRDD-5VZTPXBJ) and for card numbers glued to a letter. No entry for tokens glued to a letter or underscore was found. Also confirmed: plain redact does not hide a digit-free bearer token inside an escaped JSON string, while redactJsonLine does. Same results on v0.3.0.
