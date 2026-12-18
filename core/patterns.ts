@@ -795,14 +795,20 @@ const CURL_COOKIE_FLAG = /^(?:--cookie(?:=|$)|-[sSLkvifgN46#]*b)/
 const CURL_LINE = /[ \t]*(?:[$>#][ \t]+)?curl[ \t]/y
 
 /**
- * Walks the shell command that goes on at `from`, adds the spans of its cookie arguments to `spans` and returns where it ends: an unquoted line end (not after a backslash),
- * `;`, `|`, `&` (not of a `>&` redirect), or `outer`, the quote the command name stands in. A quote that opens a word may run over lines (but not over one that starts a curl command), any other ends with its line.
+ * How a walk reads a line end inside a quote that opens a word: `shell` goes on to the closing quote, as a shell does; `cut` ends the command there; `curl-line` ends it only before a line that
+ * starts a curl command. WHY all three: an apostrophe in prose or a cut log line makes a quote no text can tell from a real one, so every reading is taken and what any of them finds is hidden.
+ * Each reading is one walk over the text, its commands not overlapping.
  */
-function curlCommand(text: string, from: number, outer: string, spans: Array<[number, number]>, unclosed: Set<string>): number {
+const QUOTE_READINGS = ['shell', 'cut', 'curl-line'] as const
+
+/**
+ * Walks the shell command that goes on at `from`, adds the spans of its cookie arguments to `spans` and returns where it ends: an unquoted line end (not after a backslash),
+ * `;`, `|`, `&` (not of a `>&` redirect), or `outer`, the quote the command name stands in. A quote that does not open a word ends with its line in every reading.
+ */
+function curlCommand(text: string, from: number, outer: string, reading: (typeof QUOTE_READINGS)[number], spans: Array<[number, number]>): number {
   let at = from
   let start = -1
   let quote = ''
-  let opened = 0
   let multiline = false
   let wantsCookie = false
   const endWord = (): void => {
@@ -821,10 +827,9 @@ function curlCommand(text: string, from: number, outer: string, spans: Array<[nu
     if (quote !== '') {
       if (char === '\\' && quote !== "'") at++
       else if (char === quote) quote = ''
-      // A line that starts a curl command inside a quote says the quote was prose or cut off: the command ends here, so that one is read.
       else if (char === '\n') {
         CURL_LINE.lastIndex = at + 1
-        if (!multiline || CURL_LINE.test(text)) break
+        if (!multiline || (reading === 'curl-line' && CURL_LINE.test(text))) break
       }
       continue
     }
@@ -839,19 +844,11 @@ function curlCommand(text: string, from: number, outer: string, spans: Array<[nu
       if (char === '\\') at++
       else if (char === '"' || char === "'") {
         quote = char
-        opened = at
-        // WHY `unclosed`: each kind of quote runs unclosed to the end of the text once at most, which keeps the walk linear.
-        multiline = !unclosed.has(char) && (start === at || text[at - 1] === '=')
+        multiline = reading !== 'cut' && (start === at || text[at - 1] === '=')
       }
     }
   }
   endWord()
-  // A quote that never closes is prose (`the curl 'guide`), not shell: the search goes on at the next line, so a later command is still read.
-  if (quote !== '' && multiline && at >= text.length) {
-    unclosed.add(quote)
-    const lineEnd = text.indexOf('\n', opened)
-    return lineEnd === -1 ? text.length : lineEnd
-  }
   return at
 }
 
@@ -859,13 +856,21 @@ function curlCommand(text: string, from: number, outer: string, spans: Array<[nu
 function redactCurlCookies(text: string, hits: Hits, found: Map<string, string>): string {
   if (!text.includes('curl')) return text
   const spans: Array<[number, number]> = []
-  CURL.lastIndex = 0
-  const unclosed = new Set<string>()
-  for (let match = CURL.exec(text); match !== null; match = CURL.exec(text)) {
-    const before = text.charAt(match.index - 1)
-    CURL.lastIndex = curlCommand(text, CURL.lastIndex, before === '"' || before === "'" || before === '`' ? before : '', spans, unclosed)
+  for (const reading of QUOTE_READINGS) {
+    CURL.lastIndex = 0
+    for (let match = CURL.exec(text); match !== null; match = CURL.exec(text)) {
+      const before = text.charAt(match.index - 1)
+      CURL.lastIndex = curlCommand(text, CURL.lastIndex, before === '"' || before === "'" || before === '`' ? before : '', reading, spans)
+    }
   }
-  return hideSpans(text, spans, hits, found)
+  // The readings mostly find the same values: one span for those that overlap.
+  const merged: Array<[number, number]> = []
+  for (const [start, end] of spans.sort((a, b) => a[0] - b[0])) {
+    const last = merged.at(-1)
+    if (last !== undefined && start < last[1]) last[1] = Math.max(last[1], end)
+    else merged.push([start, end])
+  }
+  return hideSpans(text, merged, hits, found)
 }
 
 /** Every rule and pass over `text`, counting into `hits` and recording each hidden value that propagates() accepts in `found`. */

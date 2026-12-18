@@ -65,6 +65,17 @@ describe('a secret cookie value is hidden in a cookie context', () => {
     hides(v => `$ curl "cut\n$ curl -b session=${v} u\nsay "ok`)
   })
 
+  test('an unmatched quote in earlier prose does not stop a later command from reading data over several lines', () => {
+    hides(v => `the curl 'guide\ncurl -d '{\n"a":1\n}' \\\n -b session=${v} https://example.test/`)
+    hides(v => `the curl 'guide\n$ curl -s u\ncurl -d '{\n"a":1\n}' \\\n -b session=${v}`)
+    hides(v => `the curl "guide\ncurl -d "{\n}" \\\n -b session=${v}`)
+  })
+
+  test('a closed quoted argument with a line that starts with curl does not hide the flags after it', () => {
+    hides(v => `curl -d 'note:\ncurl x\n' -b session=${v} u`)
+    hides(v => `curl -d "run:\n$ curl x" \\\n --cookie session=${v} u`)
+  })
+
   test('the session names, and a next-auth session token', () => {
     for (const name of ['session', 'sessionid', 'sessionId', 'sessid', 'PHPSESSID', 'JSESSIONID', 'next-auth.session-token']) {
       hides(v => `Cookie: ${name}=${v}`)

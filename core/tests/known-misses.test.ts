@@ -481,10 +481,11 @@ describe('known misses: session names and cookies', () => {
     check('the token is hidden', hiddenAs(`Cookie: session=${token}${glued}`, token, 'github-token'))
   })
 
-  test('KNOWN MISS curl-after-an-open-quote: a curl command in the middle of a line, inside a quote that an earlier curl left open, is not read, at the start of its line it is', () => {
+  test('KNOWN MISS curl-after-an-open-quote: a curl command in the middle of a line, after a quote that an earlier curl left open, is not read past a quoted argument over several lines, at the start of its line it is', () => {
     const value = fake(j('9f2c6a0e4b8d1357', 'df40c27e5a931bd6'))
-    expect(shown(`curl 'cut\nthen run curl -b session=${value} u\nit's ok`, value)).toBe(true)
-    check('at the start of its line it is hidden', hiddenAs(`curl 'cut\ncurl -b session=${value} u\nit's ok`, value, 'assignment'))
+    const after = (lead: string): string => `curl 'cut\n${lead}curl -d '{\n}' \\\n -b session=${value} u`
+    expect(shown(after('then run '), value)).toBe(true)
+    check('at the start of its line it is hidden', hiddenAs(after(''), value, 'assignment'))
   })
 
   test('KNOWN MISS cookie-set-by-code: a cookie string assigned to a header by code or passed to a call is not hidden, after the header name and a colon it is', () => {

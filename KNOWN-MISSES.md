@@ -466,11 +466,11 @@ Test: KNOWN MISS cookie-value-partly-a-marker: the text glued to a token in a co
 
 ## curl-after-an-open-quote
 
-Reason: (c) a bound of the curl walk (core/patterns.ts curlCommand): a quote that opens a word runs over lines to its closing quote, as in a shell, and only a line that starts with a curl command ends it early. Reading again from every curl inside a quote would not be linear.
-Shape: a curl command left with an open quote, then on a later line a second curl command that does not start its line, then a later closing quote, with the cookie argument in the second command.
-Hidden instead: the same second command at the start of its line, or after a shell prompt.
+Reason: (c) a bound of the curl walk (core/patterns.ts QUOTE_READINGS): each of its three readings goes over the text once; reading again from every curl word inside a quote would not be linear.
+Shape: a curl command left with an open quote, then on a later line a second curl command that does not start its line, with a quoted argument over several lines before its cookie argument.
+Hidden instead: the same second command at the start of its line, or after a shell prompt, and one whose cookie argument is on the line of the command.
 Card: none
-Test: KNOWN MISS curl-after-an-open-quote: a curl command in the middle of a line, inside a quote that an earlier curl left open, is not read, at the start of its line it is
+Test: KNOWN MISS curl-after-an-open-quote: a curl command in the middle of a line, after a quote that an earlier curl left open, is not read past a quoted argument over several lines, at the start of its line it is
 
 ## cookie-set-by-code
 
