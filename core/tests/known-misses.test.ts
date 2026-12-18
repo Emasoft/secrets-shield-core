@@ -407,7 +407,7 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     check('redactJsonLine on the bare line hides it', redactJsonLine(l).text.indexOf(t) === -1)
   })
 
-  test('KNOWN DEFECT TRDD-AHKVGOA6 npmrc-broken-json: redact and redactText hide an _authToken inside a JSON string followed by an escaped quote, but their output no longer parses as JSON, redactJsonLine keeps the JSON valid', () => {
+  test('FIXED TRDD-AHKVGOA6 npmrc-broken-json: redact and redactText hide an _authToken inside a JSON string followed by an escaped quote and the output still parses, as with redactJsonLine', () => {
     const token = fake(j('Ab3Cd7Ef1Gh9', 'Ij5Kl2Mn'))
     expect(/^[A-Za-z0-9]{20}$/.test(token)).toBe(true)
     const d = JSON.stringify({ rc: '//r.example.com/:_authToken=' + token + '"x' })
@@ -419,8 +419,8 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
         return false
       }
     }
-    check('redact output does not parse', !parses(redact(d).text))
-    check('redactText output does not parse', !parses(redactText(d).text))
+    check('redact output parses', parses(redact(d).text))
+    check('redactText output parses', parses(redactText(d).text))
     check('redact hides the token', redact(d).text.indexOf(token) === -1)
     check('redactText hides the token', redactText(d).text.indexOf(token) === -1)
     check('redactJsonLine output parses', parses(redactJsonLine(d).text))
