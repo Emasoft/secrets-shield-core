@@ -270,6 +270,8 @@ export function redactAnsi(text: string): { text: string; hits: Hits } {
     const done = redact(extra.reading)
     const ranges = hiddenRanges(extra.reading, done.text)
     const index = new Map(at.map((place, i) => [place, i]))
+    // As in scan(): a find with no known place masks everything and says so.
+    if (ranges === undefined) hits['ansi-unlocated'] = 1
     let masks = false
     for (const [start, end] of ranges ?? [[0, extra.reading.length]]) {
       for (let i = start; i < end; i++) {
@@ -285,7 +287,7 @@ export function redactAnsi(text: string): { text: string; hits: Hits } {
 }
 
 // ESC, ESC [ or the 8-bit CSI with no parameters; m, K, H and J after a CSI are everyday controls and are left as controls, and so are the character set switches `ESC ( x` and `ESC ) x`.
-const SWALLOWS = /^(?:(?:\x1b\[|\x9b)(?![mKHJ])[A-Za-z]|\x1b(?![\[\]PX^_()])[ -/]*[0-~])$/
+const SWALLOWS = /^(?:(?:\x1b\[|\x9b)(?![mKHJ])[A-Za-z]|\x1b(?![\[()])[ -/]*[0-~])$/
 
 /** The text with every escape removed but what a sequence matching SWALLOWS took kept (place -1); undefined when the text holds none. */
 function swallowedReading(text: string): { reading: string; at: number[] } | undefined {
@@ -304,14 +306,18 @@ function swallowedReading(text: string): { reading: string; at: number[] } | und
     done = match.index + sequence.length
     if (SWALLOWS.test(sequence)) {
       swallowed = true
-      const taken = sequence.slice(sequence.startsWith("\x1b[") ? 2 : 1)
-      parts.push(taken)
-      for (let i = 0; i < taken.length; i++) at.push(-1)
-    } else if (cursorGap(sequence) !== "") {
-      parts.push(cursorGap(sequence) as string)
-      at.push(-1)
+      const taken = sequence.slice(sequence.startsWith('\x1b[') ? 2 : 1)
+      // WHY the line break: a byte kept from a later control (`ESC 8`) must not glue onto the end of the value before it.
+      parts.push('\n' + taken)
+      for (let i = 0; i <= taken.length; i++) at.push(-1)
+    } else {
+      const gap = cursorGap(sequence)
+      if (gap !== '') {
+        parts.push(gap)
+        at.push(-1)
+      }
     }
   }
   show(text.length)
-  return swallowed ? { reading: parts.join(""), at } : undefined
+  return swallowed ? { reading: parts.join(''), at } : undefined
 }
