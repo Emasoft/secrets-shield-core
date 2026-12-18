@@ -585,6 +585,12 @@ describe('open defects found by the 2026-12-18 audit', () => {
     check('P after ESC is kept in the reading', redactAnsi('x ' + esc + 'Password=' + j('Ab3Cd7', 'Ef1Gh9')).text.indexOf(j('Ab3Cd7', 'Ef1Gh9')) === -1)
     const named = j('Jk5Lm9', 'Np3Qr7')
     check('a name whose m a CSI took is still missed', redactAnsi('x ' + esc + '[master_key=' + named).text.indexOf(named) !== -1)
+    check('the same assignment with no escape is hidden', redactAnsi('x master_key=' + named).text.indexOf(named) === -1)
+    check('an AKIA key after parameters is shown too', redactAnsi('x ' + esc + '[1;2' + aws).text.indexOf(aws.slice(1)) !== -1)
+    for (const final of ['7', '8', '=', '>']) {
+      const plain = 'password ' + esc + final + 'reset was sent'
+      check('plain words next to ESC ' + final + ' are left', redactAnsi(plain).text === plain)
+    }
   })
 
   test('KNOWN DEFECT TRDD-264LU2EZ invisible-character-splits-token: a zero-width space inside a key hides it from redact and redactAnsi, without it both hide the key', () => {
