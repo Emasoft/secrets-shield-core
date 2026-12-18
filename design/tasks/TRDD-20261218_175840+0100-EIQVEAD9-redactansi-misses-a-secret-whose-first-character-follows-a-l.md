@@ -1,10 +1,10 @@
 ---
 trdd-id: EIQVEAD9
 title: redactAnsi misses a secret whose first character follows a lone escape introducer
-column: todo
+column: testing
 status: tasked
 created: 2026-12-18T17:58:40+0100
-updated: 2026-12-18T17:58:40+0100
+updated: 2026-12-18T22:38:13+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -24,3 +24,7 @@ Audit worker finding, rechecked 2026-12-18 with a fake sk- key on v0.3.0 and v03
 ## Approval log
 
 - 2026-12-18T17:58:40+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Fix
+
+Fixed on v050 2026-12-18 by an extra reading in core/ansi.ts. known-misses and ansi.test.ts passed (87 tests); ubs on ansi.ts exit 0; a 120 KB menu-style text took 50 ms. Still missed: a first letter that ends a sequence with parameters, and m K H J after a CSI. Release waits for consumer confirmation.
