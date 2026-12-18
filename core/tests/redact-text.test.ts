@@ -29,7 +29,7 @@ describe('redactText', () => {
   test('text and hits equal what redactDeep returns for the same input', () => {
     const { text, hits } = redactText(input)
     const deep = redactDeep(input)
-    expect(text).toBe(deep.value)
+    expect(text).toBe(deep.value as string)
     expect(hits).toEqual(deep.hits)
   })
 })
