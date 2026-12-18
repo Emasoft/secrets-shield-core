@@ -1,10 +1,10 @@
 ---
 trdd-id: CX4BL2Q0
 title: Bridge op jsonl takes an optional pass set
-column: publish
+column: testing
 status: tasked
 created: 2026-12-18T15:54:29+0100
-updated: 2026-12-18T16:41:17+0100
+updated: 2026-12-18T16:46:43+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: feature
