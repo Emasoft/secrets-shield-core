@@ -4,7 +4,7 @@ title: An AWS secret key assignment after a literal backslash-n is left visible
 column: todo
 status: tasked
 created: 2026-12-18T15:03:59+0100
-updated: 2026-12-18T15:03:59+0100
+updated: 2026-12-18T15:09:17+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -24,3 +24,7 @@ Confirmed with a fake value on v050 and on the 0.4.0 release branch. The assignm
 ## Approval log
 
 - 2026-12-18T15:03:59+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Scope check
+
+Probed on v050 and on a copy of v0.3.0. Plain redact leaves the value visible after a literal backslash-n (two characters). redactJsonLine hides it in a JSON line with a real newline escape. So the leak is not new in 0.4.0. The leading word boundary as cause is inferred from the pattern and not yet tested with a changed rule. Related to TRDD-5VZTPXBJ escape-boundary in KNOWN-MISSES.md. Still to do, a KNOWN-MISSES entry or a fix with a test.
