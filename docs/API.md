@@ -115,6 +115,8 @@ Response: `{"t": <text>, "h": {<kind>: <count>}}`. Any failure is one line `{"er
 
 `homes`, an array of strings, is required for `home`, `both`, `jsonl` and `all`; a request with no `op`, and `ansi`, do not need it. Only `all` reads `passes`; the other operations ignore it. Any other `op`, `null` included, is an error. With `jsonl`, a text that is not JSON gets the home pass on the whole string. For `both`, `jsonl` and `all` the counts of the passes are merged.
 
+Do not give `all`, `redactAll` or a request with no `op` serialized JSON: they read the text as given, so a line break inside a JSON string is the two characters backslash and n, and a secret after it can stay visible. Use `jsonl` for one JSON line.
+
 ## scan/: the file scanner
 
 `scan/scan.ts` is a command-line tool: it scans a folder and can redact it in place, with a vault and a restore step. It has no documented library API; the other `scan/` files are its internals and may change in any release. The three commands below run with `bun` from a copy of the sources.
