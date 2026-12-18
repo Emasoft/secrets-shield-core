@@ -4,7 +4,7 @@ title: Token and assignment rules miss a secret right after an escape such as ba
 column: todo
 status: tasked
 created: 2026-12-18T16:19:10+0100
-updated: 2026-12-18T16:19:10+0100
+updated: 2026-12-18T16:25:37+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -24,3 +24,7 @@ Fix owner in this library. Measured on the 0.4.0 branch with fake values: an AWS
 ## Approval log
 
 - 2026-12-18T16:19:10+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Failing shapes
+
+Probed 2026-12-18 with a fake AWS key after a newline escape. redactJsonLine hides it in a whole JSON line, nested once too, and misses it when text comes before the JSON. redact misses it after a literal backslash-n. A GitHub token after an escaped newline is missed by redact on serialized JSON and on a prefixed line. Done when each of these shapes is hidden and the known-defect test is turned into a positive test.
