@@ -600,13 +600,17 @@ describe('open defects found by the 2026-12-18 audit', () => {
   })
 })
 
-describe('known defect: quoted npmrc token in serialized JSON', () => {
-  test('KNOWN DEFECT TRDD-OMD9D9I5 npmrc-quoted-in-serialized-json: redact and redactAll leave a quoted _authToken value inside serialized JSON visible, redactText and redactJsonLine hide it', () => {
+describe('quoted npmrc token in serialized JSON', () => {
+  test('FIXED TRDD-OMD9D9I5 npmrc-quoted-in-serialized-json: a quoted _authToken value inside serialized JSON is hidden by every pass and the output still parses', () => {
     const token = fake(j('Qr4St8Uv2Wx6', 'Yz1Ab5Cd'))
     const d = JSON.stringify({ rc: '//r.example.com/:_authToken="' + token + '"' })
-    check('redact shows it', redact(d).text.indexOf(token) !== -1)
-    check('redactAll shows it', redactAll(d, []).text.indexOf(token) !== -1)
-    check('redactText hides it', redactText(d).text.indexOf(token) === -1)
-    check('redactJsonLine hides it', redactJsonLine(d).text.indexOf(token) === -1)
+    const deep = redactDeep({ d }).value as { d: string }
+    const out: Array<[string, string]> = [['redact', redact(d).text], ['redactAll', redactAll(d, []).text], ['redactText', redactText(d).text], ['redactJsonLine', redactJsonLine(d).text], ['redactDeep', deep.d]]
+    for (const [name, text] of out) {
+      check(name + ' hides it', text.indexOf(token) === -1)
+      expect(() => JSON.parse(text)).not.toThrow()
+    }
+    const kept = JSON.stringify({ rc: '//r.example.com/:_authToken="${NPM_TOKEN_PLACEHOLDER}"' })
+    check('a quoted placeholder is left', redact(kept).text === kept)
   })
 })
