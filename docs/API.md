@@ -265,7 +265,7 @@ These names are exported by the source files but are not described elsewhere in 
 - `SetStats`: The interface of the counters of one file walk, including repositories, gitignored entries, skip counts and skip records.
 - `FileItem`: The interface of one file the walk yields, with its relative and absolute path, its size and its lane.
 - `SetOptions`: The interface of the options of one file walk: the root, the all flag, the byte limits and the excluded paths.
-- `SKIP_REASONS`: The list of every reason a file can be skipped, such as binary, symlink, timeout or crash.
+- `SKIP_REASONS`: The reasons the scan records for a file or folder it did not scan, such as binary, symlink, timeout or crash. It does not hold the large-file skip `not-scanned-too-large`, and a file with findings left unwritten uses `WRITE_SKIP_REASONS`.
 - `SkipReason`: The type of one skip reason, an element of SKIP_REASONS.
 - `RECORDED_REASONS`: The set of skip reasons that are kept as skip records.
 - `BINARY_PROBE_BYTES`: The number of bytes, 8192, read from the start of a file to tell whether it is binary.
@@ -297,7 +297,7 @@ These names are exported by the source files but are not described elsewhere in 
 - `Piece`: The type of one alignment piece: kept text, or a replaced stretch with its value and kind.
 - `Part`: The type of one part of a plan: kept text, an old marker kept as it is, or a new marker for a stretch.
 - `CORE_MARKER`: The regular expression source of a core marker, with the kind captured in a group.
-- `WRITE_SKIP_REASONS`: The list of the fourteen reasons a file with findings is left unwritten, in the order the worker checks them.
+- `WRITE_SKIP_REASONS`: The list of the fourteen reasons a file with findings is left unwritten, mostly in the order the worker checks them: `write-error` can also come first, and an `align-error` from the empty-plan check comes after the `json-broken` checks.
 - `WriteSkipReason`: The type of one write skip reason, an element of WRITE_SKIP_REASONS.
 - `RedactJob`: The type of a redaction job sent by the driver: the minimum file age in milliseconds and the scan root.
 - `RedactReply`: The type of the worker reply to a redaction job: written, skipped with a reason, or a vault error.
@@ -311,7 +311,7 @@ These names are exported by the source files but are not described elsewhere in 
 - `planRedaction`: Plans the redaction of one plain text by running the marker passes on each stretch and aligning the output, and returns the hits and the plan or null.
 - `residualHits`: Counts what the passes still find in a final text outside its markers.
 - `restoreCheck`: Checks that the planned uuids and values put the original text back exactly, and returns true only when they do.
-- `sweepPlan`: Adds a stretch for each other copy of a matched value in the plain parts of a plan, so that no copy is left unmarked.
+- `sweepPlan`: Adds a stretch for each other copy, in the plain parts of a plan, of each matched value that `propagates` accepts. A value it rejects, such as a short one, is not swept, so its other copies stay unmarked.
 - `vaultEntries`: Returns one vault entry per distinct value of a plan and, for each stretch, the index of its entry.
 - `withoutHome`: Returns the pass set without the home pass, which the worker runs last on the final text.
 
@@ -335,7 +335,7 @@ These names are exported by the source files but are not described elsewhere in 
 
 ### scan/version.ts
 
-- `VERSION`: The version string written in the scan summary.
+- `VERSION`: The fallback version written in the scan summary, used when `SHIELD_SCAN_VERSION` is unset and there is no plugin manifest.
 
 ### scan/writeguard.ts
 
