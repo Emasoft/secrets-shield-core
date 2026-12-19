@@ -547,8 +547,8 @@ Test: KNOWN DEFECT TRDD-EIQVEAD9 ansi-escape-eats-first-letter: redactAnsi misse
 ## other-written-escapes
 
 Reason: (d) an open defect, to be fixed (TRDD-Z5T7IXAW).
-Shape: A GitHub-style token written right after the text \u0026 or the text \f. It stays visible through redact. A terminal colour code also leaves visible through redact an assignment value (the code before the name or before the value), a URL password and a bearer value (the code between Bearer and the value). A token stays visible after a colour code followed by an erase code, as grep --color prints. redactText, redactDeep, redactBlocks, redactJsonLine and redactAll share these rules and were not probed for each shape. redactAnsi hid the assignment, URL and bearer cases in raw text.
-Hidden instead: A token right after a single colour code made of ESC, [, digits or semicolons and m, as the real escape byte or the written u001b or x1b form. Other forms, such as colon colour codes, the one-byte CSI or a written \033 or \e, were not probed.
+Shape: A GitHub-style token written right after the text \u0026 or the text \f. It stays visible through redact. A terminal colour code also leaves visible through redact an assignment value (the code before the name or before the value), a URL password and a bearer value (the code between Bearer and the value). redactText, redactDeep, redactBlocks, redactJsonLine and redactAll share these rules and were not probed for the assignment, URL and bearer shapes. redactAnsi hid those three in raw text.
+Hidden instead: A token right after a colour code or an erase code (ESC, [, digits or semicolons, then m or K), as the real escape byte or the written u001b or x1b form, also as grep --color prints it. Other forms, such as colon colour codes, the one-byte CSI or a written \033 or \e, were not probed.
 Card: TRDD-Z5T7IXAW
 Test: KNOWN DEFECT TRDD-Z5T7IXAW other-written-escapes: a token after a written u0026 or a form feed stays visible, and so do a bearer value, an assignment and a URL password after a colour code
 
