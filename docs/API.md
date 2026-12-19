@@ -192,7 +192,7 @@ These names are exported by the source files but are not described elsewhere in 
 - `propagates`: Decides whether a value found by a rule is a real secret to search for elsewhere in the text, returning false for markers, placeholders, short values, paths, emails, plain identifiers and similar non-secrets.
 - `stringSpans`: Returns the start and end index of every string token in a JSON document, skipping escaped quotes, and throws when a string has no closing quote.
 - `URL_PASSWORD_BOUND`: The limit of 4096 on the markers in a URL user part and the colons in its password span. Above it the password is still hidden, but a port is not told apart from a password and the password is not propagated.
-- `JSON_ESCAPE_BOUND`: 49152. A secret-named plain JSON value with more escape pairs than this is hidden whole, without the usual checks. A value over the bound inside escaped (nested) JSON is not covered by this pass.
+- `JSON_ESCAPE_BOUND`: 49152. A secret-named plain JSON value with more escape pairs than this is hidden whole, without the usual checks. A value over the bound inside escaped (nested) JSON is not read and can stay visible (a known miss).
 - `JSON_ESCAPED`: A regular expression that finds a key and value pair written inside a JSON string, with backslash-escaped quotes, so that the value in it can be hidden.
 - `MARK_BODY`: The regular expression source of the JANITOR-REDACTED marker form, without a capture group, used to build the marker patterns.
 
@@ -282,7 +282,7 @@ These names are exported by the source files but are not described elsewhere in 
 - `BINARY_PROBE_BYTES`: The number of bytes, 8192, read from the start of a file to tell whether it is binary.
 - `newStats`: Returns a new counter set with every count at zero.
 - `relOf`: Returns the path of a file relative to the scan root, with forward slashes, or a dot for the root itself.
-- `noteSkip`: Counts one skipped file under its reason and adds a skip record when the reason is a recorded one.
+- `noteSkip`: Counts one skipped file, folder or repository under its reason and adds a skip record when the reason is a recorded one.
 - `findGitTop`: Walks up from a folder to the nearest folder that holds a git entry and returns it with whether it is readable, or null when none exists.
 - `walkFiles`: Async generator that yields each file to scan under the root; unless `all` is set it applies git ignore rules inside repositories, except that a root for which an enclosing repository lists nothing is walked without that repository's rules.
 
@@ -322,7 +322,7 @@ These names are exported by the source files but are not described elsewhere in 
 - `planRedaction`: Plans the redaction of one plain text by running the marker passes on each stretch and aligning the output, and returns the hits and the plan or null.
 - `residualHits`: Counts what the passes still find in a final text outside its markers.
 - `restoreCheck`: Checks that the planned uuids and values put the original text back exactly, and returns true only when they do.
-- `sweepPlan`: Adds a stretch for each other copy, in the plain parts of a plan, of each matched value that `propagates` accepts. A value it rejects, such as a short one, is not swept, so its other copies stay unmarked.
+- `sweepPlan`: Adds a stretch for each other copy, in the literal parts of a plan that are not markers, of each matched value that `propagates` accepts. A value it rejects, such as a short one, is not swept, so its other copies stay unmarked.
 - `vaultEntries`: Returns one vault entry per distinct value of a plan and, for each stretch, the index of its entry.
 - `withoutHome`: Returns the pass set without the home pass, which the worker runs last on the final text.
 
