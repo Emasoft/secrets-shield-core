@@ -583,3 +583,10 @@ Shape: A secret as a URL query token, a netrc password, a config set value, or a
 Hidden instead: Not asserted by this test.
 Card: TRDD-ZY42VOQ1
 Test: KNOWN DEFECT TRDD-ZY42VOQ1 tool-contexts: a URL query token, a netrc password, a config set value, sshpass -p, docker login -p, curl --user, openssl -k and a glued mysql -p stay visible through redact
+
+## link-code-splits-token
+
+Reason: (d) an open defect, to be fixed (TRDD-Z5T7IXAW).
+Shape: A GitHub-style token with a terminal link code (ESC ] 8, ended by BEL) inside it. redactJsonLine returns the line unchanged, so the whole token stays. Probed once by hand with a fake token on redactJsonLine only; no test pins it yet.
+Hidden instead: The same token in one piece.
+Card: TRDD-Z5T7IXAW
