@@ -1,10 +1,10 @@
 ---
 trdd-id: ZY42VOQ1
 title: curl -u, netrc, URL query and other tool contexts stay visible (issue 7 step 3)
-column: todo
+column: design_human_review
 status: tasked
 created: 2026-12-18T17:58:46+0100
-updated: 2026-12-18T21:52:32+0100
+updated: 2026-12-19T16:23:17+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -28,3 +28,8 @@ The janitor session decided these on issue 7 and they are not written: URL query
 ## Probe
 
 2026-12-18 on v050: all eight remaining shapes stay visible through redact; pinned by the tool-contexts known-defect test and listed in KNOWN-MISSES.md.
+
+## Design (proposal, no code until owner approval)
+
+Scope: issue 7 requests 2 and 3. Shapes named on the card: URL query token, netrc password line, config set of a secret name, sshpass -p, docker login -p, curl -u and --user, openssl -k -K -pass, glued mysql -p. NOT on the card and still to be decided by the owner: a leading assignment followed by a command, and quoted name: value in the mid-line pass.
+Rule shape: each tool context hides only the value token that follows the flag or key, never the flag itself, and only for the tool named; each is a separate rule with its own known-defect test flipped to a pass test. Output change: values now visible become hidden, so consumers see more redaction. Each consumer must confirm per shape before merge; the janitor has checked none yet. Risk: false hides on non-secret values after -p or -k. The owner decides which of the eight to build.
