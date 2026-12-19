@@ -421,7 +421,7 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     check("cut by a cursor move the first piece stays", shown(head + esc + "[2A" + tail, head))
     check("cut by a cursor move the second piece stays", shown(head + esc + "[2A" + tail, tail))
     // (b) Fixed (TRDD-Z5T7IXAW, OPEN DEFECTS 2026-12-19 item 1): a colour code written as text (backslash-u001b, U001B, x1b, 033, e) is now removed like the real escape byte,
-    // so an assignment value after it is hidden, with the code before the value or before the name. The test title still names the old miss; it is kept so its KNOWN-MISSES.md Test line still matches.
+    // so an assignment value after it is hidden, with the code before the value or before the name. This block pins what is fixed; only (a), the cursor move, is still a miss.
     const value = fake(j("Qx8", "nL3vR7", "kP5wTz2"))
     const assignment = "pass" + "word="
     check("control: the assignment is hidden", hidden(assignment + value, value))
@@ -430,8 +430,8 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
       check("hidden now: a written " + written + " before the value", hidden(assignment + written + value, value))
       check("hidden now: a written " + written + " before the name", hidden(written + assignment + value, value))
     }
-    // (c) Two coloured tokens with nothing between them are both hidden. A new mark touching a mark the first pass made does bail: a token cut by a
-    // colour code and glued to a private key block stays visible while the block is hidden; with a space between, or not cut, both are hidden.
+    // (c) Two coloured tokens with nothing between them are both hidden. A token cut by a colour code and glued to a private key block is hidden too (fixed in newSpans, e2d8f4d:
+    // an empty piece before an old mark no longer makes the pass bail); with a space between, or not cut, both are hidden.
     const first = fake(j("gh", "p_", "Za9Yb8Xc7Wd6Ve5Uf4Tg3Sh2Ri1Qj0Pk9Ol8M"))
     const second = fake(j("gh", "p_", "Mn1Lo2Kp3Jq4Ir5Hs6Gt7Fu8Ev9Dw0Cx1By2A"))
     const pair = colour + first + esc + "[0m" + colour + second
