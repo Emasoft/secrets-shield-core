@@ -45,6 +45,30 @@ describe('known false positives that stay', () => {
   })
 })
 
+// WHY these lengths: isConstantReference exempts a value only up to 24 characters. The cap is taken from the one known instance,
+// EMPTY_JSON_OBJECT (17 characters), plus a margin of 7; there is no corpus of such references, so 23 and 24 sit inside the cap and 25 just past it.
+describe('the #14 exemption stops at 24 characters', () => {
+  // An all-uppercase name of exactly n characters, letters only plus one underscore.
+  const constOf = (n: number) => 'A'.repeat(n - 4) + '_' + 'A'.repeat(3)
+  const key = j('    "', creds, '.json": ')
+  for (const n of [23, 24]) {
+    test('a ' + n + '-character constant with a trailing comma stays visible', () => {
+      expect(constOf(n).length).toBe(n)
+      visible(j(key, constOf(n), ','))
+    })
+    test('a ' + n + '-character constant quoted is hidden', () => {
+      hiddenAs(j(key, '"', constOf(n), '",'), j(key, '"', MARK, '",'))
+    })
+    test('a ' + n + '-character constant with no trailing comma is hidden', () => {
+      hiddenAs(j(key, constOf(n)), j(key, MARK))
+    })
+  }
+  test('a 25-character constant with a trailing comma is hidden', () => {
+    expect(constOf(25).length).toBe(25)
+    hiddenAs(j(key, constOf(25), ','), j(key, MARK, ','))
+  })
+})
+
 describe('a ${...} interpolation after a secret name is not a value (mid-line pass, found by the corpus comparison)', () => {
   const name = j('access_', tok)
   test('the dollar sign and the braces after the name are left', () => {

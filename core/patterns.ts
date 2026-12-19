@@ -564,7 +564,8 @@ function redactOverBoundJson(text: string, hits: Hits, found: Map<string, string
 /** A bare CONSTANT_NAME after a quoted file-name key and before a comma: a reference to another constant in a dict or object literal (secrets-shield-core#14). */
 function isConstantReference(lead: string, name: string, quote: string, value: string, tail: string): boolean {
   // WHY the one reported key and no wider rule: under any other key (token, password, secret.json) a CONSTANT_CASE value was hidden before this exemption, and the consumers require that it stays hidden.
-  return Object.is(quote, '') && /[\x22\x27]$/.test(lead) && Object.is(name, 'credentials.json') && tail.startsWith(',') && /^[A-Z_]+$/.test(value) && value.includes('_')
+  // WHY value.length <= 24: the figure comes from the only known instance, EMPTY_JSON_OBJECT (17 characters), plus a margin of 7; no corpus of such references exists (searches found none). The cap only narrows the exemption, so a longer CONSTANT_CASE value is hidden as before (agreed with the janitor).
+  return Object.is(quote, '') && /[\x22\x27]$/.test(lead) && Object.is(name, 'credentials.json') && tail.startsWith(',') && value.length <= 24 && /^[A-Z_]+$/.test(value) && value.includes('_')
 }
 
 /** `.env`, shell, YAML and TOML lines: `API_KEY=...`, `export TOKEN="..."`, `password: ...`. */
