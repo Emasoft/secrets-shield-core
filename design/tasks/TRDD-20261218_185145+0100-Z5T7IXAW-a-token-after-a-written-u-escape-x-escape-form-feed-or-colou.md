@@ -4,7 +4,7 @@ title: A token after a written u-escape, x-escape, form feed or colour code stay
 column: todo
 status: tasked
 created: 2026-12-18T18:51:45+0100
-updated: 2026-12-19T01:37:44+0100
+updated: 2026-12-19T01:45:19+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -32,3 +32,4 @@ Janitor position, not a release confirmation: hide a complete key that follows a
 Janitor, later: it withdraws that the live path hid the token. A single coloured copy of a new made-up value reached the model unredacted and is stored raw, so op jsonl leaks in live use (its report, not verified here).
 Probed on v050: the colour-code leak also shows through redactDeep, redactBlocks and redactAll, and redactAnsi shows the token in a serialized JSON line, so it is no workaround there. The consumer report is issue 9 on Emasoft/jev-auto-allow.
 Wider than tokens: on v050 a colour code also leaves an assignment value and a URL password visible through redact (pinned in known-misses.test.ts). A fix limited to the token rules would not cover them. A Bearer value after a colour code was hidden.
+Fixed on v050 for tokens after a colour code. Still open: assignment values and URL passwords after a colour code, and tokens after written u0026 or form feed. Five test files: 922 pass, 1 timing test failed there and passed alone. Full suite not rerun.
