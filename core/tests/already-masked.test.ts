@@ -1,0 +1,125 @@
+import { describe, expect, test } from 'claude-code/testing'
+
+import { countOf, redact } from '../patterns'
+
+// WHY this file (secrets-shield-core#17, owner ruling 2026-12-19, version A1): an assignment-like value whose mask runs are more than half of it is left as already redacted,
+// and a provider-shaped token stays hidden whatever its body (owner decisions 2026-11-05). Every fake is assembled at run time from fixed parts, with fixed digits, so no
+// random body can change a result, and every assertion compares booleans, so no fake is printed.
+const j = (...parts: string[]) => parts.join('')
+const NAME = j('api', '_key')
+const ENV = NAME.toUpperCase()
+const assignments = (value: string): Array<[string, string]> => [
+  ['env', j(ENV, '=', value)],
+  ['quoted', j(NAME, ' = "', value, '"')],
+  ['json', j('{"', NAME, '": "', value, '"}')],
+]
+const everywhere = (value: string): Array<[string, string]> => [['prose', j('see ', value, ' end')], ...assignments(value)]
+const hidden = (text: string, piece: string): boolean => {
+  const done = redact(text)
+  return done.text.indexOf(piece) === -1 && countOf(done.hits) > 0
+}
+const left = (text: string): boolean => {
+  const done = redact(text)
+  return done.text === text && countOf(done.hits) === 0
+}
+// A failing check names its case: the message reads "<label>: false" against "<label>: true".
+const check = (label: string, ok: boolean): void => {
+  expect(`${label}: ${ok}`).toBe(`${label}: true`)
+}
+const run = (char: string, n: number): string => char.repeat(n)
+
+const BODY36 = 'aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1yY3zA5'
+const GH = j('gh', 'p_', BODY36)
+const SK = j('sk', '-', BODY36, 'bC7dE9fG2hJ4')
+const PLAIN20 = 'Ab3dEf7hJk9mNp2qRs4t'
+
+describe('a value masked by more than half is left; anything less, or a complete key, stays hidden (secrets-shield-core#17)', () => {
+  test('full key stays hidden', () => {
+    for (const [where, text] of [...everywhere(GH), ['bearer', j('Authorization: Bearer ', GH)]]) check(where, hidden(text, BODY36))
+  })
+
+  test('key with a short mask stays hidden', () => {
+    const body32 = BODY36.slice(0, 32)
+    for (const tail of [run('*', 4), run('x', 4)]) {
+      for (const [where, text] of everywhere(j('gh', 'p_', body32, tail))) check(`${tail[0]} ${where}`, hidden(text, body32))
+    }
+  })
+
+  test('key with 50 percent or more visible stays hidden', () => {
+    const body20 = BODY36.slice(0, 20)
+    for (const tail of [run('*', 16), run('x', 16), '\u2026']) {
+      for (const [where, text] of everywhere(j('gh', 'p_', body20, tail))) check(`${tail[0]} ${where}`, hidden(text, body20))
+    }
+    // Exactly half (2 * mask == length) is not more than half; no provider rule reads this value, so only the share test keeps it hidden.
+    for (const [where, text] of assignments(j(PLAIN20, run('*', 20)))) check(`half ${where}`, hidden(text, PLAIN20))
+    for (const [where, text] of assignments(j(PLAIN20, run('*', 12)))) check(`60 percent visible ${where}`, hidden(text, PLAIN20))
+  })
+
+  test('complete key padded by a long run stays hidden', () => {
+    for (const [label, value, piece] of [['gh+x', j(GH, run('x', 60)), BODY36], ['gh+*', j(GH, run('*', 60)), BODY36], ['sk+x', j(SK, run('x', 60)), BODY36]] as const) {
+      for (const [where, text] of everywhere(value)) check(`${label} ${where}`, hidden(text, piece))
+    }
+    // A leading run glued to the key: the provider rules start at a word boundary and miss it, so only the complete-key test of alreadyMasked keeps the assignment hidden.
+    for (const [label, value] of [['x+gh', j(run('x', 60), GH)], ['x+sk', j(run('x', 60), SK)]] as const) {
+      for (const [where, text] of assignments(value)) check(`${label} ${where}`, hidden(text, BODY36))
+    }
+  })
+
+  test('mask of 35 percent stays hidden', () => {
+    const head = 'Ab3dEf7hJk9'
+    for (const [where, text] of assignments(j(head, run('*', 12), 'Mn2pQr4sTu6'))) check(where, hidden(text, head))
+  })
+
+  test('value whose body holds short x runs stays hidden', () => {
+    // 27 of 40 characters are x, in runs of 3: below the 4 an x run needs, so nothing counts as a mask.
+    const value = j(run('xxxA', 9), 'Bc4d')
+    for (const [where, text] of assignments(value)) check(where, hidden(text, value))
+  })
+
+  test('a provider token whose body is mostly x or X stays hidden (owner decisions 2026-11-05, ruling A1)', () => {
+    const tokens = [j('gl', 'pat-', run('X', 20)), j('gl', 'pat-', run('x', 20)), j('pypi', '-AgE', 'IcHlwaS5vcmc', run('x', 50))]
+    for (const token of tokens) {
+      for (const [where, text] of everywhere(token)) check(`${token.slice(0, 5)} ${where}`, hidden(text, token))
+    }
+  })
+
+  test('assignment value with stars over half is left', () => {
+    for (const [where, text] of assignments(j('Ab3d', run('*', 14), 'Wq7z'))) check(where, left(text))
+  })
+
+  test('assignment value with a bullet run over half is left', () => {
+    for (const [where, text] of assignments(j('Ab3dEf7h', run('\u2022', 28)))) check(where, left(text))
+  })
+
+  test('assignment value with an x run over half is left', () => {
+    for (const char of ['x', 'X']) {
+      for (const [where, text] of assignments(j('Ab3dEf7h', run(char, 28)))) check(`${char} ${where}`, left(text))
+    }
+  })
+
+  test('assignment value with dots or an ellipsis over half is left', () => {
+    for (const value of [j('Ab3d', run('.', 12)), j('Ab3d', run('\u2026', 6))]) {
+      for (const [where, text] of assignments(value)) check(`${value.length} ${where}`, left(text))
+    }
+  })
+
+  test('card-style X groups are left', () => {
+    for (const [where, text] of assignments('XXXX-XXXX-XXXX-1234')) check(where, left(text))
+  })
+
+  test('KNOWN MISS over-half-masked-value: a secret padded with a mask run longer than itself is left visible, the same secret alone, cut with an ellipsis or three dots, or padded with other mask characters is hidden', () => {
+    const secret = j('[JANITOR-REDACTED', ':assignment]')
+    for (const [where, text] of assignments(j(secret, run('*', 20)))) check(`padded ${where}`, left(text))
+    const hiddenValues: Array<[string, string]> = [
+      ['alone', secret],
+      ['ellipsis', j(secret, '\u2026')],
+      ['three dots', j(secret, '...')],
+      ['black circles', j(secret, run('\u25cf', 20))],
+      ['middle dots', j(secret, run('\u00b7', 20))],
+      ['hashes', j(secret, run('#', 20))],
+    ]
+    for (const [label, value] of hiddenValues) {
+      for (const [where, text] of assignments(value)) check(`${label} ${where}`, hidden(text, secret))
+    }
+  })
+})

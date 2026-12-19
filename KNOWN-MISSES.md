@@ -592,6 +592,14 @@ Hidden instead: Not asserted by this test.
 Card: TRDD-ZY42VOQ1
 Test: KNOWN DEFECT TRDD-ZY42VOQ1 tool-contexts: a URL query token, a netrc password, a config set value, sshpass -p, docker login -p, curl --user, openssl -k and a glued mysql -p stay visible through redact
 
+## over-half-masked-value
+
+Reason: (c) a bound kept for a reason named in the entry: the owner ruling of 2026-12-19 on secrets-shield-core#17 (version A1, alreadyMasked in core/patterns.ts): an assignment-like value whose mask runs are more than half of its length counts as already redacted.
+Shape: The value of a secret-named assignment (a line, a JSON or escaped-JSON pair, a mid-line assignment) whose runs of one or more ellipsis characters, 3 or more dots, stars or bullets, or 4 or more x or X are more than half of it, and whose visible pieces are not a complete provider token. A generic password padded with a mask run longer than itself is left visible, because only provider shapes can be recognised as complete.
+Hidden instead: The same secret alone; the secret cut with an ellipsis or three dots after a visible prefix (one or three characters are never more than half; telling a cut prefix from a whole value needs a table of provider lengths, option B, not built); the secret padded with other mask characters (U+25CF, U+00B7, #); a complete provider key padded with a longer run; and a provider token whose body is x or X runs, hidden by the owner decisions of 2026-11-05 because the rule is not applied to provider rules.
+Card: TRDD-L3MWJYOE
+Test: KNOWN MISS over-half-masked-value: a secret padded with a mask run longer than itself is left visible, the same secret alone, cut with an ellipsis or three dots, or padded with other mask characters is hidden
+
 ## terminal-code-gaps
 
 Reason: (d) an open gap of the terminal-code pass of redact (TRDD-Z5T7IXAW): the pass (hideAcrossCodes in core/patterns.ts) removes only the codes TERMINAL_CODE in core/escape.ts matches (colour, erase and OSC codes such as links), does not emulate a screen, and returns the first-pass output when its new marks do not line up with the text.

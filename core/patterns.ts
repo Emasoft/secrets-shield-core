@@ -127,6 +127,22 @@ export const TOKEN_ORDER: readonly (readonly [string, string, string])[] = TOKEN
 // WHY the bracketed `[redacted]` is one (secrets-shield-core#12): other sanitizers write it where they removed a value, so a test or a document that quotes their output was reported as a secret. Only the whole value counts.
 const PLACEHOLDER = /^(\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|\$\(.*\)|\{\{.*\}\}|<[^>]*>|\*+|x+|X+|\.{3}|…|changeme|change_me|password|passwd|secret|token|your[-_ a-z]*|example|dummy|test|none|null|nil|undefined|true|false|empty|redacted|\[redacted\]|process\.env\.\w+|os\.environ.*|env\(.*\))$/i
 
+// WHY alreadyMasked (secrets-shield-core#17, filed by the janitor quoting the owner: a token truncated or masked for more than 50 percent of its length counts as already redacted; owner ruling 2026-12-19, version A1):
+// a value whose mask runs (one or more U+2026 ellipsis, 3+ dots, 3+ stars, 4+ x, 4+ X, 3+ U+2022 bullets) are strictly more than half of its length is left, unless a visible piece between the runs is,
+// on its own, a whole token of a TOKENS rule (a complete key padded with a long run stays hidden). x and X need 4: a random base62 body can hold `xxx`. Each alternative is one flat class run, so no group
+// repeats (skillaudit REGEX_DOS). PLACEHOLDER keeps the whole-value masks; this is the partial case.
+// WHY only looksSecret calls it and applyRuleFrom does not (owner choice A1, 2026-12-19): a provider-shaped token whose body is x or X stays hidden by the owner decisions of 2026-11-05, pinned in
+// tests/patterns.test.ts (`hidden by decision: 20 upper-case X` and `20 lower-case x` for glpat-, `16 lower-case x` for the GitLab session cookie) and by the pypi fake of `finds each kind of token`.
+// So only assignment-like values (line, JSON, escaped JSON and mid-line passes) are judged. An ellipsis or three dots after a visible prefix is never over half, so it stays hidden (KNOWN-MISSES.md over-half-masked-value).
+const MASK_RUN = /\u2026+|\.{3,}|\*{3,}|x{4,}|X{4,}|\u2022{3,}/g
+
+function alreadyMasked(value: string): boolean {
+  // replace and split reset or ignore lastIndex on a /g pattern, and search saves and restores it, so the shared rule patterns are not left mid-text (rules/rule.ts).
+  const masked = value.length - value.replace(MASK_RUN, '').length
+  if (masked * 2 <= value.length) return false
+  return !value.split(MASK_RUN).some(piece => piece !== '' && TOKENS.some(rule => piece.search(rule.pattern) !== -1))
+}
+
 // Names that say "this value is a secret", matched on the snake_case form
 // (`apiKey` reads `api_key`) so `tokenizer` and `max_tokens` do not count...
 const SECRET_NAME = /(^|[_.-])(secrets?|token|password|passwd|passphrase|pwd|pass|api_?key|apikey|private_?key|access_?key|access_?token|auth_?key|auth_?token|client_?secret|secret_?key|credentials?|signing_?key|encryption_?key|session_?key|master_?key)([_.-]|$)/
@@ -172,7 +188,7 @@ function strongValue(value: string): boolean {
 }
 
 function looksSecret(value: string, isQuoted: boolean): boolean {
-  if (value === '' || MARK.test(value) || PLACEHOLDER.test(value)) return false
+  if (value === '' || MARK.test(value) || PLACEHOLDER.test(value) || alreadyMasked(value)) return false
   // A value partly made of markers (a token inside it was hidden first) is judged on what is left, so a secret written next to a token is not shown just because the token was hidden.
   const rest = value.replace(MARKS, '')
   // WHY Object.is and not === or !== at the compares of this file that UBS flagged (javascript.ctcompare.unsafe_secret_compare): their operands are strings, integers or undefined, never NaN or signed zero, so Object.is behaves exactly like ===. Do not turn them back without re-running UBS.
