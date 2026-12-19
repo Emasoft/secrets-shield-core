@@ -108,7 +108,7 @@ describe('a value masked by more than half is left; anything less, or a complete
   })
 
   test('KNOWN MISS over-half-masked-value: a secret padded with a mask run longer than itself is left visible, the same secret alone, cut with an ellipsis or three dots, or padded with other mask characters is hidden', () => {
-    const secret = j('[JANITOR-REDACTED', ':assignment]')
+    const secret = j('Ab3dEf7', 'hJk9m')
     for (const [where, text] of assignments(j(secret, run('*', 20)))) check(`padded ${where}`, left(text))
     const hiddenValues: Array<[string, string]> = [
       ['alone', secret],
