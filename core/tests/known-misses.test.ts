@@ -377,31 +377,22 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
 
   test("KNOWN DEFECT TRDD-Z5T7IXAW other-written-escapes: a token right after a written u0026, a colour code or a form feed stays visible through redact", () => {
     const token = fake(j("gh", "p_", "Zt4Kq9Wm2Xr7Vb5Nc8Lj1Hg6Fd3Sa0PoIuYe"))
-    for (const lead of ["a" + BS + "u0026", BS + "u001b[32m", BS + "x1b[32m", "a" + BS + "f"]) check("shown after " + lead, shown(lead + token, token))
-    // A real escape byte: the colour code ends in m, a word character, so the rule finds no token start.
-    const coloured = String.fromCharCode(27) + "[31m" + token
-    const line = JSON.stringify({ out: coloured })
-    check("redactText shows it", redactText(coloured).text.includes(token))
-    check("redactDeep shows it", JSON.stringify(redactDeep({ out: coloured }).value).includes(token))
-    check("redactBlocks shows it", JSON.stringify(redactBlocks([{ type: "text", text: coloured }]).content).includes(token))
-    check("redactJsonLine shows it", redactJsonLine(line).text.includes(token))
-    check("redactAll shows it", redactAll(coloured, []).text.includes(token))
-    check("redactAnsi hides it in raw text", !redactAnsi(coloured).text.includes(token))
-    check("redactAnsi shows it in a serialized line", redactAnsi(line).text.includes(token))
-  })
-  test("KNOWN MISS card-glued-to-letter-or-underscore: more digits glued after a card number leave it visible when the longer run fails the checksum", () => {
-    const card = j("41111111", "11111111") // the public Visa test number, shared with other tests, so not registered through fake()
-    const badSum = fake(j("41111111", "111111112"))
-    const long = fake(j("41111111", "1111111123456"))
-    const hide = (text: string) => redactAll(text, [], new Set(["cards"])).text
-    check("control: the card alone is hidden", !hide("card " + card + " x").includes(card))
-    check("shown with a card word and a bad checksum", hide("card " + badSum + " x").includes(badSum))
-    check("shown without a card word", hide("ref " + card + "123 x").includes(card))
-    check("shown when the run is over 19 digits", hide("card " + long + " x").includes(long))
-  })
-  test("KNOWN DEFECT TRDD-Z5T7IXAW other-written-escapes: a colour code also leaves an assignment and a URL password visible", () => {
-    const value = fake(j("Qz7", "mK4pW9", "rT2xLb6"))
+    for (const lead of ["a" + BS + "u0026", "a" + BS + "f"]) check("shown after " + lead, shown(lead + token, token))
+    // Fixed for tokens: a colour code, as the real escape byte or written in serialized text.
     const colour = String.fromCharCode(27) + "[31m"
+    const coloured = colour + token
+    const line = JSON.stringify({ out: coloured })
+    for (const lead of [BS + "u001b[32m", BS + "x1b[32m"]) check("hidden after " + lead, !shown(lead + token, token))
+    check("redactText hides it", !redactText(coloured).text.includes(token))
+    check("redactDeep hides it", !JSON.stringify(redactDeep({ out: coloured }).value).includes(token))
+    check("redactBlocks hides it", !JSON.stringify(redactBlocks([{ type: "text", text: coloured }]).content).includes(token))
+    check("redactJsonLine hides it", !redactJsonLine(line).text.includes(token))
+    check("redactAll hides it", !redactAll(coloured, []).text.includes(token))
+    check("redactAnsi hides it in raw text", !redactAnsi(coloured).text.includes(token))
+    check("coloured words are unchanged", redact(colour + "all tests passed").text === colour + "all tests passed")
+    check("a coloured identifier is unchanged", redact("token=" + colour + "getUserName").text === "token=" + colour + "getUserName")
+    // Still open: assignments and URL passwords are not token rules.
+    const value = fake(j("Qz7", "mK4pW9", "rT2xLb6"))
     const assignment = "pass" + "word="
     const url = (lead: string) => lead + "https://bob:" + value + "@example.com/x"
     check("control: the assignment is hidden", !redact(assignment + value).text.includes(value))
@@ -409,6 +400,18 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     check("shown: colour before the name", redact(colour + assignment + value).text.includes(value))
     check("shown: colour before the value", redact(assignment + colour + value).text.includes(value))
     check("shown: colour before the URL", redact(url(colour)).text.includes(value))
+  })
+  test("KNOWN MISS card-glued-to-letter-or-underscore: more digits glued after a card number leave it visible when the longer run fails the checksum", () => {
+    const card = j("41111111", "11111111") // the public Visa test number, shared with other tests, so not registered through fake()
+    const badSum = fake(j("41111111", "111111112"))
+    const valid19 = fake(j("41111111", "11111111110"))
+    const long = fake(j("41111111", "1111111123456"))
+    const hide = (text: string) => redactAll(text, [], new Set(["cards"])).text
+    check("control: the card alone is hidden", !hide("card " + card + " x").includes(card))
+    check("control: a valid 19 digit run with a card word is hidden", !hide("card " + valid19 + " x").includes(valid19))
+    check("shown with a card word and a bad checksum", hide("card " + badSum + " x").includes(badSum))
+    check("shown without a card word", hide("ref " + valid19 + " x").includes(valid19))
+    check("shown when the run is over 19 digits", hide("card " + long + " x").includes(long))
   })
   test('KNOWN DEFECT TRDD-TAZDN7T1 glued-key: an sk- key and an hf_ key glued after x_ stay visible through redact, redactJsonLine, redactAll and redactAnsi, the same key standing alone is hidden by each of them', () => {
     const openai = fake(j('s', 'k-', 'Qm3Lx8Rt2Vn6', 'Pw9Ds4Hk1Yc7', 'Gb5Zj0Fa8Mu3', 'Eq6Tr2Wo9Ni4'))
