@@ -375,7 +375,7 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     }
   })
 
-  test("KNOWN DEFECT TRDD-Z5T7IXAW other-written-escapes: a token right after a written u0026, a colour code or a form feed stays visible through redact", () => {
+  test("KNOWN DEFECT TRDD-Z5T7IXAW other-written-escapes: a token after a written u0026 or a form feed stays visible, and so do a bearer value, an assignment and a URL password after a colour code", () => {
     const token = fake(j("gh", "p_", "Zt4Kq9Wm2Xr7Vb5Nc8Lj1Hg6Fd3Sa0PoIuYe"))
     for (const lead of ["a" + BS + "u0026", "a" + BS + "f"]) check("shown after " + lead, shown(lead + token, token))
     // Fixed for tokens: a colour code, as the real escape byte or written in serialized text.
@@ -400,6 +400,11 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     check("shown: colour before the name", redact(colour + assignment + value).text.includes(value))
     check("shown: colour before the value", redact(assignment + colour + value).text.includes(value))
     check("shown: colour before the URL", redact(url(colour)).text.includes(value))
+    const header = "Authorization: Bearer "
+    check("control: the bearer value is hidden", !redact(header + value).text.includes(value))
+    check("shown: colour between Bearer and the value", redact(header + colour + value).text.includes(value))
+    const esc = String.fromCharCode(27)
+    check("shown: grep colour, an erase code after the colour code", redact(esc + "[01;31m" + esc + "[K" + token).text.includes(token))
   })
   test("KNOWN MISS card-glued-to-letter-or-underscore: more digits glued after a card number leave it visible when the longer run fails the checksum", () => {
     const card = j("41111111", "11111111") // the public Visa test number, shared with other tests, so not registered through fake()
