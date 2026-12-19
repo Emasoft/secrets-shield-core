@@ -56,6 +56,16 @@ The options `--into`, `--dir` and `--ref` are required. The script copies the fi
 
 ## Source layout
 
+- `core/patterns.ts`: the pure secret detection and redaction, with the redaction marker.
+- `core/ansi.ts`: redaction of terminal output that holds ANSI escape codes, without moving anything on screen.
+- `core/pipeline.ts`: `redactAll`, which owns the order of the passes (secrets, payment cards, email addresses, home paths).
+- `core/cards.ts`: the payment card pass.
+- `core/email.ts`: the email address pass.
+- `core/home.ts`: the rewrite of home directory paths and Claude project slugs.
+- `core/known.ts`: replaces every copy of a value the vault keeps with the vault marker of that value.
+- `core/marker.ts`: the one grammar of the vault marker.
+- `core/rows.ts`: which conversation rows are scanned, and the row stored instead.
+- `core/redact_bridge.ts`: the line-JSON bridge for callers that are not TypeScript.
 - `core/rules/ai.ts`: rules for Anthropic, OpenAI and Hugging Face keys.
 - `core/rules/cloud.ts`: rules for cloud provider keys (AWS, Google, DigitalOcean).
 - `core/rules/code-hosts.ts`: rules for GitHub and GitLab tokens and the GitLab session cookie.
@@ -67,7 +77,9 @@ The options `--into`, `--dir` and `--ref` are required. The script copies the fi
 - `scan/jsonl.ts`: the JSON-aware planner for .jsonl and .ndjson files.
 - `scan/redact.ts`: the pure planner that redacts one file, with the alignment, the sweep, the marker text and the restore check.
 - `scan/restore.ts`: puts vaulted values back in place of their markers.
+- `scan/scan.ts`: the scan command line; it writes one JSON line per finding and, with `--redact`, redacts the files.
 - `scan/vault.ts`: the vault, a plain-text SQLite file of the redacted values, with list and delete commands.
+- `scan/version.ts`: the version of this copy of the sources.
 - `scan/worker.ts`: the child process that scans one file at a time and redacts it when the job asks; the driver kills it at the per-file limit.
 - `scan/writeguard.ts`: the checks before a write and the atomic write itself.
 
