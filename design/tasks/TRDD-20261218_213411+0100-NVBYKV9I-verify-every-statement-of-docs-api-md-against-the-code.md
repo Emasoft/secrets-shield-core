@@ -4,7 +4,7 @@ title: Verify every statement of docs/API.md against the code
 column: todo
 status: tasked
 created: 2026-12-18T21:34:11+0100
-updated: 2026-12-19T01:02:14+0100
+updated: 2026-12-19T01:04:51+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: docs
@@ -34,3 +34,4 @@ Lines 1-60 verified 2026-12-18 (71 true, 3 false and fixed, 11 not checked), rep
 2026-12-19: lines 131-230 checked (worker report): 65 true, 7 false (5 fixed; 2 about the test-only vault variable left out of the docs on purpose), 7 not checked. Lines 231-344 and the README are still unverified.
 2026-12-19: rows 147 and 154 are now worded as defaults, so all 7 false rows of lines 131-230 are fixed; this replaces the note above that two were left out.
 2026-12-19: lines 231-344 checked (worker report): 79 true, 4 false (fixed), 0 not checked. All of docs/API.md has had one pass; rows marked not checked or unread in the three earlier reports remain. README claims are next.
+2026-12-19: README checked by the main agent against the code, the vendoring script and the release list; one omission fixed (core/rules/ai.ts in Source layout). Not rechecked: redactAnsi timing numbers, the CPV rule number, the bridge byte-for-byte run.
