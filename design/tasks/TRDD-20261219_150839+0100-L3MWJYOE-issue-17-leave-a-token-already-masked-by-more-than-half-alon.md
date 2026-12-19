@@ -4,7 +4,7 @@ title: Issue 17 leave a token already masked by more than half alone
 column: design
 status: tasked
 created: 2026-12-19T15:08:39+0100
-updated: 2026-12-19T15:08:39+0100
+updated: 2026-12-19T15:18:45+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: feature
@@ -24,3 +24,4 @@ Owner answer 2026-12-19: design and build. Source: GitHub issue 17 (filed by the
 ## Approval log
 
 - 2026-12-19T15:08:39+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+OWNER ANSWER 2026-12-19 (real user input via AskUserQuestion): version A (runs only) approved; the worker then found that a guard in applyRuleFrom would make three tests pinned as Hidden by decision, security first (owner, 2026-11-05) visible (gitlab token with 20 X, with 20 x, and a gitlab session value with 16 x), plus a pypi fixture of 50 x. The owner then chose A1: the over-half-masked rule applies only through looksSecret (assignment-like values); a provider token made of x runs stays hidden, no existing test changes. Option B (ellipsis and three dots, length table) not built. Draft claim corrected: the draft's expected-after table assumed an applyRuleFrom guard and omitted these pins. The probe behind the flip count was a hand-built probe, a minimum of 4, not the real tests.
