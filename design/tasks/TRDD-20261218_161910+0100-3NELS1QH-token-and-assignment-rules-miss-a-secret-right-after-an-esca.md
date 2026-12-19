@@ -4,7 +4,7 @@ title: Token and assignment rules miss a secret right after an escape such as ba
 column: testing
 status: tasked
 created: 2026-12-18T16:19:10+0100
-updated: 2026-12-19T02:18:33+0100
+updated: 2026-12-19T02:29:29+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -44,3 +44,4 @@ Correction to the line above: load does not explain the failures. The 256 KB tes
 ## Timing 2026-12-19
 
 After the erase-code change: the x password= growth test failed 2 of 5 runs (absolute time once, ratio 13.27 once) and the pipeline growth test 1 of 4 (ratio 31.92, superlinear). Load was high. No run of the pre-change commit was compared. Cause unknown.
+Also: the a repeated 256 KB timing test failed once after the first colour-code change (five-file run, 922 pass 1 fail), so three timing tests have failed since the escape changes.
