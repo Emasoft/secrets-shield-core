@@ -556,7 +556,7 @@ Test: KNOWN DEFECT TRDD-EIQVEAD9 ansi-escape-eats-first-letter: redactAnsi misse
 
 Reason: (d) an open defect, to be fixed (TRDD-Z5T7IXAW).
 Shape: A GitHub-style token written right after the text \u0026 or the text \f. It stays visible through redact. The colour-code shapes the test title still names (an assignment value, a URL password and a bearer value after a colour code) are hidden by redact since the terminal-code pass (terminal-code-gaps lists what it does not cover); the test asserts them hidden.
-Hidden instead: A token right after a colour code or an erase code (ESC, [, digits, semicolons or colons, then m or K), as the real escape byte or written as u001b, x1b, 033 or e, also as grep --color prints it, and an assignment value, a URL password and a bearer value after such a colour code. The one-byte CSI and the charset switch ESC ( B were not covered (see issue 18).
+Hidden instead: A token right after a colour code (ESC, [, digits, semicolons or colons, then m) or an erase code (ESC, [, digits only, then K), as the real escape byte or written as u001b, x1b, 033 or e, also as grep --color prints it, and an assignment value, a URL password and a bearer value after such a colour code. The charset switch ESC ( B with a real ESC byte is matched since issue 18 (see terminal-code-gaps); ESC ( B written as text and the one-byte CSI are not matched.
 Card: TRDD-Z5T7IXAW
 Test: KNOWN DEFECT TRDD-Z5T7IXAW other-written-escapes: a token after a written u0026 or a form feed stays visible, and so do a bearer value, an assignment and a URL password after a colour code
 

@@ -1,6 +1,6 @@
 # secrets-shield-core: API reference
 
-This is the reference for the exports a consumer may import. Signatures are copied from the source at the version in `package.json`. The compatibility rule that governs them is in the README, section "Public API and compatibility".
+This is the reference for the exports a consumer may import. Signatures are copied from the source at the version in `package.json`: this is the 0.4.0 line (`package.json` 0.4.0, `VERSION` in `scan/version.ts` 0.4.0). The compatibility rule that governs them is in the README, section "Public API and compatibility".
 
 Conventions that hold for every function below:
 
@@ -34,7 +34,7 @@ Behaviour a consumer can rely on:
 - A pair is also read in the middle of a line (`cd app; DB_PASSWORD=<v> npm start`, `--password=<v>`, `--password <v>`), with the exceptions listed under `inline-code-shape` in `KNOWN-MISSES.md`.
 - A cookie value is hidden in a `Cookie:` or `Set-Cookie:` header, under a `Cookie` key, and in the `-b` / `--cookie` argument of `curl`, when the cookie name is secret or is `session`, `sessionid`, `sessid`, `phpsessid` or `jsessionid`. The cookie pass leaves pagination tokens, placeholders and values under 3 characters, but an older assignment rule still hides a value that looks like a secret (one with a digit, for example) under names such as `page_token`, `next_token`, `prev_token`, `nextPageToken` and `continuation_token`. The cookie forms left visible are listed in `KNOWN-MISSES.md`.
 - In the middle of a line any backticked value holding `${` is left (`inline-code-shape` in `KNOWN-MISSES.md`).
-- A secret cut by a colour, erase or link code (`TERMINAL_CODE` in `core/escape.ts`), or right after one, is hidden: a second pass reads the output with those codes removed and puts each new marker on the raw text, with the same hit count as without the code. A code inside a stretch it hides is moved to just after the marker; a code inside a stretch the first pass already hid (a URL password) is dropped with it. Text without such a code comes back as before, and when the pieces do not line up the first-pass output is returned. `redactJsonLine`, `redactDeep` and `redactText` run the same pass on each decoded string, where a backslash-u escape is a real ESC. A cursor move still cuts a secret (`terminal-code-gaps` in `KNOWN-MISSES.md`).
+- A secret cut by a terminal code that `TERMINAL_CODE` in `core/escape.ts` matches, or right after one, is hidden: a second pass reads the output with those codes removed and puts each new marker on the raw text, with the same hit count as without the code. `TERMINAL_CODE` matches colour codes (ESC [, digits, semicolons or colons, then m), erase-line codes (ESC [, digits only, then K), any OSC code (links, window titles, clipboard) on one line ended by BEL, ESC backslash or the byte 0x9c, the charset switch ESC ( B with a real ESC byte only, and colour and erase codes written as text (`\u001b`, `\U001B`, `\x1b`, `\033`, `\e`; the u and the hex letter b in either case). The written codes and ESC ( B are matched in releases from v0.4.0. It does not match cursor moves, erase-display (ESC [ n J), the one-byte CSI, other charset designators, ESC ( B written as text, or OSC and cursor codes written as text, so such a code still cuts a secret (`terminal-code-gaps` in `KNOWN-MISSES.md`). A code inside a stretch it hides is moved to just after the marker; a code inside a stretch the first pass already hid (a URL password) is dropped with it. Text without such a code comes back as before, and when the pieces do not line up the first-pass output is returned. `redactJsonLine`, `redactDeep` and `redactText` run the same pass on each decoded string, where a backslash-u escape is a real ESC.
 - A value that is only the bracketed word `[REDACTED]`, in any case, is a placeholder and is left, also as a JSON or escaped-JSON value (secrets-shield-core#12). A value that holds more than that word is hidden.
 - Under the quoted key `credentials.json`, an unquoted all-uppercase value of at most 24 characters with an underscore, followed by a comma, is read as the name of another constant and left (`"credentials.json": EMPTY_JSON_OBJECT,`, secrets-shield-core#14). `redact` takes no file name, so the rule reads the line shape only. A quoted value, no comma, another key, lower case, a digit or more than 24 characters is not exempt. The values of secrets-shield-core#3, #11 and #15 stay hidden.
 - A quoted value such as `secret: 'PRIVATE-README-SENTINEL'` is hidden although it is a readme marker and no secret: its shape is the shape of a password. This is a known false positive, pinned by a test.
@@ -43,16 +43,16 @@ Behaviour a consumer can rely on:
 
 | Export | Signature | What it does |
 |---|---|---|
-| `redactAnsi` | `(text: string) => { text: string; hits: Hits }` | For terminal output with ANSI escape codes that will be printed again. Use it for raw terminal text: `redact` and the functions built on it (`redactText`, `redactDeep`, `redactBlocks`, `redactJsonLine`, `redactAll`, bridge op `jsonl`) also hide a secret cut by or right after a colour, erase or link code (pinned by tests for `redact`, `redactText`, `redactJsonLine` and op `jsonl`), but they write a marker in its place and move the codes that were inside it to just after the marker. In serialized JSON, where the escape is written as text, `redactAnsi` does not help. Finds what `redact` finds, also when colour codes cut the secret, apart from the cases listed for it in `KNOWN-MISSES.md`, and replaces only the displayed characters of each secret with `*` (a wide character with `**`, a combining mark is dropped). Every escape sequence comes back byte for byte, so links, styles and cursor moves are kept. If a secret is found and its place cannot be worked out, every visible character except line breaks, tabs and box-drawing and block-element characters (U+2500 to U+259F) is masked and `hits` holds `ansi-unlocated`; on one fallback path, letters and symbols drawn by the DEC drawing set also stay. |
+| `redactAnsi` | `(text: string) => { text: string; hits: Hits }` | For terminal output with ANSI escape codes that will be printed again. Use it for raw terminal text: `redact` and the functions built on it (`redactText`, `redactDeep`, `redactBlocks`, `redactJsonLine`, `redactAll`, bridge op `jsonl`) also hide a secret cut by or right after a code that `TERMINAL_CODE` matches (listed under core/patterns.ts above; pinned by tests for `redact`, `redactText`, `redactJsonLine` and op `jsonl`), but they write a marker in its place and move the codes that were inside it to just after the marker. In serialized JSON, where the escape is written as text, `redactAnsi` does not help. Finds what `redact` finds, also when colour codes cut the secret, apart from the cases listed for it in `KNOWN-MISSES.md`, and replaces only the displayed characters of each secret with `*` (a wide character with `**`, a combining mark is dropped). Every escape sequence comes back byte for byte, so links, styles and cursor moves are kept. If a secret is found and its place cannot be worked out, every visible character except line breaks, tabs and box-drawing and block-element characters (U+2500 to U+259F) is masked and `hits` holds `ansi-unlocated`; on one fallback path, letters and symbols drawn by the DEC drawing set also stay. |
 | `hiddenRanges` | `(before: string, after: string) => Array<[number, number]> \| undefined` | The ranges of `before` that `after` replaced with markers. A helper of `redactAnsi`; `undefined` when the two cannot be aligned. |
 
-Limits, all pinned by tests and listed in `KNOWN-MISSES.md`: give it the whole output, because a secret cut between two calls is not found; a secret inside a link address, a window title or a clipboard sequence is not hidden, because the text must be printed again unchanged; a secret drawn in two pieces by a cursor move is not found; a value of at most three different line-drawing letters inside a finished drawing is read as a line. It reads the text two ways, four when it holds line-drawing output, so on such input it costs several times `redact` (measured 1 to 3 times on coloured text, 4 to 12 times on rows of line drawing).
+Limits, all pinned by tests and listed in `KNOWN-MISSES.md`: give it the whole output, because a secret cut between two calls is not found; a secret inside a link address, a window title or a clipboard sequence is not hidden, because the text must be printed again unchanged; a secret drawn in two pieces by a cursor move is not found; a value of at most three different line-drawing letters inside a finished drawing is read as a line. It reads the text two ways, four when it holds line-drawing output, and once more when an escape may have taken the first letters of a value (that fifth reading in releases from v0.4.0), so on such input it costs several times `redact` (measured 1 to 3 times on coloured text, 4 to 12 times on rows of line drawing, before the fifth reading was added).
 
 ## core/pipeline.ts: all passes in order
 
 | Export | Signature | What it does |
 |---|---|---|
-| `redactAll` | `(text: string, homes: readonly string[], passes: ReadonlySet<Pass> = ALL_PASSES, options: PassOptions = {}) => { text: string; hits: Hits }` | Runs the passes in the fixed order `secrets`, `cards`, `email`, `home` and merges the hits. `homes` are the home-directory literals the caller knows. |
+| `redactAll` | `(text: string, homes: readonly string[], passes: ReadonlySet<Pass> = ALL_PASSES, options: PassOptions = {}) => { text: string; hits: Hits }` | Runs the passes in the fixed order `secrets`, `cards`, `email`, `home` and merges the hits. `homes` are the home-directory literals the caller knows. Throws an `Error` (fixed text, never the value) when `passes` is empty or holds a value that is not a pass; it never skips one. |
 | `PASS_ORDER` | `readonly ['secrets', 'cards', 'email', 'home']` | The fixed order. |
 | `ALL_PASSES` | `ReadonlySet<Pass>` | All four passes. |
 | `isPass` | `(value: unknown) => value is Pass` | A type guard for a pass name. |
@@ -87,7 +87,7 @@ For a set of values you already hold (a vault), hides every copy of each, whethe
 
 | Export | Signature | What it does |
 |---|---|---|
-| `buildKnownIndex` | `(secrets: readonly KnownSecret[]) => { index: KnownIndex; skipped: number }` | Builds the matcher. A value shorter than `MIN_KNOWN_LENGTH` (8) is skipped and counted in `skipped`. Throws `KnownIndexError` (fixed text, never the value) on a row whose uuid or kind could not be written in a marker. When two rows hold the same value, the first names the marker. |
+| `buildKnownIndex` | `(secrets: readonly KnownSecret[]) => { index: KnownIndex; skipped: number }` | Builds the matcher. A value shorter than `MIN_KNOWN_LENGTH` (8) is skipped and counted in `skipped`. Throws `KnownIndexError` (fixed text, never the value) on a row whose uuid or kind could not be written in a marker, or whose value is not a string. When two rows hold the same value, the first names the marker. |
 | `redactKnown` | `(text: string, index: KnownIndex) => { text: string; hits: Hits }` | Replaces each copy with the vault marker of its row. Markers already in the text are copied and never searched. |
 | `redactKnownDeep` | `(value: unknown, index: KnownIndex) => { value: unknown; hits: Hits }` | The same over an object or array, except that an object or array nested more than 12 levels deep is returned unchanged. |
 | `KnownSecret`, `KnownIndex`, `KnownIndexError`, `MIN_KNOWN_LENGTH` | `{ readonly uuid; readonly kind; readonly value }`, opaque, `Error` subclass, `8` | |
@@ -147,7 +147,7 @@ Do not give `all`, `redactAll`, `redact`, `redactAnsi`, op `ansi` or a request w
 
 ### The vault
 
-By default every redacted value is kept in plain text in `~/.secrets_shield/vault.db`, a SQLite file that is not encrypted: anyone who can read the files of that account can read every value.
+By default every redacted value is kept in plain text in `~/.secrets_shield/vault.db`, a SQLite file that is not encrypted: anyone who can read the files of that account can read every value. `~` is the home folder of the account read from the system account database by uid (dscl on macOS, getent on Linux), never `HOME`; on any other platform that lookup throws a `VaultError`, so the default vault cannot be opened there. `SECRETS_SHIELD_VAULT_DIR` is a test-only override, not a way to move the vault: it is honoured only for an absolute path whose real path (symlinks and `..` resolved) lies strictly inside the real path of `os.tmpdir()`, and any other value is fatal.
 
 - `bun scan/vault.ts list` prints one TAB-separated row per value, without the value: uuid, type, origin, first seen, last seen, count.
 - `bun scan/vault.ts delete <uuid>` removes one row. Exit 0 deleted, 1 not found, 2 error.
@@ -198,6 +198,12 @@ These names are exported by the source files but are not described elsewhere in 
 - `JSON_ESCAPE_BOUND`: 49152. A secret-named plain JSON value with more escape pairs than this is hidden whole, without the usual checks. A value over the bound inside escaped (nested) JSON is not read and can stay visible (a known miss).
 - `JSON_ESCAPED`: A regular expression that finds a key and value pair written inside a JSON string, with backslash-escaped quotes, so that the value in it can be hidden.
 - `MARK_BODY`: The regular expression source of the JANITOR-REDACTED marker form, without a capture group, used to build the marker patterns.
+
+### core/escape.ts
+
+- `TERMINAL_CODE`: `RegExp` (global). The terminal codes that `redact` reads through; what it matches and what it does not is in the section "core/patterns.ts: secrets" above, under "Behaviour a consumer can rely on".
+- `stripTerminalCodes`: `(text: string) => { clean: string; at: number[] }`. Removes every `TERMINAL_CODE` match; `at[i]` is the index in `text` of the character `clean[i]`.
+- `hasTerminalCode`: `(text: string) => boolean`. Tests whether `text` holds a `TERMINAL_CODE` match; a text with neither an ESC byte nor a backslash is answered without running the pattern.
 
 ### core/rules/ai.ts
 
@@ -336,16 +342,16 @@ These names are exported by the source files but are not described elsewhere in 
 ### scan/vault.ts
 
 - `VAULT_FILE`: The file name vault.db of the vault inside its folder.
-- `VAULT_DIR_ENV`: The name of the environment variable, SECRETS_SHIELD_VAULT_DIR, that sets the vault folder.
+- `VAULT_DIR_ENV`: The name of the test-only environment variable, SECRETS_SHIELD_VAULT_DIR. It is honoured only for an absolute path whose real path lies strictly inside the real path of the system temp folder; any other value is fatal. It is not a way to move the vault.
 - `VaultEntry`: The interface of one value to store in the vault: the value, its type and its encoding.
 - `VaultMeta`: The interface of a vault row without its value: uuid, type, origin, encoding, first and last seen, and count.
 - `VaultRow`: The interface of a vault row: the metadata plus the stored value.
 - `VaultError`: The error class of vault failures, with a fixed message that never holds a value.
 - `Vault`: The interface of an open vault, with methods to look up, insert, read, list, remove and close rows.
 - `Encoding`: The type of a vault value encoding; only raw is accepted.
-- `accountHome`: Returns the home folder of the current account, read from the system user database, or throws a VaultError.
+- `accountHome`: Returns the home folder of the current account, read by uid from the system user database (dscl on macOS, getent on Linux), never from HOME, or throws a VaultError, as it does on any other platform.
 - `openVault`: Opens or creates vault.db in the vault folder, sets WAL mode and secure delete, creates the table when it is missing, and returns the vault.
-- `resolveVaultDir`: Returns the vault folder, set by the environment variable or the .secrets_shield folder under the account home, without creating it.
+- `resolveVaultDir`: Returns the vault folder without creating it: the .secrets_shield folder under the account home, or, in tests only, the folder named by the environment variable, which must lie inside the system temp folder (any other value throws a VaultError).
 
 ### scan/version.ts
 
