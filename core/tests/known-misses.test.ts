@@ -378,6 +378,20 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
   test("KNOWN DEFECT TRDD-Z5T7IXAW other-written-escapes: a token right after a written u0026, a colour code or a form feed stays visible through redact", () => {
     const token = fake(j("gh", "p_", "Zt4Kq9Wm2Xr7Vb5Nc8Lj1Hg6Fd3Sa0PoIuYe"))
     for (const lead of ["a" + BS + "u0026", BS + "u001b[32m", BS + "x1b[32m", "a" + BS + "f"]) check("shown after " + lead, shown(lead + token, token))
+    // A real escape byte: the colour code ends in m, a word character, so the rule finds no token start.
+    const coloured = String.fromCharCode(27) + "[31m" + token
+    const line = JSON.stringify({ out: coloured })
+    check("redactText shows it", redactText(coloured).text.includes(token))
+    check("redactDeep shows it", JSON.stringify(redactDeep({ out: coloured }).value).includes(token))
+    check("redactBlocks shows it", JSON.stringify(redactBlocks([{ type: "text", text: coloured }]).content).includes(token))
+    check("redactJsonLine shows it", redactJsonLine(line).text.includes(token))
+    check("redactAll shows it", redactAll(coloured, []).text.includes(token))
+    check("redactAnsi hides it in raw text", !redactAnsi(coloured).text.includes(token))
+    check("redactAnsi shows it in a serialized line", redactAnsi(line).text.includes(token))
+  })
+  test("KNOWN MISS card-glued-to-letter-or-underscore: more digits glued after a card number leave it visible when the longer run fails the checksum", () => {
+    const run = fake(j("41111111", "111111112"))
+    check("shown with a card word", redactAll("card " + run + " x", [], new Set(["cards"])).text.includes(run))
   })
   test('KNOWN DEFECT TRDD-TAZDN7T1 glued-key: an sk- key and an hf_ key glued after x_ stay visible through redact, redactJsonLine, redactAll and redactAnsi, the same key standing alone is hidden by each of them', () => {
     const openai = fake(j('s', 'k-', 'Qm3Lx8Rt2Vn6', 'Pw9Ds4Hk1Yc7', 'Gb5Zj0Fa8Mu3', 'Eq6Tr2Wo9Ni4'))
