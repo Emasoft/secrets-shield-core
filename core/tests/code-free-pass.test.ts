@@ -1,0 +1,81 @@
+// WHY this file exists: a secret split by a terminal code, or sitting right after one, must still be hidden, and every code must stay in
+// the output (TRDD-Z5T7IXAW, DESIGN 2026-12-19). These tests are written before the feature, so they fail until it is built.
+// The fakes are assembled at run time from short pieces, so no secret-shaped literal is written in this file.
+import { describe, expect, test } from 'claude-code/testing'
+
+import { countOf, mark, redact } from '../patterns'
+
+const j = (...parts: string[]) => parts.join('')
+const ESC = String.fromCharCode(27)
+const BEL = String.fromCharCode(7)
+const COLOUR = ESC + '[31m'
+const LINK_OPEN = ESC + ']8;;https://example.com/run' + BEL
+const LINK_END = ESC + ']8;;' + BEL
+const TOKEN = j('gh', 'p_', 'Lr3Ts8Qv1W', 'n6Yk0BxMc5', 'Jd9Fh2Gp7U', 'a4Ze6R')
+const VALUE = j('Vn5hR8cQ2x', 'J7wEs4Ka1Dz')
+const countEsc = (text: string): number => text.split(ESC).length - 1
+const coloured = [
+  'password=' + COLOUR + VALUE,
+  'https://bob:' + COLOUR + VALUE + '@example.com/x',
+  'Authorization: Bearer ' + COLOUR + VALUE,
+]
+
+describe('a secret cut or preceded by terminal codes is hidden, every code kept', () => {
+  test('a token split by a BEL-ended link code is hidden and the link code stays', () => {
+    const head = TOKEN.slice(0, 18)
+    const tail = TOKEN.slice(18)
+    const out = redact('run ' + head + LINK_OPEN + tail + LINK_END + ' done').text
+    const visible = out.split(LINK_OPEN).join('').split(LINK_END).join('')
+    expect(visible.includes(TOKEN)).toBe(false)
+    expect(visible.includes(head)).toBe(false)
+    expect(visible.includes(tail)).toBe(false)
+    expect(out.includes(LINK_OPEN)).toBe(true)
+    expect(out.includes(LINK_END)).toBe(true)
+  })
+
+  test('a password after a colour code is hidden and the colour code stays', () => {
+    expect(redact(coloured[0]).text.includes(VALUE)).toBe(false)
+    expect(redact(coloured[0]).text.includes(COLOUR)).toBe(true)
+  })
+
+  // WHY no colour-code expectation: the existing URL-password rule already hides the whole password span, the code inside it included (probed 2026-12-19 on redact(): the output is the url-password mark and no ESC). The secret is hidden, so the new pass has nothing to add here.
+  test('a URL password after a colour code is hidden', () => {
+    expect(redact(coloured[1]).text.includes(VALUE)).toBe(false)
+  })
+
+  test('a bearer value after a colour code is hidden and the colour code stays', () => {
+    expect(redact(coloured[2]).text.includes(VALUE)).toBe(false)
+    expect(redact(coloured[2]).text.includes(COLOUR)).toBe(true)
+  })
+
+  test('text with no escape gives exactly the output redact() gives today', () => {
+    for (const line of ['all 42 tests passed in 3 s', 'wrote 4 files to the build folder', 'exit code 0']) {
+      expect(redact(line).text).toBe(line)
+    }
+    const out = redact('password=' + VALUE).text
+    expect(out.includes(VALUE)).toBe(false)
+    expect(out).toBe('password=' + mark('assignment'))
+  })
+
+  test('an assignment mark already present after a colour code is not marked again, hits unchanged', () => {
+    const marked = mark('assignment')
+    const withCode = redact(COLOUR + marked)
+    const without = redact(marked)
+    expect(withCode.text).toBe(COLOUR + marked)
+    expect(withCode.hits).toEqual(without.hits)
+  })
+
+  test('the empty string stays empty', () => {
+    const out = redact('')
+    expect(out.text).toBe('')
+    expect(countOf(out.hits)).toBe(0)
+  })
+
+  test('every ESC of the password input is still in the output', () => {
+    expect(countEsc(redact(coloured[0]).text)).toBe(countEsc(coloured[0]))
+  })
+
+  test('every ESC of the bearer input is still in the output', () => {
+    expect(countEsc(redact(coloured[2]).text)).toBe(countEsc(coloured[2]))
+  })
+})

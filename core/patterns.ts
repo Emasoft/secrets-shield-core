@@ -6,6 +6,7 @@ import { githubTokenClassic, githubTokenFineGrained, gitlabAgentToken, gitlabCic
 import { dockerPat, npmrcAuthToken, npmToken, pypiToken, sendgridKey, xmlPassword } from './rules/dev-services'
 import { bearerBare, bearerToken, jwt, jwtWide, privateKey, sshPublicKey } from './rules/key-material'
 import { slackAppToken, slackConfigAccessToken, slackConfigRefreshToken, slackToken, slackWebhook, stripeApiKey, stripeWebhookSecret } from './rules/messaging-payments'
+import { hasTerminalCode, stripTerminalCodes, TERMINAL_CODE } from './escape'
 import type { Rule } from './rules/rule'
 
 export type Hits = Record<string, number>
@@ -1048,7 +1049,60 @@ export function redact(text: string): { text: string; hits: Hits } {
   const hits: Hits = {}
   const found = new Map<string, string>()
   const out = hideKnown(redactInto(text, hits, found), found)
-  return { text: out, hits }
+  return { text: hideAcrossCodes(out, hits, found), hits }
+}
+
+// WHY (TRDD-Z5T7IXAW): the rules read a secret as one run of characters, so a colour, erase or link code inside it or right before it kept it visible. This pass reads a copy of the
+// already redacted text with those codes removed, hides what the rules find there, and puts each new mark on the raw text. It only replaces stretches the first pass left visible and never
+// removes a code (a code inside a hidden stretch is moved to just after its mark), so text without a code, and everything hidden before, stays as it was. Any misalignment returns `out` unchanged.
+function hideAcrossCodes(out: string, hits: Hits, found: Map<string, string>): string {
+  if (!hasTerminalCode(out)) return out
+  const { clean, at } = stripTerminalCodes(out)
+  const hits2: Hits = {}
+  const found2 = new Map(found)
+  const result = hideKnown(redactInto(clean, hits2, found2), found2)
+  if (result === clean) return out
+  const spans = newSpans(clean, result)
+  if (spans === undefined) return out
+  let text = ''
+  let from = 0
+  for (const [s, e, markText] of spans) {
+    const rawStart = at[s]!
+    const rawEnd = at[e - 1]! + 1
+    text += out.slice(from, rawStart) + markText + [...out.slice(rawStart, rawEnd).matchAll(TERMINAL_CODE)].map(code => code[0]).join('')
+    from = rawEnd
+  }
+  addHits(hits, hits2)
+  return text + out.slice(from)
+}
+
+// WHY: marks that were already in `clean` look the same as new ones, so a mark that `clean` already holds at the cursor is skipped, and every other mark is a new hidden span: the plain pieces between marks occur in `clean` in order, so a span runs from the end of one piece to the start of the next. Returns undefined when the pieces do not line up (two new marks with nothing between them, a piece not found).
+function newSpans(clean: string, result: string): Array<[number, number, string]> | undefined {
+  const parts = result.split(MARK_SPLIT)
+  const spans: Array<[number, number, string]> = []
+  let at = 0
+  let open: { start: number; text: string } | undefined
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i]!
+    if (i % 2 === 1) {
+      if (open !== undefined) return undefined
+      if (clean.startsWith(part, at)) at += part.length
+      else open = { start: at, text: part }
+      continue
+    }
+    if (open === undefined) {
+      if (!clean.startsWith(part, at)) return undefined
+      at += part.length
+      continue
+    }
+    const last = i === parts.length - 1
+    const end = last ? clean.length - part.length : part === '' ? -1 : clean.indexOf(part, at + 1)
+    if (end <= at || !clean.startsWith(part, end)) return undefined
+    spans.push([open.start, end, open.text])
+    at = end + part.length
+    open = undefined
+  }
+  return spans
 }
 
 export function countOf(hits: Hits): number {
