@@ -4,7 +4,7 @@ title: Release decision for v0.4.0 waits on the owner
 column: human_review
 status: tasked
 created: 2026-12-19T02:38:23+0100
-updated: 2026-12-19T03:34:15+0100
+updated: 2026-12-19T03:42:31+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: audit
@@ -37,3 +37,4 @@ History: diffs and commit messages of v0.3.0..v050 were searched for the private
 Replaces earlier lines. A BEL-ended link code inside a token leaves the whole token visible. By jev-auto-allow reading its code, a home path plus a marked secret is still redacted. Commit to approve is 21cdc26. The full test suite has not run on it.
 Superseded in Owner decisions: keeps its tail visible (the whole token stays); secrets included (my inference, wrong when a secret is also marked); a0a0f20 (offer the tip holding this note). The strip-and-rerun miss is the peer report, never run here.
 By the peer report: results over 1048576 characters, a library timeout, error or non-JSON reply, and a change to a binary field also stay unredacted. It says it is fixing its own strip step for the link case.
+21cdc26 is superseded. The commit to approve is c86c453, which holds the code and the link-code known-miss entry. That entry lacks a Test line, so the janitor name checker would reject it.

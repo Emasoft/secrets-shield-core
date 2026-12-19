@@ -4,7 +4,7 @@ title: A token after a written u-escape, x-escape, form feed or colour code stay
 column: todo
 status: tasked
 created: 2026-12-18T18:51:45+0100
-updated: 2026-12-19T02:07:04+0100
+updated: 2026-12-19T03:42:17+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -36,3 +36,8 @@ Fixed on v050 for tokens after a colour code. Still open: assignment values and 
 Also visible after a colour code: a bearer value (code between Bearer and the value) and a token followed by an erase code as grep --color prints. Janitor position, not a release confirmation: assignment values and URL passwords after a colour code are leaks too, on serialized and raw text, to be hidden with nothing hidden today becoming visible and no masked value or ordinary text newly hidden.
 Janitor position, not a release confirmation: a token followed by an erase code (grep --color) is a leak too, on serialized and raw text. redactAnsi hides the raw-text case (pinned). The combined fix for colour and erase codes is proposed, not written: it changes the central redaction path and needs a position mapping that lives in ansi.ts, which imports patterns.ts.
 A token after an erase code is now hidden (grep --color). Bridge op jsonl hid a token after a plain colour code in a probe before this change. Still open: assignment, URL and bearer values next to colour codes.
+
+## Link and colour code plan
+
+Defect: a token split by a BEL-ended link code stays whole in redactJsonLine (probe with one-piece control hidden). Its KNOWN-MISSES entry has no Test line yet, which the janitor name checker rejects.
+Plan, awaiting owner: move code stripping and the mark text to modules that do not import patterns.ts; run secret rules on a code-free copy; mark new spans in the original, keeping inner codes. Tests: every input escape survives, written forms such as backslash-u001b covered, fragments that form a secret only when codes are removed, the four shown-colour checks, a link split. README needs consumer confirmation.
