@@ -4,7 +4,7 @@ title: Finish the behaviour audit of the source files that have no report
 column: todo
 status: tasked
 created: 2026-12-18T12:25:57+0100
-updated: 2026-12-18T15:13:53+0100
+updated: 2026-12-19T01:16:17+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: audit
@@ -36,3 +36,7 @@ A worker probed 60 findings from 25 reports and marked 27 confirmed, 20 not repr
 Later the same day core/known.ts also timed out, and scan/jsonl.ts got a report under reports_dev/llm-externalizer/behavior-audit-missing, not yet checked. core/patterns.ts was still running. The AWS backslash-n leak is also in the 0.4.0 release branch.
 The file by file run on core/patterns.ts also stopped at its 900 s limit. No report exists for core/ansi.ts, core/cards.ts, core/known.ts or core/patterns.ts.
 Cleanup left. Temporary probe folders with fake data are listed in the audit-findings report under reports_dev/cheap-worker, in its Notes. A permission hook blocked their removal, and some folders were not recorded.
+
+## Audit results 2026-12-19
+
+Correction: the line above saying no report exists for ansi, cards, known and patterns is out of date. Reports exist under reports_dev/cheap-worker: 20261218_165640+0100-audit-patterns.md and 20261218_174950+0100-audit-ansi-cards-known.md. Still open: matching their findings to cards or KNOWN-MISSES (including the redactBlocks null crash and the glued-digits card case), the scan/jsonl.ts report not yet checked, and 13 probed findings not checked.
