@@ -162,6 +162,17 @@ Exit codes: 3 incomplete; otherwise 1 when a marker was left or a file with mark
 
 `SHIELD_SCAN_VERSION` overrides the version written in the summary. Without it the version comes from `.claude-plugin/plugin.json` when that file exists, else from `scan/version.ts`. A set value must be non-empty, at most 64 characters, without whitespace or control characters.
 
+## tools/vendor_into.py: vendoring
+
+Copies the files of one tag or commit of this repo into a consumer and writes `UPSTREAM.json`. `README.md` states when it refuses to run and what it deletes.
+
+| Option | Meaning |
+|---|---|
+| `--into` | Required. The consumer root, an existing git work tree. |
+| `--dir` | Required. The folder inside `--into` that receives the files. |
+| `--ref` | Required. The tag or commit of this repo to vendor. |
+| `--only` | Optional, repeatable. Vendors only the named file or folder; without it every tracked file except `tools/` is vendored. |
+
 ## Versioning
 
 The version in `package.json` follows semver for the exports listed in this file outside "Other exports": a removal, rename or signature change needs a major version; a new export a minor one. A change to what an existing call hides or leaves visible is a minor version at least and is named in the release notes with the lines it changes, because a consumer test that pins exact output breaks on it. The `pattern.source` of a rule is not a contract.
