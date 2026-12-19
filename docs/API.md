@@ -192,7 +192,7 @@ These names are exported by the source files but are not described elsewhere in 
 - `propagates`: Decides whether a value found by a rule is a real secret to search for elsewhere in the text, returning false for markers, placeholders, short values, paths, emails, plain identifiers and similar non-secrets.
 - `stringSpans`: Returns the start and end index of every string token in a JSON document, skipping escaped quotes, and throws when a string has no closing quote.
 - `URL_PASSWORD_BOUND`: The limit of 4096 on the markers in a URL user part and the colons in its password span. Above it the password is still hidden, but a port is not told apart from a password and the password is not propagated.
-- `JSON_ESCAPE_BOUND`: 49152. A secret-named JSON value with more escape pairs than this is hidden whole, without the usual checks; the pass runs only when the whole text holds more than that many backslashes.
+- `JSON_ESCAPE_BOUND`: 49152. A secret-named plain JSON value with more escape pairs than this is hidden whole, without the usual checks. A value over the bound inside escaped (nested) JSON is not covered by this pass.
 - `JSON_ESCAPED`: A regular expression that finds a key and value pair written inside a JSON string, with backslash-escaped quotes, so that the value in it can be hidden.
 - `MARK_BODY`: The regular expression source of the JANITOR-REDACTED marker form, without a capture group, used to build the marker patterns.
 
