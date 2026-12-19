@@ -4,7 +4,7 @@ title: Release decision for v0.4.0 waits on the owner
 column: human_review
 status: tasked
 created: 2026-12-19T02:38:23+0100
-updated: 2026-12-19T10:43:12+0100
+updated: 2026-12-19T13:58:37+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: audit
@@ -22,6 +22,7 @@ approval-datetime: 2026-12-19T02:38:23+0100
 ## Approval log
 
 - 2026-12-19T02:38:23+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+OWNER ANSWER 2026-12-19 (real user input via AskUserQuestion): push approved as 'Yes, push all': push branch v050 (not main) to Emasoft/secrets-shield-core and publish the GitHub pre-release v0.4.0-rc1 with redact_bridge.mjs and its .sha256, design cards included. Asked with: 214 commits as of that check, 114 touching design/, with quoted owner and peer text. Open at approval: second history scanner refused, UBS covered 12 of 22 changed files, authorship of 642a956 and 33a0c24 unverified (self-reports only).
 
 ## Owner decisions
 

@@ -4,7 +4,7 @@ title: Context-based judgement of hex strings and stored secrets, vault removal 
 column: backburner
 status: tasked
 created: 2026-12-19T12:16:21+0100
-updated: 2026-12-19T13:16:53+0100
+updated: 2026-12-19T13:58:37+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: feature
@@ -32,3 +32,4 @@ JANITOR CORRECTION 2026-12-19 (peer, not owner): (1) its consent is an opinion, 
 JANITOR VAULT CHECK 2026-12-19 (peer, partial): searched scripts/ (Python) for vault.db, secret-shield-vault, jss and hooks/ (TypeScript) for vault.db, bun:sqlite, node:sqlite. Found no janitor code opening the vault file; only test files with a mocked jss. Not searched: scripts/memgrep (Rust), shell, JSON/YAML config, the installed jss tool, other names or paths; the hooks/ search was not re-run to confirm it finished; known.ts takes rows as arguments, who passes them not followed. Evidence of no reader in searched places, not proof of none.
 JEV-AUTO-ALLOW CORRECTION 2026-12-19 (peer): its earlier ctx answer is UNVERIFIED in three points: (1) bridge tolerance of an unknown ctx field was not read or run on its side; (2) the Jev-path caller that builds t was not read; (3) whether PostToolUse has the tool input is unknown. The owner has decided nothing about the mod passing context; ctx is a possibility, not a commitment. Check on this side: does redact_bridge parse tolerate an extra field.
 BRIDGE TOLERANCE CHECK 2026-12-19 (main agent, read core/redact_bridge.ts lines 40-60, not run): handle() JSON.parses the line and reads only t, op, homes, passes by name; any other field, ctx included, is never examined, so an extra field is ignored today. A comment there says unknown fields were always ignored. Not run against a live request. The Jev-path caller and PostToolUse tool-input questions stay with the mod.
+OWNER ANSWER 2026-12-19 (real user input via AskUserQuestion, after the question stated agent-release options): rule for releasing a falsely redacted secret = 'Agent, any rule': an agent may release any value through the library function, whatever rule matched it. The janitor's human-only-for-strong-rule option was offered and NOT chosen. Open points still for the design: how a context input stays non-forgeable (janitor requirement), the vault schema change (owner decides, other consumers jss and jev-auto-allow not yet asked), and that restore.ts stays human-only unless this card changes it. Nothing built.
