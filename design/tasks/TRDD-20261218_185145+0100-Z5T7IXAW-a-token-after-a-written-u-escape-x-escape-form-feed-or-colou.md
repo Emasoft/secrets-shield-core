@@ -4,7 +4,7 @@ title: A token after a written u-escape, x-escape, form feed or colour code stay
 column: todo
 status: tasked
 created: 2026-12-18T18:51:45+0100
-updated: 2026-12-19T01:48:03+0100
+updated: 2026-12-19T01:52:10+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -34,3 +34,4 @@ Probed on v050: the colour-code leak also shows through redactDeep, redactBlocks
 Wider than tokens: on v050 a colour code also leaves an assignment value and a URL password visible through redact (pinned in known-misses.test.ts). A fix limited to the token rules would not cover them. A Bearer value after a colour code was hidden.
 Fixed on v050 for tokens after a colour code. Still open: assignment values and URL passwords after a colour code, and tokens after written u0026 or form feed. Five test files: 922 pass, 1 timing test failed there and passed alone. Full suite not rerun.
 Also visible after a colour code: a bearer value (code between Bearer and the value) and a token followed by an erase code as grep --color prints. Janitor position, not a release confirmation: assignment values and URL passwords after a colour code are leaks too, on serialized and raw text, to be hidden with nothing hidden today becoming visible and no masked value or ordinary text newly hidden.
+Janitor position, not a release confirmation: a token followed by an erase code (grep --color) is a leak too, on serialized and raw text. redactAnsi hides the raw-text case (pinned). The combined fix for colour and erase codes is proposed, not written: it changes the central redaction path and needs a position mapping that lives in ansi.ts, which imports patterns.ts.
