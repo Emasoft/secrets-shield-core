@@ -906,8 +906,8 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>): strin
 }
 
 // WHY: a written escape (backslash-n, %22) ends in a word character, so a rule that starts with a word boundary or a lookbehind does not match right after it. This run reads a copy with a private-use character behind each escape and takes only the matches that start there. It runs after every other pass, so it can only hide more.
-// A colour code (real escape byte, or written u001b / x1b in serialized text) ends in m, a word character, so it is read the same way.
-const WRITTEN_ESCAPE = /\\[nrt]|%[0-9A-Fa-f]{2}|(?:\x1b|\\u001[bB]|\\x1[bB])\[[0-9;]*m/g
+// A colour code or an erase code (real escape byte, or written u001b / x1b in serialized text) ends in m or K, a word character, so it is read the same way. grep --color puts an erase code right before the match.
+const WRITTEN_ESCAPE = /\\[nrt]|%[0-9A-Fa-f]{2}|(?:\x1b|\\u001[bB]|\\x1[bB])\[[0-9;]*[mK]/g
 
 function applyAfterEscapes(text: string, hits: Hits, found: Map<string, string>): string {
   if (text.search(WRITTEN_ESCAPE) === -1) return text

@@ -404,7 +404,9 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     check("control: the bearer value is hidden", !redact(header + value).text.includes(value))
     check("shown: colour between Bearer and the value", redact(header + colour + value).text.includes(value))
     const esc = String.fromCharCode(27)
-    check("shown: grep colour, an erase code after the colour code", redact(esc + "[01;31m" + esc + "[K" + token).text.includes(token))
+    check("hidden: grep colour, an erase code after the colour code", !redact(esc + "[01;31m" + esc + "[K" + token).text.includes(token))
+    check("hidden: grep colour in a serialized line", !redactJsonLine(JSON.stringify({ out: esc + "[01;31m" + esc + "[K" + token })).text.includes(token))
+    check("erased words are unchanged", redact(esc + "[Kall tests passed").text === esc + "[Kall tests passed")
     check("redactAnsi hides the grep colour case", !redactAnsi(esc + "[01;31m" + esc + "[K" + token).text.includes(token))
   })
   test("KNOWN MISS card-glued-to-letter-or-underscore: more digits glued after a card number leave it visible when the longer run fails the checksum", () => {
