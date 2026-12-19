@@ -4,7 +4,7 @@ title: A token after a written u-escape, x-escape, form feed or colour code stay
 column: todo
 status: tasked
 created: 2026-12-18T18:51:45+0100
-updated: 2026-12-19T09:28:01+0100
+updated: 2026-12-19T09:58:38+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -45,3 +45,4 @@ Also required: an already masked value is not masked again; text without codes g
 - Consumer jev-auto-allow, 2026-12-19: no objection to hiding the link-split token and the values after a colour code. It uses bridge op jsonl; a changed result needs a new mark, same JSON shape, empty strings stay empty; pre-release wanted first. Janitor answered below.
 - Janitor, 2026-12-19: accepts the change. Nothing hidden today may become visible (sole exception values cut over 50% in named known-length formats); masked values and ordinary text must not become newly hidden. It imports no export yet. Its other adoption checks on serialized lines: written u0026 or form feed, colon colour codes, ESC ( B, bare ESC, coloured key, YAML value after a code.
 - DECISION 2026-12-19: implement on local v050. Build as add-only: existing readings run unchanged, a code-free reading only adds marks; text without codes gives identical output. Strip only colour, erase and link codes; cursor moves stay a documented miss. Janitor shapes to test through bridge op jsonl on serialized lines, made-up values: u0026, form feed, bare ESC, ESC ( B, colon forms, bearer, assignment, URL password, YAML, coloured key, erase code, link-split token. Before editing core/patterns.ts, read the lines that exist only in the main checkout.
+- Locate report 2026-12-19 (reports_dev/cheap-worker/20261219_095736+0100-codes-locate.md, by a worker, not re-read in code by me): redact() runs the token rules inside redactInto (patterns.ts ~891-914), which ends in applyAfterEscapes (~921, WRITTEN_ESCAPE ~919). That pass already covers colour (m) and erase (K) codes, real or written, for token rules that start with a word boundary or lookbehind. A BEL-ended link code is read nowhere in patterns.ts. The escape regex SEQUENCE lives only in ansi.ts (L16-24), which imports patterns.ts, so a shared regex needs a new file with no imports (core/marker.ts and core/rules/rule.ts have none but do not fit). Pinned leaks: one test, known-misses.test.ts:378-411. Open design point: redactInto returns text, not spans, so marking spans of a code-free copy back in the original needs a position map; this is the hard part and is not designed yet. Line numbers shift with the uncommitted exemption edits.
