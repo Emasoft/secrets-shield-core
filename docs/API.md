@@ -187,12 +187,12 @@ These names are exported by the source files but are not described elsewhere in 
 - `isDottedName`: Tests whether a value is a dotted name: letters, digits, hyphens and dots, with at least one dot, no doubled dot and no dot at either end.
 - `isLowercaseSlug`: Tests whether a value is a lowercase slug: lowercase letters with at least one separator (dot, slash, underscore or hyphen), no doubled separator and no separator at either end.
 - `TOKEN_ORDER`: The token rules reduced to a list of kind, pattern source and flags triples, in rule order.
-- `mapJsonLineStrings`: Applies a function to every decoded string value of one JSON line and returns the rewritten line.
+- `mapJsonLineStrings`: Applies a function to the decoded strings of one JSON line and returns the rewritten line; a string that is itself a JSON document is walked (to 3 levels) rather than passed whole.
 - `mapStrings`: Walks a JSON-like value and returns a copy in which each string it reaches is replaced by the function result, with its key passed along. Objects and arrays nested more than 12 levels deep are returned unchanged, with the strings in them.
 - `propagates`: Decides whether a value found by a rule is a real secret to search for elsewhere in the text, returning false for markers, placeholders, short values, paths, emails, plain identifiers and similar non-secrets.
 - `stringSpans`: Returns the start and end index of every string token in a JSON document, skipping escaped quotes, and throws when a string has no closing quote.
 - `URL_PASSWORD_BOUND`: The limit of 4096 on the markers in a URL user part and the colons in its password span. Above it the password is still hidden, but a port is not told apart from a password and the password is not propagated.
-- `JSON_ESCAPE_BOUND`: The limit of 49152 on the backslashes and escape pairs in a JSON value that the escape handling counts.
+- `JSON_ESCAPE_BOUND`: 49152. A secret-named JSON value with more escape pairs than this is hidden whole, without the usual checks; the pass runs only when the whole text holds more than that many backslashes.
 - `JSON_ESCAPED`: A regular expression that finds a key and value pair written inside a JSON string, with backslash-escaped quotes, so that the value in it can be hidden.
 - `MARK_BODY`: The regular expression source of the JANITOR-REDACTED marker form, without a capture group, used to build the marker patterns.
 
