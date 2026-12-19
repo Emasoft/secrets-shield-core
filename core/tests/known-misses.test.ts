@@ -397,12 +397,12 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     const url = (lead: string) => lead + "https://bob:" + value + "@example.com/x"
     check("control: the assignment is hidden", !redact(assignment + value).text.includes(value))
     check("control: the URL password is hidden", !redact(url("")).text.includes(value))
-    check("shown: colour before the name", redact(colour + assignment + value).text.includes(value))
-    check("shown: colour before the value", redact(assignment + colour + value).text.includes(value))
-    check("shown: colour before the URL", redact(url(colour)).text.includes(value))
+    check("hidden now (TRDD-Z5T7IXAW): colour before the name", !redact(colour + assignment + value).text.includes(value))
+    check("hidden now (TRDD-Z5T7IXAW): colour before the value", !redact(assignment + colour + value).text.includes(value))
+    check("hidden now (TRDD-Z5T7IXAW): colour before the URL", !redact(url(colour)).text.includes(value))
     const header = "Authorization: Bearer "
     check("control: the bearer value is hidden", !redact(header + value).text.includes(value))
-    check("shown: colour between Bearer and the value", redact(header + colour + value).text.includes(value))
+    check("hidden now (TRDD-Z5T7IXAW): colour between Bearer and the value", !redact(header + colour + value).text.includes(value))
     const esc = String.fromCharCode(27)
     check("hidden: grep colour, an erase code after the colour code", !redact(esc + "[01;31m" + esc + "[K" + token).text.includes(token))
     check("hidden: grep colour in a serialized line", !redactJsonLine(JSON.stringify({ out: esc + "[01;31m" + esc + "[K" + token })).text.includes(token))

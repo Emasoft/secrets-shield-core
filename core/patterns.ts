@@ -1143,7 +1143,8 @@ export function redactDeep(value: unknown): { value: unknown; hits: Hits } {
     const done: Hits = {}
     // WHY the header is put in front: under a `Cookie` or `set-cookie` key the pairs arrive without the text that makes them a cookie context.
     const header = key !== undefined && COOKIE_KEY.test(key) ? 'Cookie: ' : ''
-    const out = redactInto(header + node, done, found).slice(header.length)
+    // WHY the code-aware pass here (TRDD-Z5T7IXAW): redactText and the tool results reach the rules through this walk, which left a secret cut by or right after a terminal code visible; it returns its input when the text has no code. The header holds no code, so the slice still removes exactly it.
+    const out = hideAcrossCodes(redactInto(header + node, done, found), done, found).slice(header.length)
     if (countOf(done) === 0) return node
     addHits(hits, done)
     return out
@@ -1284,6 +1285,8 @@ export function redactJsonLine(line: string): { text: string; hits: Hits } {
   let out = redactTokens(line, 0, hits, found)
   out = redactInto(parseable(out), hits, found)
   out = mapJsonStrings(parseable(out), 0, s => hideKnown(s, found))
+  // WHY a last walk with the code-aware pass (TRDD-Z5T7IXAW): a colour or link code in a JSON line is written as a backslash-u escape, so the pass of redact() runs on each decoded string, where the code is a real ESC; a string with no code comes back as it is.
+  out = mapJsonStrings(parseable(out), 0, s => hideAcrossCodes(s, hits, found))
   if (Object.is(out, line)) return { text: line, hits }
   return { text: parseable(out), hits }
 }
@@ -1319,7 +1322,8 @@ function readJsonLines(text: string, hits: Hits, found: Map<string, string>): st
       const lineHits: Hits = {}
       const lineFound = new Map<string, string>()
       try {
-        const out = redactTokens(line, 0, lineHits, lineFound)
+        // WHY the code-aware pass on each decoded string (TRDD-Z5T7IXAW): in a JSON line a colour or link code is written as a backslash-u escape, so only the decoded string holds the real ESC; parseable turns a broken line into the fixed error caught below.
+        const out = mapJsonStrings(parseable(redactTokens(line, 0, lineHits, lineFound)), 0, s => hideAcrossCodes(s, lineHits, lineFound))
         addHits(hits, lineHits)
         for (const [value, kind] of lineFound) found.set(value, kind)
         return out

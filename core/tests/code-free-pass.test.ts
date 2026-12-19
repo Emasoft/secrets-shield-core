@@ -3,7 +3,7 @@
 // The fakes are assembled at run time from short pieces, so no secret-shaped literal is written in this file.
 import { describe, expect, test } from 'claude-code/testing'
 
-import { countOf, mark, redact } from '../patterns'
+import { countOf, mark, redact, redactJsonLine, redactText } from '../patterns'
 
 const j = (...parts: string[]) => parts.join('')
 const ESC = String.fromCharCode(27)
@@ -77,5 +77,81 @@ describe('a secret cut or preceded by terminal codes is hidden, every code kept'
 
   test('every ESC of the bearer input is still in the output', () => {
     expect(countEsc(redact(coloured[2]).text)).toBe(countEsc(coloured[2]))
+  })
+})
+
+const VALUE2 = j('Pk4tW9bN3s', 'Q6mYc2Hx8Lf')
+const HEAD = TOKEN.slice(0, 18)
+const TAIL = TOKEN.slice(18)
+const LINK_LINE = 'run ' + HEAD + LINK_OPEN + TAIL + LINK_END + ' done'
+const withoutLinks = (text: string): string => text.split(LINK_OPEN).join('').split(LINK_END).join('')
+
+describe('more cases of a secret next to terminal codes', () => {
+  // WHY no ESC: the URL-password rule hides the whole password span, the colour code inside it included (probed 2026-12-19).
+  test('a URL password after a colour code: neither the value nor the code is in the output', () => {
+    const out = redact(coloured[1]).text
+    expect(out.includes(VALUE)).toBe(false)
+    expect(out.includes(ESC)).toBe(false)
+  })
+
+  test('two coloured assignment values on one line, ordinary text between them, are both hidden and both codes stay', () => {
+    const line = 'a password=' + COLOUR + VALUE + ' then token=' + COLOUR + VALUE2
+    const out = redact(line).text
+    expect(out.includes(VALUE)).toBe(false)
+    expect(out.includes(VALUE2)).toBe(false)
+    expect(countEsc(out)).toBe(2)
+  })
+
+  test('a mark already present before a coloured secret: the old mark is unchanged and the coloured secret is hidden', () => {
+    const line = 'password=' + mark('assignment') + ' ' + 'token=' + COLOUR + VALUE
+    expect(redact(line).text).toBe('password=' + mark('assignment') + ' token=' + COLOUR + mark('assignment'))
+  })
+
+  test('a code before or inside a secret does not change the hit count', () => {
+    const pairs: Array<[string, string]> = [
+      ['password=' + COLOUR + VALUE, 'password=' + VALUE],
+      ['Authorization: Bearer ' + COLOUR + VALUE, 'Authorization: Bearer ' + VALUE],
+      [coloured[1], 'https://bob:' + VALUE + '@example.com/x'],
+      [LINK_LINE, 'run ' + TOKEN + ' done'],
+    ]
+    for (const [withCode, plain] of pairs) expect(redact(withCode).hits).toEqual(redact(plain).hits)
+  })
+})
+
+// WHY these exist: redact() hides a secret cut or preceded by a code, but redactJsonLine and redactText are separate entry points.
+// Probed 2026-12-19: both left the link-split token and the coloured password visible. These pin the correct behaviour (hidden).
+describe('the JSON-line and text entry points hide a secret next to terminal codes', () => {
+  test('redactJsonLine hides a link-split token inside a JSON string', () => {
+    const out = redactJsonLine(JSON.stringify({ text: LINK_LINE })).text
+    const text = withoutLinks((JSON.parse(out) as { text: string }).text)
+    expect(text.includes(TOKEN)).toBe(false)
+    expect(text.includes(HEAD)).toBe(false)
+    expect(text.includes(TAIL)).toBe(false)
+  })
+
+  test('redactJsonLine hides a coloured password inside a JSON string', () => {
+    const out = redactJsonLine(JSON.stringify({ text: coloured[0] })).text
+    expect((JSON.parse(out) as { text: string }).text.includes(VALUE)).toBe(false)
+  })
+
+  test('redactText hides a link-split token', () => {
+    const text = withoutLinks(redactText(LINK_LINE).text)
+    expect(text.includes(TOKEN)).toBe(false)
+    expect(text.includes(HEAD)).toBe(false)
+    expect(text.includes(TAIL)).toBe(false)
+  })
+
+  test('redactText hides a coloured password', () => {
+    expect(redactText(coloured[0]).text.includes(VALUE)).toBe(false)
+  })
+
+  // WHY through the bridge process: op jsonl is the path jev-auto-allow uses, and in a JSON line the colour code arrives written as a backslash-u escape, not as a raw ESC.
+  test('bridge op jsonl hides a password after a colour code written as an escape, and the line stays JSON', async () => {
+    const line = JSON.stringify({ text: coloured[0] })
+    expect(line.includes('\\u001b')).toBe(true)
+    const child = Bun.spawn(['bun', import.meta.dir + '/../redact_bridge.ts'], { stdin: new Blob([JSON.stringify({ op: 'jsonl', t: line, homes: [] })]), stdout: 'pipe', stderr: 'pipe', env: { PATH: process.env.PATH } })
+    const out = (JSON.parse(await new Response(child.stdout).text()) as { t: string }).t
+    expect(out.includes(VALUE)).toBe(false)
+    expect((JSON.parse(out) as { text: string }).text.includes(VALUE)).toBe(false)
   })
 })
