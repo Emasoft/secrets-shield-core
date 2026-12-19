@@ -331,3 +331,31 @@ describe('a cut token glued to a second secret the first pass missed', () => {
     expect(out.endsWith(' x ' + PK + ' end')).toBe(true)
   })
 })
+
+// WHY (TRDD-Z5T7IXAW, hideFoundAcrossCodes): an earlier fallback built a regex with a code group between every character of the value and threw 'regular expression too large' on a 26 KB
+// private key (probed 2026-12-19); redact must never throw. The body is about 26 KB of 64-character lines, each line distinct, generated at run time from a seeded counter.
+describe('a PEM-sized private key in the fallback', () => {
+  const B64 = j('ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz', '0123456789+/')
+  const line64 = (seed: number): string => {
+    let s = seed >>> 0
+    let out = ''
+    for (let i = 0; i < 64; i++) {
+      s = (Math.imul(s, 1103515245) + 12345) >>> 0
+      out += B64[(s >>> 16) % B64.length]
+    }
+    return out
+  }
+  const BIG_BODY = Array.from({ length: 410 }, (_, i) => line64(i + 1)).join('\n')
+  const bigBlock = j('-----BEGIN ', 'RSA PRI') + COLOUR + j('VATE KEY', '-----') + '\n' + BIG_BODY + '\n' + j('-----END ', 'RSA PRIVATE KEY', '-----')
+
+  test('a 26 KB key cut by a colour code, a cut token glued before it: no throw, both hidden, every ESC kept', () => {
+    const input = 'a ' + cutByColour(CUT) + bigBlock + ' end'
+    expect(BIG_BODY.length).toBeGreaterThan(26000)
+    let out = ''
+    expect(() => { out = redact(input).text }).not.toThrow()
+    expectHidden(out, CUT)
+    expect(out.includes(BIG_BODY)).toBe(false)
+    expect(BIG_BODY.split('\n').filter(line => out.includes(line))).toEqual([])
+    expect(countEsc(out)).toBe(countEsc(input))
+  })
+})
