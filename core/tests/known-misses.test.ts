@@ -409,7 +409,7 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     check("erased words are unchanged", redact(esc + "[Kall tests passed").text === esc + "[Kall tests passed")
     check("redactAnsi hides the grep colour case", !redactAnsi(esc + "[01;31m" + esc + "[K" + token).text.includes(token))
   })
-  test("KNOWN DEFECT TRDD-Z5T7IXAW terminal-code-gaps: a cursor move splits a token, a written escape hides only what the token rules read, two adjacent new marks bail", () => {
+  test("KNOWN DEFECT TRDD-Z5T7IXAW terminal-code-gaps: a cursor move splits a token, a colour code glued to a private key block bails", () => {
     const esc = String.fromCharCode(27)
     const colour = esc + "[31m"
     // (a) A cursor move is not removed by the terminal-code pass, so a token cut by one stays visible; the same cut by a colour code is hidden.
