@@ -55,6 +55,7 @@ The options `--into`, `--dir` and `--ref` are required. The script copies the fi
 
 ## Source layout
 
+- `core/rules/ai.ts`: rules for Anthropic, OpenAI and Hugging Face keys.
 - `core/rules/cloud.ts`: rules for cloud provider keys (AWS, Google, DigitalOcean).
 - `core/rules/code-hosts.ts`: rules for GitHub and GitLab tokens and the GitLab session cookie.
 - `core/rules/dev-services.ts`: rules for npm, PyPI, Docker and SendGrid tokens, XML passwords and .npmrc auth tokens.
