@@ -1,0 +1,26 @@
+---
+trdd-id: J6ONINF8
+title: opt-in rule set for unlabeled long tokens (issue 7 step 4)
+column: design_human_review
+status: tasked
+created: 2026-12-19T16:15:25+0100
+updated: 2026-12-19T16:15:25+0100
+current-owner: main-agent@secrets-shield-core
+created-by: main-agent@secrets-shield-core
+task-type: feature
+min-approval-requirement: none
+assignee: main-agent@secrets-shield-core
+mandate: true
+mandated-by: none
+approved: true
+approval-judge: main-agent@secrets-shield-core
+approval-datetime: 2026-12-19T16:15:25+0100
+---
+
+# opt-in rule set for unlabeled long tokens (issue 7 step 4)
+
+Issue 7 request 4: an opt-in rule set that hides long unlabeled tokens (no name, no known prefix). Not built. Design questions for the owner: (1) opt-in switch name and default off, (2) minimum length and entropy bound, (3) which consumers enable it, (4) exemptions already in force (git hashes, numbers, bars, masked runs) must stay visible. No code until the owner approves. Related: TRDD-ZY42VOQ1 (tool contexts, requests 2 and 3).
+
+## Approval log
+
+- 2026-12-19T16:15:25+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
