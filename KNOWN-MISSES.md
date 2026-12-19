@@ -607,3 +607,27 @@ Shape: A secret cut by a cursor move, which the pass keeps in the text it reads 
 Hidden instead: The same secret cut by or right after a colour, erase or link code or the charset switch ESC ( B, through redact, redactText, redactDeep and redactJsonLine; in a JSON line a code written as a backslash-u escape is decoded to a real ESC first.
 Card: TRDD-Z5T7IXAW
 Test: KNOWN DEFECT TRDD-Z5T7IXAW terminal-code-gaps: a cursor move splits a token
+
+## short-unquoted-braille
+
+Reason: (c) a bound kept for a reason named in the entry: the last rule of looksSecret in core/patterns.ts hides an unquoted value with no digit only from 16 characters, and braille holds no digit; the owner answer of 2026-12-19 on secrets-shield-core#16 opened this case as its own design card, and no code is written until the owner approves its design.
+Shape: An unquoted value of 1 to 15 braille glyphs (U+2800 to U+28FF, one glyph per byte, so up to 15 encoded bytes) under a secret name.
+Hidden instead: The same braille of 16 glyphs (64 and 256 are asserted in core/tests/numeric-glyph-exemption.test.ts), and quoted braille of 3 glyphs or more. Braille is never exempt under the numeric and glyph-bar rule of secrets-shield-core#16.
+Card: TRDD-AJ8UASKL
+Test: KNOWN MISS short-unquoted-braille: unquoted braille of 1 to 15 glyphs under a secret name is left visible, braille of 16 glyphs and quoted braille of 4 are hidden
+
+## bare-digits-under-secret-name
+
+Reason: (c) a bound kept for a reason named in the entry: the 1-to-7-digit rule of looksSecret in core/patterns.ts leaves such a value before its quoted branch, documented in docs/API.md as numbers of up to 7 digits being left, so a 4 to 7 digit PIN is left with them; the owner answer of 2026-12-19 on secrets-shield-core#16 opened this case as its own design card, and no code is written until the owner approves its design.
+Shape: A bare value of 1 to 7 digits under a secret name, unquoted, quoted or as a JSON pair.
+Hidden instead: A bare value of 8 digits or more.
+Card: TRDD-RNC29VI2
+Test: KNOWN MISS bare-digits-under-secret-name: a bare value of 1 to 7 digits under a secret name is left in every form, quoted and JSON included, 8 digits are hidden
+
+## unquoted-value-under-6-characters
+
+Reason: (c) a bound kept for a reason named in the entry: the last rule of looksSecret in core/patterns.ts hides an unquoted value only from 6 characters with a digit, or from 16 characters, documented in docs/API.md; the owner answer of 2026-12-19 on secrets-shield-core#16 opened this case as its own design card, and no code is written until the owner approves its design.
+Shape: An unquoted value of 5 characters or fewer under a secret name, such as a 4-digit PIN with one separator or a 5-character password.
+Hidden instead: The same value quoted, when it has 3 characters or more.
+Card: TRDD-26TXTWB0
+Test: KNOWN MISS unquoted-value-under-6-characters: an unquoted value under 6 characters under a secret name is left, the same value quoted is hidden

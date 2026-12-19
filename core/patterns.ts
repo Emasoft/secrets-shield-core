@@ -143,6 +143,42 @@ function alreadyMasked(value: string): boolean {
   return !value.split(MASK_RUN).some(piece => piece !== '' && TOKENS.some(rule => piece.search(rule.pattern) !== -1))
 }
 
+// WHY isPlainNumber and isBarGlyphs (secrets-shield-core#16, filed by the janitor: numeric constants and progress bars under a secret-looking name were hidden; owner answers 2026-12-19:
+// variant B approved, a product of two operands only, the ascending eighth-block ramp included). Only the UNQUOTED path of looksSecret calls them, so a quoted value and a JSON pair stay hidden.
+// The bounds keep a PIN, an account number or an encoded key hidden: at most 9 characters and at most 3 significant digits (2 per operand of a product), a bar of at most 2 glyphs with one
+// change point (about 16 bits, no free order), and the fixed ramp U+2581..U+2588 repeated 1 to 4 times. Braille (U+2800-U+28FF, one glyph per byte) is never exempt; no slash or percent joins.
+// Flat character classes and split only, no repeated group holding a quantifier (skillaudit REGEX_DOS).
+/** The digits of a numeric value with underscores and dots removed, then leading and trailing zeros removed: 1_000_000 has 1, 86_400 has 3. */
+function significantDigits(value: string): number {
+  return value.replace(/[_.]/g, '').replace(/^0+/, '').replace(/0+$/, '').length
+}
+/** A digit grouping (1_000_000): a first group of 1-3 digits, then groups of exactly 3, at least one underscore. */
+function isDigitGrouping(value: string): boolean {
+  return /^[0-9_]+$/.test(value) && value.includes('_') && value.split('_').every((group, i) => (Object.is(i, 0) ? /^\d{1,3}$/ : /^\d{3}$/).test(group))
+}
+/** A numeric constant: a grouped integer (N1), a one-dot decimal (N2) or a product of two operands (N3), at most 9 characters. */
+function isPlainNumber(value: string): boolean {
+  if (value.length > 9) return false
+  if (isDigitGrouping(value)) return significantDigits(value) <= 3
+  if (/^[0-9_.]+$/.test(value) && Object.is(value.split('.').length, 2)) {
+    const [whole = '', fraction = ''] = value.split('.')
+    return (/^\d{1,3}$/.test(whole) || isDigitGrouping(whole)) && /^\d{1,6}$/.test(fraction) && significantDigits(value) <= 3
+  }
+  if (/^[0-9*]+$/.test(value) && Object.is(value.split('*').length, 2)) {
+    return value.split('*').every(operand => /^[1-9]\d{0,3}$/.test(operand) && operand.replace(/0+$/, '').length <= 2)
+  }
+  return false
+}
+const EIGHTH_RAMP = '\u2581\u2582\u2583\u2584\u2585\u2586\u2587\u2588'
+/** A bar of block glyphs (U+2580-U+259F): 2-64 glyphs of at most 2 kinds with at most one change point (G1), or the ascending eighth-block ramp repeated 1 to 4 times (G2). */
+function isBarGlyphs(value: string): boolean {
+  if ([1, 2, 3, 4].some(n => Object.is(value, EIGHTH_RAMP.repeat(n)))) return true
+  if (value.length < 2 || value.length > 64 || !/^[\u2580-\u259F]+$/.test(value)) return false
+  let changes = 0
+  for (let i = 1; i < value.length; i++) if (!Object.is(value[i], value[i - 1])) changes++
+  return new Set(value).size <= 2 && changes <= 1
+}
+
 // Names that say "this value is a secret", matched on the snake_case form
 // (`apiKey` reads `api_key`) so `tokenizer` and `max_tokens` do not count...
 const SECRET_NAME = /(^|[_.-])(secrets?|token|password|passwd|passphrase|pwd|pass|api_?key|apikey|private_?key|access_?key|access_?token|auth_?key|auth_?token|client_?secret|secret_?key|credentials?|signing_?key|encryption_?key|session_?key|master_?key)([_.-]|$)/
@@ -195,6 +231,8 @@ function looksSecret(value: string, isQuoted: boolean): boolean {
   if (!Object.is(rest, value)) return looksSecret(rest, isQuoted)
   if (/^\d{1,7}$/.test(value)) return false
   if (isQuoted) return value.length >= 3 && !/\s/.test(value)
+  // Unquoted: a numeric constant or a block-glyph bar within the issue-16 bounds is not a secret (secrets-shield-core#16, owner answers 2026-12-19; see isPlainNumber).
+  if (isPlainNumber(value) || isBarGlyphs(value)) return false
   // Unquoted: a code expression (`get_token()`, `self.token`) is not a secret.
   if (/[\s()[\]{};,]/.test(value)) return false
   if (/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+$/.test(value)) return false
