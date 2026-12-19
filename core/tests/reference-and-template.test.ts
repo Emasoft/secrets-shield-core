@@ -28,6 +28,12 @@ describe('known false positives that stay', () => {
   test('no underscore: a plain uppercase word stays visible because it does not look like a secret', () => {
     visible(j('    "', creds, '.json": EMPTY,'))
   })
+  test('lowercase value: the same shape in lowercase is hidden', () => {
+    hiddenAs(j('    "', creds, '.json": empty_json_object,'), j('    "', creds, '.json": ', MARK, ','))
+  })
+  test('a long constant with digits is hidden', () => {
+    hiddenAs(j('    "', creds, '.json": EMPTY_JSON_OBJECT_WITH_DIGITS_1234567890,'), j('    "', creds, '.json": ', MARK, ','))
+  })
   test('quoted value is hidden', () => {
     hiddenAs(j('    "', creds, '.json": "EMPTY_JSON_OBJECT",'), j('    "', creds, '.json": "', MARK, '",'))
   })
