@@ -4,7 +4,7 @@ title: Release decision for v0.4.0 waits on the owner
 column: human_review
 status: tasked
 created: 2026-12-19T02:38:23+0100
-updated: 2026-12-19T09:28:00+0100
+updated: 2026-12-19T09:30:16+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: audit
@@ -55,3 +55,5 @@ By the peer report: results over 1048576 characters, a library timeout, error or
 - jev-auto-allow objects to the returning false positives of issues 14, 15 and 12 (a library hit blocks its auto-allow): keep the exemptions or let the owner decide. No objection to changes 2 to 6. The owner earlier ruled to hide all the janitor hides; the janitor adds: no masked value or ordinary text newly hidden, no code read by it.
 - Owner, 2026-12-19 (verbatim): "ask the opinion of the advisor. ask the opinion of the janitor. if there are other questions, decide by yourself." This releases the terminal-code fix and the other open decisions to the main agent. It names no commit: publishing still needs the owner's yes naming one.
 - DECISION (main agent, owner released it, advisor and janitor asked 2026-12-19). Issue 14 and 12 false-positive exemptions: keep them, narrow as the janitor asks (12: whole value is the bracketed marker, a marker plus more text stays hidden; 14: only an unquoted identifier value in a source-language file, never quoted literals, .env or YAML). Issue 15 template exemption: stays hidden until the janitor owner says yes. jev-auto-allow wanted all three kept. Each exemption needs a test that it cannot hide a real value. Not yet implemented. Pre-release first, both bridge assets. Publishing still needs the owner's yes naming a commit.
+- DECISIONS for the other open questions (main agent, owner released them 2026-12-19, all keep current behaviour so nothing hidden today becomes visible): issue 17 keep hiding the beginning of a more-than-half-masked token; CX4BL2Q0 yes, JSON-lines callers may pick extra passes, secrets always hidden, default output unchanged; C5VCXD6H keep hiding after an empty bearer or unclosed key header; issue 16 numbers and drawn-line characters the assignment rule hides stay hidden; install: consumers download the release assets, no vendoring, unpinned installers get a normal release only after the pre-release test.
+- Owner's uncommitted files hold content v050 lacks (read 2026-12-19, not merged): a mid-line secret-name assignment pass (TRDD-0UVFDPQP, core issue 7, janitor issue 383: redactInlineAssignments, INLINE_NAME_VALUE), an escape pair counts as one character of a quoted value (core issue 3), SSHPASS and REDISCLI_AUTH as secret names, an exported mapStrings and a key-aware string walk, and new KNOWN-MISSES entries and tests for them. The rest of the diff is older forms of lines v050 rewrote. Release candidate 1320d58 lacks this content; issues 7 and 3 may depend on it. The owner must decide whether to commit those edits to v050.
