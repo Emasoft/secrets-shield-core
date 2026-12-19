@@ -205,3 +205,46 @@ describe('a password after a colour code written as text is hidden, the written 
     expect((JSON.parse(out) as { text: string }).text).toBe('password=' + WRITTEN[0] + mark('assignment'))
   })
 })
+
+// WHY (TRDD-Z5T7IXAW, ISSUE 18 SPEC 2026-12-19): jev-auto-allow measured that the charset switch ESC ( B (tput sgr0 in xterm), alone or followed by ESC [ m,
+// left a token visible. The B glued to the token, so no word boundary was left. In a JSON line the ESC arrives written as a backslash-u escape.
+const SGR0_CASES: Array<[string, string]> = [
+  ['ESC ( B', ESC + '(B'],
+  ['ESC ( B ESC [ m', ESC + '(B' + ESC + '[m'],
+]
+
+describe('a token after the charset switch ESC ( B is hidden, the switch kept', () => {
+  for (const [name, code] of SGR0_CASES) {
+    test('redact hides a token after ' + name + ', every ESC kept, hits as without the code', () => {
+      const input = 'run ' + code + TOKEN + ' done'
+      const out = redact(input)
+      expect(out.text.includes(TOKEN)).toBe(false)
+      expect(out.text.startsWith('run ' + code)).toBe(true)
+      expect(countEsc(out.text)).toBe(countEsc(input))
+      expect(out.hits).toEqual(redact('run ' + TOKEN + ' done').hits)
+    })
+
+    test('redactJsonLine hides a token after ' + name + ' written as a backslash-u escape, and the line stays JSON', () => {
+      const line = JSON.stringify({ text: 'run ' + code + TOKEN + ' done' })
+      expect(line.includes('\\u001b(B')).toBe(true)
+      const out = redactJsonLine(line).text
+      expect(out.includes(TOKEN)).toBe(false)
+      const text = (JSON.parse(out) as { text: string }).text
+      expect(text.includes(TOKEN)).toBe(false)
+      expect(text.startsWith('run ' + code)).toBe(true)
+    })
+  }
+
+  test('control: the same token with no code is hidden', () => {
+    expect(redact('run ' + TOKEN + ' done').text.includes(TOKEN)).toBe(false)
+  })
+
+  // WHY: a (B without ESC is ordinary text; the pass must leave it exactly as it was.
+  for (const text of ['(B)', 'x(B)y', 'see note (B) and (B)ravo']) {
+    test('ordinary text ' + JSON.stringify(text) + ' without ESC is unchanged through redact and redactJsonLine', () => {
+      expect(redact(text).text).toBe(text)
+      const line = JSON.stringify({ text })
+      expect(redactJsonLine(line).text).toBe(line)
+    })
+  }
+})

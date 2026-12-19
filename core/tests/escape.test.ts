@@ -133,3 +133,46 @@ describe('stripTerminalCodes and hasTerminalCode read colour and erase codes wri
     expect(hasTerminalCode('a' + BACKSLASH + 'u001b[2A')).toBe(false)
   })
 })
+
+// WHY (TRDD-Z5T7IXAW, ISSUE 18 SPEC 2026-12-19): tput sgr0 in xterm prints the charset switch ESC ( B, and a token right after it stayed visible.
+// Only that measured shape is a terminal code; other designators, the written form and a (B without ESC stay in clean, with fixed expected maps.
+describe('stripTerminalCodes and hasTerminalCode read the charset switch ESC ( B', () => {
+  test('ESC ( B is removed and the mapped indices skip it', () => {
+    const out = stripTerminalCodes('a' + ESC + '(B' + 'b')
+    expect(out.clean).toBe('ab')
+    expect(out.at).toEqual([0, 4])
+  })
+
+  test('ESC ( B followed by ESC [ m is removed', () => {
+    const out = stripTerminalCodes('a' + ESC + '(B' + ESC + '[m' + 'b')
+    expect(out.clean).toBe('ab')
+    expect(out.at).toEqual([0, 7])
+  })
+
+  test('another designator, ESC ( 0, is kept', () => {
+    const input = 'a' + ESC + '(0' + 'b'
+    const out = stripTerminalCodes(input)
+    expect(out.clean).toBe(input)
+    expect(out.at).toEqual([0, 1, 2, 3, 4])
+  })
+
+  test('the written form backslash-x1b ( B is kept', () => {
+    const input = 'a' + BACKSLASH + 'x1b(B' + 'b'
+    const out = stripTerminalCodes(input)
+    expect(out.clean).toBe(input)
+    expect(out.at).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
+  })
+
+  test('(B) and x(B)y without ESC are ordinary text and kept', () => {
+    expect(stripTerminalCodes('(B)').clean).toBe('(B)')
+    expect(stripTerminalCodes('(B)').at).toEqual([0, 1, 2])
+    expect(stripTerminalCodes('x(B)y').clean).toBe('x(B)y')
+    expect(stripTerminalCodes('x(B)y').at).toEqual([0, 1, 2, 3, 4])
+  })
+
+  test('hasTerminalCode finds ESC ( B and not (B) or ESC ( 0', () => {
+    expect(hasTerminalCode('x' + ESC + '(B')).toBe(true)
+    expect(hasTerminalCode('(B)')).toBe(false)
+    expect(hasTerminalCode('x' + ESC + '(0')).toBe(false)
+  })
+})
