@@ -4,7 +4,7 @@ title: Release decision for v0.4.0 waits on the owner
 column: human_review
 status: tasked
 created: 2026-12-19T02:38:23+0100
-updated: 2026-12-19T13:58:37+0100
+updated: 2026-12-19T14:09:22+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: audit
@@ -23,6 +23,7 @@ approval-datetime: 2026-12-19T02:38:23+0100
 
 - 2026-12-19T02:38:23+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 OWNER ANSWER 2026-12-19 (real user input via AskUserQuestion): push approved as 'Yes, push all': push branch v050 (not main) to Emasoft/secrets-shield-core and publish the GitHub pre-release v0.4.0-rc1 with redact_bridge.mjs and its .sha256, design cards included. Asked with: 214 commits as of that check, 114 touching design/, with quoted owner and peer text. Open at approval: second history scanner refused, UBS covered 12 of 22 changed files, authorship of 642a956 and 33a0c24 unverified (self-reports only).
+2026-12-19 consumer result on v0.4.0-rc1 (jev-auto-allow session, reported, not rerun): seven-case op jsonl probe, one made-up token shape, downloaded assets, sha256 matched 96ff8974. rc1 hides 7 of 7. Its installed bridges leak the same 5 cases: v0.2.1 (inline data folder) and v0.3.0 (marketplace data folder, VERSION read); an earlier claim that my worker's v050 probe did not hold on v0.3.0 was withdrawn by the peer, and its first message mislabelled v0.2.1 as v0.3.0. It does not know which copy the live mod reads. The mod reads /releases/latest and GitHub returns v0.3.0, so a pre-release is not installed by the mod; promoting needs the owner. Release notes were corrected twice (written ESC ( B and cursor moves are not covered). The owner approved the push as asked, which named 214 commits and design cards; it did not cover the open checks (second scanner refused, UBS on 12 of 22 files, unverified authorship of 642a956 and 33a0c24, unexplained test flakes). Pushed count now 215. Owner's modified files in the main checkout (core/patterns.ts, core/rules/*, three tests) overlap files changed on v050: a later merge needs a plan.
 
 ## Owner decisions
 
