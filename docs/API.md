@@ -322,7 +322,7 @@ These names are exported by the source files but are not described elsewhere in 
 - `planRedaction`: Plans the redaction of one plain text by running the marker passes on each stretch and aligning the output, and returns the hits and the plan or null.
 - `residualHits`: Counts what the passes still find in a final text outside its markers.
 - `restoreCheck`: Checks that the planned uuids and values put the original text back exactly, and returns true only when they do.
-- `sweepPlan`: Adds a stretch for each other copy, in the literal parts of a plan that are not markers, of each matched value that `propagates` accepts. A value it rejects, such as a short one, is not swept, so its other copies stay unmarked.
+- `sweepPlan`: Adds a stretch for each other copy, in the literal parts of a plan (core markers included, old shield markers never), of each matched value that `propagates` accepts. A value it rejects, such as a short one, is not swept, so its other copies stay unmarked.
 - `vaultEntries`: Returns one vault entry per distinct value of a plan and, for each stretch, the index of its entry.
 - `withoutHome`: Returns the pass set without the home pass, which the worker runs last on the final text.
 
