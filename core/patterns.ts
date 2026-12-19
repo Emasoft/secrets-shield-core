@@ -1064,7 +1064,9 @@ function hideAcrossCodes(out: string, hits: Hits, found: Map<string, string>): s
   const result = hideKnown(redactInto(clean, hits2, found2), found2)
   if (result === clean) return out
   const spans = newSpans(clean, result)
-  if (spans === undefined) return out
+  // WHY not `return out` (TRDD-Z5T7IXAW, BAIL DEFECTS 2026-12-19 C and D): when the marks do not line up (two new marks with nothing between them), returning the first-pass output left every
+  // secret of the code-free pass visible. The fallback hides the values that pass recorded directly in the raw text instead; it is only reached when newSpans bails, so every other case is as before.
+  if (spans === undefined) return hideFoundAcrossCodes(out, clean, at, hits, found, found2)
   let text = ''
   let from = 0
   for (const [s, e, markText] of spans) {
@@ -1107,6 +1109,47 @@ function newSpans(clean: string, result: string): Array<[number, number, string]
   return spans
 }
 
+// WHY (TRDD-Z5T7IXAW, BAIL DEFECTS 2026-12-19 C and D): the fallback of hideAcrossCodes when newSpans bails. Each value the code-free pass recorded in `found2` that the first pass did not
+// hold is looked up in `clean` and each copy is hidden on the raw text through `at`, with the codes the copy held put right after its mark, so no code is removed. Longest value first, as in
+// hideKnown, so a value that contains another is hidden whole; a copy that overlaps one already taken is skipped, and only the stretches of `clean` between marks are searched, so no mark is cut.
+// WHY indexOf on `clean` and no regex built from the value: a regex with a code group between every character threw "regular expression too large" on a 26 KB private key (probed
+// 2026-12-19), and redact must never throw. Hits: one per value hidden, of the kind the code-free pass gave it (copies are the same secret, as in hideKnown).
+// Known miss: a value that propagates() refused is not in `found2` and stays visible here.
+function hideFoundAcrossCodes(out: string, clean: string, at: number[], hits: Hits, found: Map<string, string>, found2: Map<string, string>): string {
+  const values = [...found2].filter(([value]) => !found.has(value)).sort((a, b) => b[0].length - a[0].length)
+  const pieces: Array<[number, string]> = []
+  let offset = 0
+  clean.split(MARK_SPLIT).forEach((piece, i) => {
+    if (i % 2 === 0) pieces.push([offset, piece])
+    offset += piece.length
+  })
+  const taken = new Uint8Array(clean.length)
+  const spans: Array<[number, number, string]> = []
+  for (const [value, kind] of values) {
+    let hidden = false
+    for (const [start, piece] of pieces) {
+      for (let i = piece.indexOf(value); i !== -1; i = piece.indexOf(value, i + 1)) {
+        const s = start + i
+        const e = s + value.length
+        if (taken.subarray(s, e).includes(1)) continue
+        taken.fill(1, s, e)
+        spans.push([s, e, mark(kind)])
+        hidden = true
+      }
+    }
+    if (hidden) hits[kind] = (hits[kind] ?? 0) + 1
+  }
+  spans.sort((a, b) => a[0] - b[0])
+  let text = ''
+  let from = 0
+  for (const [s, e, markText] of spans) {
+    const rawStart = at[s]!
+    const rawEnd = at[e - 1]! + 1
+    text += out.slice(from, rawStart) + markText + [...out.slice(rawStart, rawEnd).matchAll(TERMINAL_CODE)].map(code => code[0]).join('')
+    from = rawEnd
+  }
+  return text + out.slice(from)
+}
 export function countOf(hits: Hits): number {
   return Object.values(hits).reduce((sum, n) => sum + n, 0)
 }

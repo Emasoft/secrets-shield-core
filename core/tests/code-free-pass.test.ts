@@ -248,3 +248,86 @@ describe('a token after the charset switch ESC ( B is hidden, the switch kept', 
     })
   }
 })
+
+// WHY (TRDD-Z5T7IXAW, newSpans after e2d8f4d): an empty piece before a mark ends the new span at the next copy of that mark text in the code-free text. These pin a cut token glued to
+// old marks, also when the same mark text occurs earlier or later in the line (probed 2026-12-19: the glued mark is the first copy after the span start, so only the token is replaced).
+const GH = mark('github-token')
+const PK = mark('private-key')
+const CUT = j('gh', 'p_', 'Wb4Xc8Ny2Pz', '6Qm1Rk5St9Hv', '3Jd7Fg0Lh4Ka8E')
+const KEY_BODY = j('MIIEpAIBAAKCAQEA', 'wq9Zt3Lm8Kd2Xc7Rt4Wb6Nv1Hy5Pj0Qs')
+const keyBlock = (header: string): string => j('-----BEGIN ', header, '-----') + '\n' + KEY_BODY + '\n' + j('-----END ', 'RSA PRIVATE KEY', '-----')
+const cutByColour = (token: string): string => token.slice(0, 18) + COLOUR + token.slice(18)
+// WHY slice(4, 18) too: when two tokens are glued the rule can take the ghp of the second one, so the whole second token is absent while its body still shows.
+const expectHidden = (out: string, token: string): void => {
+  const visible = out.split(COLOUR).join('')
+  for (const piece of [token, token.slice(0, 18), token.slice(18), token.slice(4, 18)]) expect(visible.includes(piece)).toBe(false)
+}
+
+describe('a token cut by a colour code and glued to old marks is hidden, the marks kept', () => {
+  test('glued before a private key block the first pass hides', () => {
+    const out = redact('run ' + cutByColour(CUT) + keyBlock('RSA PRIVATE KEY') + ' end')
+    expectHidden(out.text, CUT)
+    expect(out.text.includes(KEY_BODY)).toBe(false)
+    expect(out.text).toBe('run ' + GH + COLOUR + PK + ' end')
+    expect(out.hits).toEqual({ 'private-key': 1, 'github-token': 1 })
+  })
+
+  test('glued before a private-key mark already in the text', () => {
+    const out = redact('run ' + cutByColour(CUT) + PK + ' end')
+    expectHidden(out.text, CUT)
+    expect(out.text).toBe('run ' + GH + COLOUR + PK + ' end')
+    expect(out.hits).toEqual({ 'github-token': 1 })
+  })
+
+  test('glued to a github-token mark whose text also occurs earlier in the line: only the token is replaced', () => {
+    const out = redact('a ' + GH + ' ' + cutByColour(CUT) + GH + ' end')
+    expectHidden(out.text, CUT)
+    expect(out.text).toBe('a ' + GH + ' ' + GH + COLOUR + GH + ' end')
+  })
+
+  test('glued to a github-token mark whose text also occurs later in the line: only the token is replaced', () => {
+    const out = redact('a ' + cutByColour(CUT) + GH + ' x ' + GH + ' end')
+    expectHidden(out.text, CUT)
+    expect(out.text).toBe('a ' + GH + COLOUR + GH + ' x ' + GH + ' end')
+  })
+
+  test('glued to two old marks, private-key then github-token', () => {
+    const out = redact('run ' + cutByColour(CUT) + PK + GH + ' end')
+    expectHidden(out.text, CUT)
+    expect(out.text).toBe('run ' + GH + COLOUR + PK + GH + ' end')
+  })
+
+  test('glued to two old github-token marks', () => {
+    const out = redact('run ' + cutByColour(CUT) + GH + GH + ' end')
+    expectHidden(out.text, CUT)
+    expect(out.text).toBe('run ' + GH + COLOUR + GH + GH + ' end')
+  })
+
+  test('the same lines with ordinary words in place of the token are unchanged, no hits', () => {
+    const words = 'hello' + COLOUR + 'world'
+    for (const line of ['run ' + words + PK + ' end', 'a ' + GH + ' ' + words + GH + ' end', 'a ' + words + GH + ' x ' + GH + ' end', 'run ' + words + PK + GH + ' end', 'run ' + words + GH + GH + ' end']) {
+      const out = redact(line)
+      expect(out.text).toBe(line)
+      expect(countOf(out.hits)).toBe(0)
+    }
+  })
+})
+
+// WHY (BAIL DEFECTS found 2026-12-19, TRDD-Z5T7IXAW C and D): a cut token glued to a second secret the first pass also missed gives two new marks with nothing between them, so
+// newSpans bails (a later copy of the second mark text does not change that). The pass used to be dropped and both secrets stayed visible; hideFoundAcrossCodes now hides the values
+// the code-free pass found in the raw text. Two glued github tokens leak the second token without any code too (a rule defect, not a code one): that case is a KNOWN DEFECT in
+// known-misses.test.ts (glued-ghp-tokens), not here.
+describe('a cut token glued to a second secret the first pass missed', () => {
+  test('glued to a private key block cut by a colour code: both are hidden', () => {
+    const out = redact('a ' + cutByColour(CUT) + keyBlock('RSA PRI' + COLOUR + 'VATE KEY') + ' end').text
+    expectHidden(out, CUT)
+    expect(out.includes(KEY_BODY)).toBe(false)
+  })
+
+  test('glued to a private key block cut by a colour code, a private-key mark later in the line: both are hidden, the later mark kept', () => {
+    const out = redact('a ' + cutByColour(CUT) + keyBlock('RSA PRI' + COLOUR + 'VATE KEY') + ' x ' + PK + ' end').text
+    expectHidden(out, CUT)
+    expect(out.includes(KEY_BODY)).toBe(false)
+    expect(out.endsWith(' x ' + PK + ' end')).toBe(true)
+  })
+})

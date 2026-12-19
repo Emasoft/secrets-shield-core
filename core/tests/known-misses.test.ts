@@ -478,6 +478,17 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     }
   })
 
+  // WHY (TRDD-Z5T7IXAW BAIL DEFECTS 2026-12-19, case B): the github rule reads letters and digits greedily, so it takes the first token and the gh p of the second; the underscore after
+  // them starts no word, so the body of the second token stays visible. It happens with no terminal code at all, so it is a rule defect (TRDD-TAZDN7T1), not one of the code-free pass.
+  test('KNOWN DEFECT TRDD-TAZDN7T1 glued-ghp-tokens: two github tokens glued with no separator leave the body of the second visible through redact, each token standing alone is hidden', () => {
+    const first = fake(j('gh', 'p_', 'Tq6Wm2Lx9Rb4', 'Hn8Kd1Vc5Zs3', 'Pf7Gj0Ye2Na'))
+    const second = fake(j('gh', 'p_', 'Ux3Bk7Qr1Mw5', 'Ly9Hs4Ct8Dv2', 'Ez6Fn0Jp3Ka'))
+    check('the first token glued to the second is hidden', !shown(`see ${first}${second} here`, first))
+    check('the body of the second token stays visible', shown(`see ${first}${second} here`, second.slice(4)))
+    check('control: the first token standing alone is hidden', hidden(`see ${first} here`, first))
+    check('control: the second token standing alone is hidden', hidden(`see ${second} here`, second))
+  })
+
   test('KNOWN DEFECT TRDD-TAZDN7T1 digit-free-bearer: a Bearer value of letters only, nested in a JSON string, stays visible through redact, redactAll, redactAnsi and redactJsonLine after a line-number prefix, and redactJsonLine hides it on the bare line', () => {
     const t = fake(j('Zxcvbnmlkjhg', 'Qwertyuiopas'))
     const l = JSON.stringify({ msg: JSON.stringify({ Authorization: 'Bearer ' + t }) })
