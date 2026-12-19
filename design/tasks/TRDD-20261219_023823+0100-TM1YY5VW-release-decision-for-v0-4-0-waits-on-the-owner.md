@@ -4,7 +4,7 @@ title: Release decision for v0.4.0 waits on the owner
 column: human_review
 status: tasked
 created: 2026-12-19T02:38:23+0100
-updated: 2026-12-19T07:41:31+0100
+updated: 2026-12-19T07:51:44+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: audit
@@ -50,3 +50,6 @@ By the peer report: results over 1048576 characters, a library timeout, error or
 - Commit to approve is now cb9e166 (three docs/API.md sentences), replacing 70c7e0b; full suite not run. No check of docs/API.md export text is running now.
 - Commit to approve is now 1320d58 (sweepPlan sentence in docs/API.md), replacing cb9e166; full suite not run. The WRITE_SKIP_REASONS order sentence is not verified by the main agent.
 - jev-auto-allow conditions: pre-release only, never promoted to a normal release on its reply alone; it cannot test a build yet; release assets must include redact_bridge.mjs and its .sha256.
+- Release is also held by consumer confirmation of the output changes already in 1320d58 (cards 3NELS1QH, AHKVGOA6, EIQVEAD9, OMD9D9I5 and earlier changes since v0.3.0). Both consumers were sent the list on 2026-12-19; no answer yet.
+- Janitor, 2026-12-19: no objection to the changes since v0.3.0 or the link/colour plan, if the false positives stay owed, escapes do not newly hide a key cut over half, default jsonl output loses nothing, and the plan hides the union of both readings. Its tests need adapting at adoption; export list also needs withhold.
+- jev-auto-allow objects to the returning false positives of issues 14, 15 and 12 (a library hit blocks its auto-allow): keep the exemptions or let the owner decide. No objection to changes 2 to 6. The owner earlier ruled to hide all the janitor hides; the janitor adds: no masked value or ordinary text newly hidden, no code read by it.
