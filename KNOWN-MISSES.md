@@ -331,7 +331,7 @@ Test: KNOWN MISS card-grouped-followed-by-two-groups: a 4-4-4-4 card number foll
 ## card-glued-to-letter-or-underscore
 
 Reason: (a) a run of digits that touches a letter or an underscore is part of a word or an identifier (a hash with a prefix, a build id, a file name), and the old rule's lookaround refused it for the same reason; the shield's card pass keeps that. The cost is a card with a letter or an underscore right before or after it, and the n of a JSON-escaped line break (a backslash and an n) right before a number.
-Shape: a card number whose first digit follows a letter, a digit or an underscore, or whose last digit is followed by a letter or an underscore, for example 16 digits then the letter x, or the two characters backslash and n then 16 digits. A card with more digits glued after it can also stay visible: the longer run of 17 to 19 digits needs a card word and a valid checksum, and longer runs are not read (the glued-digit case was probed, not pinned by a test).
+Shape: a card number whose first digit follows a letter, a digit or an underscore, or whose last digit is followed by a letter or an underscore, for example 16 digits then the letter x, or the two characters backslash and n then 16 digits. A card with more digits glued after it can also stay visible: the longer run of 17 to 19 digits needs a card word and a valid checksum, and longer runs are not read.
 Hidden instead: the same card after or before a space, a comma, a colon, an equals sign or a quote.
 Card: none
 Test: KNOWN MISS card-glued-to-letter-or-underscore: a card number glued to a letter or an underscore, or after the n of a JSON-escaped line break, is not hidden, after a space it is
@@ -547,7 +547,7 @@ Test: KNOWN DEFECT TRDD-EIQVEAD9 ansi-escape-eats-first-letter: redactAnsi misse
 ## other-written-escapes
 
 Reason: (d) an open defect, to be fixed (TRDD-Z5T7IXAW).
-Shape: A GitHub-style token written right after the text \u0026, the text \u001b[32m, the text \x1b[32m or the text \f. It stays visible through redact. The same holds after a real terminal colour code (the escape byte, then [31m), through redact, redactText, redactDeep, redactBlocks, redactAll and the bridge op jsonl; redactAnsi also misses it in a serialized JSON line. These cases were probed, not pinned by a test.
+Shape: A GitHub-style token written right after the text \u0026, the text \u001b[32m, the text \x1b[32m or the text \f. It stays visible through redact. The same holds after a real terminal colour code (the escape byte, then [31m), through redact, redactText, redactDeep, redactBlocks, redactJsonLine and redactAll; redactAnsi also misses it in a serialized JSON line. The bridge op jsonl was not probed here; the janitor reports it leaks.
 Hidden instead: redactAnsi hides a token after a real colour code in raw text (probed).
 Card: TRDD-Z5T7IXAW
 Test: KNOWN DEFECT TRDD-Z5T7IXAW other-written-escapes: a token right after a written u0026, a colour code or a form feed stays visible through redact
