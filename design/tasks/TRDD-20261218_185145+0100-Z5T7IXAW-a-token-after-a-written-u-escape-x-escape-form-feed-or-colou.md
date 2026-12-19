@@ -4,7 +4,7 @@ title: A token after a written u-escape, x-escape, form feed or colour code stay
 column: todo
 status: tasked
 created: 2026-12-18T18:51:45+0100
-updated: 2026-12-19T03:49:48+0100
+updated: 2026-12-19T07:40:44+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -42,3 +42,5 @@ A token after an erase code is now hidden (grep --color). Bridge op jsonl hid a 
 Defect: a token split by a BEL-ended link code stays whole in redactJsonLine (probe with one-piece control hidden). Its KNOWN-MISSES entry has no Test line yet, which the janitor name checker rejects.
 Plan, awaiting owner: move code stripping and the mark text to modules that do not import patterns.ts; run secret rules on a code-free copy; mark new spans in the original, keeping inner codes. Tests: every input escape survives, written forms such as backslash-u001b covered, fragments that form a secret only when codes are removed, the four shown-colour checks, a link split. README needs consumer confirmation.
 Also required: an already masked value is not masked again; text without codes gives identical output. Expected results: a link-split token is hidden; fragments that only join when a cursor move is removed stay unchanged.
+- Consumer jev-auto-allow, 2026-12-19: no objection to hiding the link-split token and the values after a colour code. It uses bridge op jsonl; a changed result needs a new mark, same JSON shape, empty strings stay empty; pre-release wanted first. Janitor asked, no reply yet.
+- Janitor, 2026-12-19: accepts the change. Nothing hidden today may become visible (sole exception values cut over 50% in named known-length formats); masked values and ordinary text must not become newly hidden. It imports no export yet. Its other adoption checks on serialized lines: written u0026 or form feed, colon colour codes, ESC ( B, bare ESC, coloured key, YAML value after a code.
