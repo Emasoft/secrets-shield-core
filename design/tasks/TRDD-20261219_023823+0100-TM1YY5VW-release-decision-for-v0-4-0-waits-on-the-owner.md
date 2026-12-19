@@ -4,7 +4,7 @@ title: Release decision for v0.4.0 waits on the owner
 column: human_review
 status: tasked
 created: 2026-12-19T02:38:23+0100
-updated: 2026-12-19T06:46:26+0100
+updated: 2026-12-19T06:49:36+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: audit
@@ -43,3 +43,4 @@ By the peer report: results over 1048576 characters, a library timeout, error or
 - Commit to approve is now ad7ecf6 (adds vendoring options to docs/API.md); this replaces the fcf8523 line. Full suite not run on it.
 - The timing figures do have a source: commits e7507bc and 1dafbea record single runs on a loaded host. The notes above asking to re-measure or remove them are withdrawn; they stay noisy single-run figures.
 - Limit of the line above: e7507bc and 1dafbea messages hold the two ratios only, not 1.8 s and 0.42 s, which entered README.md in e7507bc with no raw output located.
+- Re-measure or remove still applies to the two times, 1.8 s and 0.42 s, in README.md before release; it is withdrawn only for the two ratios.
