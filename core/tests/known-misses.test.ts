@@ -390,8 +390,25 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     check("redactAnsi shows it in a serialized line", redactAnsi(line).text.includes(token))
   })
   test("KNOWN MISS card-glued-to-letter-or-underscore: more digits glued after a card number leave it visible when the longer run fails the checksum", () => {
-    const run = fake(j("41111111", "111111112"))
-    check("shown with a card word", redactAll("card " + run + " x", [], new Set(["cards"])).text.includes(run))
+    const card = j("41111111", "11111111") // the public Visa test number, shared with other tests, so not registered through fake()
+    const badSum = fake(j("41111111", "111111112"))
+    const long = fake(j("41111111", "1111111123456"))
+    const hide = (text: string) => redactAll(text, [], new Set(["cards"])).text
+    check("control: the card alone is hidden", !hide("card " + card + " x").includes(card))
+    check("shown with a card word and a bad checksum", hide("card " + badSum + " x").includes(badSum))
+    check("shown without a card word", hide("ref " + card + "123 x").includes(card))
+    check("shown when the run is over 19 digits", hide("card " + long + " x").includes(long))
+  })
+  test("KNOWN DEFECT TRDD-Z5T7IXAW other-written-escapes: a colour code also leaves an assignment and a URL password visible", () => {
+    const value = fake(j("Qz7", "mK4pW9", "rT2xLb6"))
+    const colour = String.fromCharCode(27) + "[31m"
+    const assignment = "pass" + "word="
+    const url = (lead: string) => lead + "https://bob:" + value + "@example.com/x"
+    check("control: the assignment is hidden", !redact(assignment + value).text.includes(value))
+    check("control: the URL password is hidden", !redact(url("")).text.includes(value))
+    check("shown: colour before the name", redact(colour + assignment + value).text.includes(value))
+    check("shown: colour before the value", redact(assignment + colour + value).text.includes(value))
+    check("shown: colour before the URL", redact(url(colour)).text.includes(value))
   })
   test('KNOWN DEFECT TRDD-TAZDN7T1 glued-key: an sk- key and an hf_ key glued after x_ stay visible through redact, redactJsonLine, redactAll and redactAnsi, the same key standing alone is hidden by each of them', () => {
     const openai = fake(j('s', 'k-', 'Qm3Lx8Rt2Vn6', 'Pw9Ds4Hk1Yc7', 'Gb5Zj0Fa8Mu3', 'Eq6Tr2Wo9Ni4'))
