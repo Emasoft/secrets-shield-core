@@ -4,7 +4,7 @@ title: Release decision for v0.4.0 waits on the owner
 column: human_review
 status: tasked
 created: 2026-12-19T02:38:23+0100
-updated: 2026-12-19T07:33:20+0100
+updated: 2026-12-19T07:41:31+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: audit
@@ -49,3 +49,4 @@ By the peer report: results over 1048576 characters, a library timeout, error or
 - Commit to approve is now 70c7e0b (docs/API.md bound sentence), replacing a924c60; full suite not run. 'No timing work remains' covered only README figures: timing tests failed before, unexplained (3NELS1QH). The removed times fit the 4.3 run recorded in 1dafbea.
 - Commit to approve is now cb9e166 (three docs/API.md sentences), replacing 70c7e0b; full suite not run. No check of docs/API.md export text is running now.
 - Commit to approve is now 1320d58 (sweepPlan sentence in docs/API.md), replacing cb9e166; full suite not run. The WRITE_SKIP_REASONS order sentence is not verified by the main agent.
+- jev-auto-allow conditions: pre-release only, never promoted to a normal release on its reply alone; it cannot test a build yet; release assets must include redact_bridge.mjs and its .sha256.
