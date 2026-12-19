@@ -4,7 +4,7 @@ title: Release decision for v0.4.0 waits on the owner
 column: human_review
 status: tasked
 created: 2026-12-19T02:38:23+0100
-updated: 2026-12-19T07:51:44+0100
+updated: 2026-12-19T09:28:00+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: audit
@@ -53,3 +53,5 @@ By the peer report: results over 1048576 characters, a library timeout, error or
 - Release is also held by consumer confirmation of the output changes already in 1320d58 (cards 3NELS1QH, AHKVGOA6, EIQVEAD9, OMD9D9I5 and earlier changes since v0.3.0). Both consumers were sent the list on 2026-12-19; no answer yet.
 - Janitor, 2026-12-19: no objection to the changes since v0.3.0 or the link/colour plan, if the false positives stay owed, escapes do not newly hide a key cut over half, default jsonl output loses nothing, and the plan hides the union of both readings. Its tests need adapting at adoption; export list also needs withhold.
 - jev-auto-allow objects to the returning false positives of issues 14, 15 and 12 (a library hit blocks its auto-allow): keep the exemptions or let the owner decide. No objection to changes 2 to 6. The owner earlier ruled to hide all the janitor hides; the janitor adds: no masked value or ordinary text newly hidden, no code read by it.
+- Owner, 2026-12-19 (verbatim): "ask the opinion of the advisor. ask the opinion of the janitor. if there are other questions, decide by yourself." This releases the terminal-code fix and the other open decisions to the main agent. It names no commit: publishing still needs the owner's yes naming one.
+- DECISION (main agent, owner released it, advisor and janitor asked 2026-12-19). Issue 14 and 12 false-positive exemptions: keep them, narrow as the janitor asks (12: whole value is the bracketed marker, a marker plus more text stays hidden; 14: only an unquoted identifier value in a source-language file, never quoted literals, .env or YAML). Issue 15 template exemption: stays hidden until the janitor owner says yes. jev-auto-allow wanted all three kept. Each exemption needs a test that it cannot hide a real value. Not yet implemented. Pre-release first, both bridge assets. Publishing still needs the owner's yes naming a commit.

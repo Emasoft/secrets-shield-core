@@ -4,7 +4,7 @@ title: A token after a written u-escape, x-escape, form feed or colour code stay
 column: todo
 status: tasked
 created: 2026-12-18T18:51:45+0100
-updated: 2026-12-19T07:40:44+0100
+updated: 2026-12-19T09:28:01+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -44,3 +44,4 @@ Plan, awaiting owner: move code stripping and the mark text to modules that do n
 Also required: an already masked value is not masked again; text without codes gives identical output. Expected results: a link-split token is hidden; fragments that only join when a cursor move is removed stay unchanged.
 - Consumer jev-auto-allow, 2026-12-19: no objection to hiding the link-split token and the values after a colour code. It uses bridge op jsonl; a changed result needs a new mark, same JSON shape, empty strings stay empty; pre-release wanted first. Janitor answered below.
 - Janitor, 2026-12-19: accepts the change. Nothing hidden today may become visible (sole exception values cut over 50% in named known-length formats); masked values and ordinary text must not become newly hidden. It imports no export yet. Its other adoption checks on serialized lines: written u0026 or form feed, colon colour codes, ESC ( B, bare ESC, coloured key, YAML value after a code.
+- DECISION 2026-12-19: implement on local v050. Build as add-only: existing readings run unchanged, a code-free reading only adds marks; text without codes gives identical output. Strip only colour, erase and link codes; cursor moves stay a documented miss. Janitor shapes to test through bridge op jsonl on serialized lines, made-up values: u0026, form feed, bare ESC, ESC ( B, colon forms, bearer, assignment, URL password, YAML, coloured key, erase code, link-split token. Before editing core/patterns.ts, read the lines that exist only in the main checkout.
