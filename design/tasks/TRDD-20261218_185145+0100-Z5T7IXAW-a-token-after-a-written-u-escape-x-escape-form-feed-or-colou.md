@@ -4,7 +4,7 @@ title: A token after a written u-escape, x-escape, form feed or colour code stay
 column: todo
 status: tasked
 created: 2026-12-18T18:51:45+0100
-updated: 2026-12-19T01:24:26+0100
+updated: 2026-12-19T01:25:16+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -28,3 +28,4 @@ Probed 2026-12-18 on v050 with a fake GitHub token: redact shows it right after 
 ## Probe 2026-12-19
 
 A real escape byte too: a made-up GitHub token right after ESC[31m or ESC[0m stays visible through redact, redactText and redactJsonLine on v050; redactAnsi hides it. The janitor reports the same on the released v0.3.0 bridge (issue 9 on Emasoft/jev-auto-allow).
+Janitor position, not a release confirmation: hide a complete key that follows an escape sequence, provided nothing hidden today becomes visible and no masked value or ordinary text is newly hidden. Its correction: the live Bash path did hide the token; only the bridge called directly is shown to miss it.
