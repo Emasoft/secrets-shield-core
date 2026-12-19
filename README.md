@@ -65,6 +65,8 @@ The options `--into`, `--dir` and `--ref` are required. The script copies the fi
 - `scan/fileset.ts`: the file walk that decides which files are scanned and which are skipped.
 - `scan/jsonl.ts`: the JSON-aware planner for .jsonl and .ndjson files.
 - `scan/redact.ts`: the pure planner that redacts one file, with the alignment, the sweep, the marker text and the restore check.
+- `scan/restore.ts`: puts vaulted values back in place of their markers.
+- `scan/vault.ts`: the vault, a plain-text SQLite file of the redacted values, with list and delete commands.
 - `scan/worker.ts`: the child process that scans one file at a time and redacts it when the job asks; the driver kills it at the per-file limit.
 - `scan/writeguard.ts`: the checks before a write and the atomic write itself.
 
