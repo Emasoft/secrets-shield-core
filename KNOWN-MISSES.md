@@ -548,7 +548,8 @@ Test: KNOWN DEFECT TRDD-EIQVEAD9 ansi-escape-eats-first-letter: redactAnsi misse
 
 Reason: (d) an open defect, to be fixed (TRDD-Z5T7IXAW).
 Shape: A GitHub-style token written right after the text \u0026, the text \u001b[32m, the text \x1b[32m or the text \f. It stays visible through redact. The same holds after a real terminal colour code (the escape byte, then [31m), through redact, redactText, redactDeep, redactBlocks, redactJsonLine and redactAll; redactAnsi also misses it in a serialized JSON line. The bridge op jsonl was not probed here; the janitor reports it leaks.
-Hidden instead: redactAnsi hides a token after a real colour code in raw text (probed).
+A colour code also leaves visible through redact an assignment value (the code before the name or before the value) and a URL password.
+Hidden instead: redactAnsi hides a token after a real colour code in raw text.
 Card: TRDD-Z5T7IXAW
 Test: KNOWN DEFECT TRDD-Z5T7IXAW other-written-escapes: a token right after a written u0026, a colour code or a form feed stays visible through redact
 
