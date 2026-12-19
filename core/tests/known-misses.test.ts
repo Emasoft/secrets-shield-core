@@ -409,6 +409,43 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     check("erased words are unchanged", redact(esc + "[Kall tests passed").text === esc + "[Kall tests passed")
     check("redactAnsi hides the grep colour case", !redactAnsi(esc + "[01;31m" + esc + "[K" + token).text.includes(token))
   })
+  test("KNOWN DEFECT TRDD-Z5T7IXAW terminal-code-gaps: a cursor move splits a token, a written escape hides only what the token rules read, two adjacent new marks bail", () => {
+    const esc = String.fromCharCode(27)
+    const colour = esc + "[31m"
+    // (a) A cursor move is not removed by the terminal-code pass, so a token cut by one stays visible; the same cut by a colour code is hidden.
+    const token = fake(j("gh", "p_", "Ab3Cd5Ef7Gh9Ij1Kl3Mn5Op7Qr9St1Uv3Wx5"))
+    const head = token.slice(0, 18)
+    const tail = token.slice(18)
+    check("control: the whole token is hidden", hidden(token, token))
+    check("control: cut by a colour code it is hidden", hidden(head + colour + tail, head) && hidden(head + colour + tail, tail))
+    check("cut by a cursor move the first piece stays", shown(head + esc + "[2A" + tail, head))
+    check("cut by a cursor move the second piece stays", shown(head + esc + "[2A" + tail, tail))
+    // (b) A colour code written as text (backslash-u001b) is not removed, so an assignment value after it stays visible; the real escape byte is removed.
+    const value = fake(j("Qx8", "nL3vR7", "kP5wTz2"))
+    const assignment = "pass" + "word="
+    const written = BS + "u001b[31m"
+    check("control: the assignment is hidden", hidden(assignment + value, value))
+    check("control: a real colour code before the value is removed", hidden(assignment + colour + value, value))
+    check("a written colour code before the value leaves it", shown(assignment + written + value, value))
+    check("a written colour code before the name leaves it", shown(written + assignment + value, value))
+    // (c) Two coloured tokens with nothing between them are both hidden. A new mark touching a mark the first pass made does bail: a token cut by a
+    // colour code and glued to a private key block stays visible while the block is hidden; with a space between, or not cut, both are hidden.
+    const first = fake(j("gh", "p_", "Za9Yb8Xc7Wd6Ve5Uf4Tg3Sh2Ri1Qj0Pk9Ol8M"))
+    const second = fake(j("gh", "p_", "Mn1Lo2Kp3Jq4Ir5Hs6Gt7Fu8Ev9Dw0Cx1By2A"))
+    const pair = colour + first + esc + "[0m" + colour + second
+    check("two coloured tokens with nothing between: the first is hidden", hidden(pair, first))
+    check("two coloured tokens with nothing between: the second is hidden", hidden(pair, second))
+    const cut = fake(j("gh", "p_", "Pq7Rs5Tu3Vw1Xy9Za8Bc6De4Fg2Hi0Jk8Lm6N"))
+    const cutHead = cut.slice(0, 18)
+    const cutTail = cut.slice(18)
+    const body = fake("MIIEpAIBAAKCAQEAwq9Zt3Lm8Kd2Xc7Rt4Wb6Nv1Hy5Pj0Qs")
+    const pem = j("-----BEGIN ", "RSA PRIVATE KEY", "-----") + "\n" + body + "\n" + j("-----END ", "RSA PRIVATE KEY", "-----")
+    check("control: the uncut token glued to the block is hidden", hidden(cut + pem, cut) && hidden(cut + pem, body))
+    check("control: the cut token with a space before the block is hidden", hidden(cutHead + colour + cutTail + " " + pem, cutHead) && hidden(cutHead + colour + cutTail + " " + pem, cutTail))
+    check("the cut token glued to the block: the first piece stays", shown(cutHead + colour + cutTail + pem, cutHead))
+    check("the cut token glued to the block: the second piece stays", shown(cutHead + colour + cutTail + pem, cutTail))
+    check("the cut token glued to the block: the block is hidden", hidden(cutHead + colour + cutTail + pem, body))
+  })
   test("KNOWN MISS card-glued-to-letter-or-underscore: more digits glued after a card number leave it visible when the longer run fails the checksum", () => {
     const card = j("41111111", "11111111") // the public Visa test number, shared with other tests, so not registered through fake()
     const badSum = fake(j("41111111", "111111112"))
