@@ -63,3 +63,73 @@ describe('hasTerminalCode', () => {
     expect(hasTerminalCode('')).toBe(false)
   })
 })
+
+// WHY (TRDD-Z5T7IXAW, OPEN DEFECTS 2026-12-19 item 1): serialized text carries a colour or erase code written as text (backslash-u001b, U001B, x1b, 033, e) with no ESC byte.
+// Each written form is removed like the real code, with fixed expected clean text and index maps.
+describe('stripTerminalCodes and hasTerminalCode read colour and erase codes written as text', () => {
+  test('a written backslash-u001b colour code is removed', () => {
+    const out = stripTerminalCodes('a' + BACKSLASH + 'u001b[31m' + 'b')
+    expect(out.clean).toBe('ab')
+    expect(out.at).toEqual([0, 11])
+  })
+
+  test('a written backslash-U001B colour code is removed', () => {
+    const out = stripTerminalCodes('a' + BACKSLASH + 'U001B[31m' + 'b')
+    expect(out.clean).toBe('ab')
+    expect(out.at).toEqual([0, 11])
+  })
+
+  test('a written backslash-x1b colour code is removed', () => {
+    const out = stripTerminalCodes('a' + BACKSLASH + 'x1b[1m' + 'b')
+    expect(out.clean).toBe('ab')
+    expect(out.at).toEqual([0, 8])
+  })
+
+  test('a written backslash-033 colour code is removed', () => {
+    const out = stripTerminalCodes('a' + BACKSLASH + '033[0m' + 'b')
+    expect(out.clean).toBe('ab')
+    expect(out.at).toEqual([0, 8])
+  })
+
+  test('a written backslash-e colour code with semicolons is removed', () => {
+    const out = stripTerminalCodes('a' + BACKSLASH + 'e[01;31m' + 'b')
+    expect(out.clean).toBe('ab')
+    expect(out.at).toEqual([0, 10])
+  })
+
+  test('a written colour code with colon parameters is removed', () => {
+    const out = stripTerminalCodes('a' + BACKSLASH + 'u001b[38:5:1m' + 'b')
+    expect(out.clean).toBe('ab')
+    expect(out.at).toEqual([0, 15])
+  })
+
+  test('a written erase code is removed', () => {
+    const out = stripTerminalCodes('a' + BACKSLASH + 'x1b[K' + 'b')
+    expect(out.clean).toBe('ab')
+    expect(out.at).toEqual([0, 7])
+  })
+
+  test('a written erase code with a semicolon is kept, as the real one is', () => {
+    const input = 'a' + BACKSLASH + 'e[1;2K' + 'b'
+    const out = stripTerminalCodes(input)
+    expect(out.clean).toBe(input)
+    expect(out.at).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8])
+  })
+
+  test('a written cursor move is kept', () => {
+    const input = 'a' + BACKSLASH + 'u001b[2A' + 'b'
+    const out = stripTerminalCodes(input)
+    expect(out.clean).toBe(input)
+    expect(out.at).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+  })
+
+  test('hasTerminalCode finds a written colour code and a written erase code', () => {
+    expect(hasTerminalCode('x' + BACKSLASH + 'u001b[31m')).toBe(true)
+    expect(hasTerminalCode('x' + BACKSLASH + 'e[K')).toBe(true)
+  })
+
+  test('hasTerminalCode is false for a backslash that starts no code', () => {
+    expect(hasTerminalCode('C:' + BACKSLASH + 'edit' + BACKSLASH + 'n[1]')).toBe(false)
+    expect(hasTerminalCode('a' + BACKSLASH + 'u001b[2A')).toBe(false)
+  })
+})

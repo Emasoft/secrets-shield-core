@@ -155,3 +155,53 @@ describe('the JSON-line and text entry points hide a secret next to terminal cod
     expect((JSON.parse(out) as { text: string }).text.includes(VALUE)).toBe(false)
   })
 })
+
+// WHY (TRDD-Z5T7IXAW, OPEN DEFECTS 2026-12-19 item 1): serialized text carries a colour code written as text (backslash-u001b, U001B, x1b, 033, e) with no ESC byte, and a
+// password value after it stayed visible. One test per written form: the value is hidden and the written code stays in the output, in the place it had.
+const BACKSLASH = String.fromCharCode(92)
+const WRITTEN = ['u001b[31m', 'U001B[31m', 'x1b[31m', '033[31m', 'e[31m'].map(code => BACKSLASH + code)
+
+describe('a password after a colour code written as text is hidden, the written code kept', () => {
+  for (const code of WRITTEN) {
+    test('redact hides a password after ' + JSON.stringify(code), () => {
+      expect(redact('password=' + code + VALUE).text).toBe('password=' + code + mark('assignment'))
+    })
+  }
+
+  test('redact hides a password after a written erase code', () => {
+    const code = BACKSLASH + 'x1b[K'
+    expect(redact('password=' + code + VALUE).text).toBe('password=' + code + mark('assignment'))
+  })
+
+  test('text with a backslash and no code is unchanged', () => {
+    const line = 'C:' + BACKSLASH + 'edit' + BACKSLASH + 'e[1] all 42 tests passed'
+    expect(redact(line).text).toBe(line)
+  })
+
+  test('redact hides a password after a written colour code with semicolon or colon parameters', () => {
+    for (const params of ['01;31', '38:5:1']) {
+      const code = BACKSLASH + 'e[' + params + 'm'
+      expect(redact('password=' + code + VALUE).text).toBe('password=' + code + mark('assignment'))
+    }
+  })
+
+  // WHY: the pass is add-only, so ordinary words and an identifier after a written code must come out unchanged (the same checks known-misses.test.ts makes with the real ESC byte).
+  for (const code of WRITTEN) {
+    test('ordinary text after ' + JSON.stringify(code) + ' is unchanged through redact and redactJsonLine', () => {
+      for (const text of [code + 'all tests passed', 'token=' + code + 'getUserName']) {
+        expect(redact(text).text).toBe(text)
+        const line = JSON.stringify({ text })
+        expect(redactJsonLine(line).text).toBe(line)
+      }
+    })
+  }
+
+  test('redactJsonLine hides a password after a written colour code that is plain text inside a JSON string, and the line stays JSON', () => {
+    const text = 'password=' + WRITTEN[0] + VALUE
+    const line = JSON.stringify({ text })
+    expect(line.includes(BACKSLASH + BACKSLASH + 'u001b')).toBe(true)
+    const out = redactJsonLine(line).text
+    expect(out.includes(VALUE)).toBe(false)
+    expect((JSON.parse(out) as { text: string }).text).toBe('password=' + WRITTEN[0] + mark('assignment'))
+  })
+})

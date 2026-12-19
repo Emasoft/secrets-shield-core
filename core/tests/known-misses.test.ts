@@ -420,14 +420,16 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     check("control: cut by a colour code it is hidden", hidden(head + colour + tail, head) && hidden(head + colour + tail, tail))
     check("cut by a cursor move the first piece stays", shown(head + esc + "[2A" + tail, head))
     check("cut by a cursor move the second piece stays", shown(head + esc + "[2A" + tail, tail))
-    // (b) A colour code written as text (backslash-u001b) is not removed, so an assignment value after it stays visible; the real escape byte is removed.
+    // (b) Fixed (TRDD-Z5T7IXAW, OPEN DEFECTS 2026-12-19 item 1): a colour code written as text (backslash-u001b, U001B, x1b, 033, e) is now removed like the real escape byte,
+    // so an assignment value after it is hidden, with the code before the value or before the name. The test title still names the old miss; it is kept so its KNOWN-MISSES.md Test line still matches.
     const value = fake(j("Qx8", "nL3vR7", "kP5wTz2"))
     const assignment = "pass" + "word="
-    const written = BS + "u001b[31m"
     check("control: the assignment is hidden", hidden(assignment + value, value))
     check("control: a real colour code before the value is removed", hidden(assignment + colour + value, value))
-    check("a written colour code before the value leaves it", shown(assignment + written + value, value))
-    check("a written colour code before the name leaves it", shown(written + assignment + value, value))
+    for (const written of ["u001b[31m", "U001B[31m", "x1b[31m", "033[31m", "e[31m"].map(code => BS + code)) {
+      check("hidden now: a written " + written + " before the value", hidden(assignment + written + value, value))
+      check("hidden now: a written " + written + " before the name", hidden(written + assignment + value, value))
+    }
     // (c) Two coloured tokens with nothing between them are both hidden. A new mark touching a mark the first pass made does bail: a token cut by a
     // colour code and glued to a private key block stays visible while the block is hidden; with a space between, or not cut, both are hidden.
     const first = fake(j("gh", "p_", "Za9Yb8Xc7Wd6Ve5Uf4Tg3Sh2Ri1Qj0Pk9Ol8M"))
