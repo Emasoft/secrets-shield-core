@@ -4,7 +4,7 @@ title: A token after a written u-escape, x-escape, form feed or colour code stay
 column: todo
 status: tasked
 created: 2026-12-18T18:51:45+0100
-updated: 2026-12-19T01:32:35+0100
+updated: 2026-12-19T01:37:44+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -31,3 +31,4 @@ A real escape byte too: a made-up GitHub token right after ESC[31m or ESC[0m sta
 Janitor position, not a release confirmation: hide a complete key that follows an escape sequence, provided nothing hidden today becomes visible and no masked value or ordinary text is newly hidden. Its correction: the live Bash path did hide the token; only the bridge called directly is shown to miss it.
 Janitor, later: it withdraws that the live path hid the token. A single coloured copy of a new made-up value reached the model unredacted and is stored raw, so op jsonl leaks in live use (its report, not verified here).
 Probed on v050: the colour-code leak also shows through redactDeep, redactBlocks and redactAll, and redactAnsi shows the token in a serialized JSON line, so it is no workaround there. The consumer report is issue 9 on Emasoft/jev-auto-allow.
+Wider than tokens: on v050 a colour code also leaves an assignment value and a URL password visible through redact (pinned in known-misses.test.ts). A fix limited to the token rules would not cover them. A Bearer value after a colour code was hidden.
