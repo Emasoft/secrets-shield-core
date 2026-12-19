@@ -405,6 +405,7 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     check("shown: colour between Bearer and the value", redact(header + colour + value).text.includes(value))
     const esc = String.fromCharCode(27)
     check("shown: grep colour, an erase code after the colour code", redact(esc + "[01;31m" + esc + "[K" + token).text.includes(token))
+    check("redactAnsi hides the grep colour case", !redactAnsi(esc + "[01;31m" + esc + "[K" + token).text.includes(token))
   })
   test("KNOWN MISS card-glued-to-letter-or-underscore: more digits glued after a card number leave it visible when the longer run fails the checksum", () => {
     const card = j("41111111", "11111111") // the public Visa test number, shared with other tests, so not registered through fake()
