@@ -58,6 +58,7 @@ The options `--into`, `--dir` and `--ref` are required. The script copies the fi
 
 - `core/patterns.ts`: the pure secret detection and redaction, with the redaction marker.
 - `core/ansi.ts`: redaction of terminal output that holds ANSI escape codes, without moving anything on screen.
+- `core/escape.ts`: the one definition of the terminal codes (colour, erase and link codes) that `redact` reads through, so a secret cut by such a code or right after one is still hidden; cursor moves are not among them.
 - `core/pipeline.ts`: `redactAll`, which owns the order of the passes (secrets, payment cards, email addresses, home paths).
 - `core/cards.ts`: the payment card pass.
 - `core/email.ts`: the email address pass.

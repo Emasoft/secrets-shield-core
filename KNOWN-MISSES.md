@@ -547,8 +547,8 @@ Test: KNOWN DEFECT TRDD-EIQVEAD9 ansi-escape-eats-first-letter: redactAnsi misse
 ## other-written-escapes
 
 Reason: (d) an open defect, to be fixed (TRDD-Z5T7IXAW).
-Shape: A GitHub-style token written right after the text \u0026 or the text \f. It stays visible through redact. A terminal colour code also leaves visible through redact an assignment value (the code before the name or before the value), a URL password and a bearer value (the code between Bearer and the value). redactText, redactDeep, redactBlocks, redactJsonLine and redactAll share these rules and were not probed for the assignment, URL and bearer shapes. redactAnsi hid those three in raw text.
-Hidden instead: A token right after a colour code or an erase code (ESC, [, digits or semicolons, then m or K), as the real escape byte or the written u001b or x1b form, also as grep --color prints it. Other forms, such as colon colour codes, the one-byte CSI or a written \033 or \e, were not probed.
+Shape: A GitHub-style token written right after the text \u0026 or the text \f. It stays visible through redact. The colour-code shapes the test title still names (an assignment value, a URL password and a bearer value after a colour code) are hidden by redact since the terminal-code pass (terminal-code-gaps lists what it does not cover); the test asserts them hidden.
+Hidden instead: A token right after a colour code or an erase code (ESC, [, digits or semicolons, then m or K), as the real escape byte or the written u001b or x1b form, also as grep --color prints it, and an assignment value, a URL password and a bearer value after a colour code written as the real escape byte. Other forms, such as colon colour codes, the one-byte CSI or a written \033 or \e, were not probed.
 Card: TRDD-Z5T7IXAW
 Test: KNOWN DEFECT TRDD-Z5T7IXAW other-written-escapes: a token after a written u0026 or a form feed stays visible, and so do a bearer value, an assignment and a URL password after a colour code
 
@@ -584,9 +584,9 @@ Hidden instead: Not asserted by this test.
 Card: TRDD-ZY42VOQ1
 Test: KNOWN DEFECT TRDD-ZY42VOQ1 tool-contexts: a URL query token, a netrc password, a config set value, sshpass -p, docker login -p, curl --user, openssl -k and a glued mysql -p stay visible through redact
 
-## link-code-splits-token
+## terminal-code-gaps
 
-Reason: (d) an open defect, to be fixed (TRDD-Z5T7IXAW).
-Shape: A GitHub-style token with a terminal link code (ESC ] 8, ended by BEL) inside it. redactJsonLine returns the line unchanged, so the whole token stays. Probed once by hand with a fake token on redactJsonLine only; no test pins it yet.
-Hidden instead: The same token in one piece.
+Reason: (d) an open gap of the terminal-code pass of redact (TRDD-Z5T7IXAW), not yet pinned by a test: the pass (hideAcrossCodes in core/patterns.ts) removes only the codes TERMINAL_CODE in core/escape.ts matches (colour, erase and OSC codes such as links), does not emulate a screen, and returns the first-pass output when its new marks do not line up with the text.
+Shape: A secret cut by a cursor move, which the pass keeps in the text it reads (pinned for stripTerminalCodes in core/tests/escape.test.ts). A code written as text in what redact is given (\u001b, \x1b, \033, \e) or the one-byte CSI: the pass reads only the real ESC byte, so it does not remove them; a token after a written u001b or x1b is still hidden by the token rules, other secrets there were not probed. Two new marks with nothing between them in the code-free text: the pass returns the first-pass output, so what only it found stays visible. No test pins these three for redact yet.
+Hidden instead: The same secret cut by or right after a colour, erase or link code, through redact, redactText, redactDeep and redactJsonLine; in a JSON line a code written as a backslash-u escape is decoded to a real ESC first.
 Card: TRDD-Z5T7IXAW
