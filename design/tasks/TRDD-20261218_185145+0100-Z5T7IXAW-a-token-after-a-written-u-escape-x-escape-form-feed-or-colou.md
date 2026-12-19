@@ -4,7 +4,7 @@ title: A token after a written u-escape, x-escape, form feed or colour code stay
 column: todo
 status: tasked
 created: 2026-12-18T18:51:45+0100
-updated: 2026-12-19T03:42:17+0100
+updated: 2026-12-19T03:49:48+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -41,3 +41,4 @@ A token after an erase code is now hidden (grep --color). Bridge op jsonl hid a 
 
 Defect: a token split by a BEL-ended link code stays whole in redactJsonLine (probe with one-piece control hidden). Its KNOWN-MISSES entry has no Test line yet, which the janitor name checker rejects.
 Plan, awaiting owner: move code stripping and the mark text to modules that do not import patterns.ts; run secret rules on a code-free copy; mark new spans in the original, keeping inner codes. Tests: every input escape survives, written forms such as backslash-u001b covered, fragments that form a secret only when codes are removed, the four shown-colour checks, a link split. README needs consumer confirmation.
+Also required: an already masked value is not masked again; text without codes gives identical output. Expected results: a link-split token is hidden; fragments that only join when a cursor move is removed stay unchanged.
