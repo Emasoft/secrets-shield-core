@@ -4,7 +4,7 @@ title: Release decision for v0.4.0 waits on the owner
 column: human_review
 status: tasked
 created: 2026-12-19T02:38:23+0100
-updated: 2026-12-19T02:42:42+0100
+updated: 2026-12-19T03:07:50+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: audit
@@ -31,3 +31,7 @@ jev-auto-allow installs the latest GitHub release with no pin, so a normal relea
 Questions: issue 17 (leave a more-than-half-masked token alone, which needs a code change, or always hide its beginning; both versions came via the janitor); CX4BL2Q0 (may JSON-lines callers pick extra passes, secrets always hidden); C5VCXD6H (keep hiding after an empty bearer or unclosed key header; stopping could show part of a key); issue 16; which project installs.
 jev-auto-allow reports: on its tool-output path, any change without a new JANITOR-REDACTED mark makes it pass the whole output unredacted. CORRECTION 2026-12-19: an earlier line here said its call only makes marked changes. That is false. The home pass rewrites home paths even with empty homes and writes no mark (probed: redactHome on a made-up Unix home path, empty homes, kind home-path). So on its side an output holding a home path can be passed on unredacted, secrets included. core/home.ts has no diff since v0.3.0; the v0.3.0 bridge was not run. It also reports its 0.3.6 strips terminal codes and reruns jsonl, that v0.3.0 leaks after colour and other terminal codes, and that the workaround covering password, URL and bearer gaps rests on one unsaved local run.
 History: diffs and commit messages of v0.3.0..v050 were searched for the private home and volume paths, no hits. History was never secret-scanned; do that before any push. Issue 16 question: may numbers and drawn-line characters that the assignment rule hides stay readable (card PINs would show again), or stay hidden.
+
+## Corrections
+
+Replaces earlier lines. A BEL-ended link code inside a token leaves the whole token visible. By jev-auto-allow reading its code, a home path plus a marked secret is still redacted. Commit to approve is 21cdc26. The full test suite has not run on it.
