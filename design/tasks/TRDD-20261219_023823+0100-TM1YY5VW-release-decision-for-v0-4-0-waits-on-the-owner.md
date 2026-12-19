@@ -4,7 +4,7 @@ title: Release decision for v0.4.0 waits on the owner
 column: human_review
 status: tasked
 created: 2026-12-19T02:38:23+0100
-updated: 2026-12-19T05:14:58+0100
+updated: 2026-12-19T06:14:24+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: audit
@@ -40,3 +40,4 @@ By the peer report: results over 1048576 characters, a library timeout, error or
 21cdc26 is superseded. The commit to approve is c86c453, which holds the code and the link-code known-miss entry. That entry lacks a Test line, so the janitor name checker would reject it.
 - Commit to approve is now fcf8523, not c86c453. It adds two README.md fixes; other changes since c86c453 are design cards. Full suite not run on it. Before release, re-measure or remove the README timing figures (no source found in searches of core/ and docs/).
 - docs/API.md:46 also states the two timing ratios and calls them measured: re-measure or remove there too. Only the fcf8523 line above names the commit to approve; earlier hashes on this card are old.
+- Commit to approve is now ad7ecf6 (adds vendoring options to docs/API.md); this replaces the fcf8523 line. Full suite not run on it.
