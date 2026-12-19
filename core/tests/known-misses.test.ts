@@ -409,7 +409,7 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     check("erased words are unchanged", redact(esc + "[Kall tests passed").text === esc + "[Kall tests passed")
     check("redactAnsi hides the grep colour case", !redactAnsi(esc + "[01;31m" + esc + "[K" + token).text.includes(token))
   })
-  test("KNOWN DEFECT TRDD-Z5T7IXAW terminal-code-gaps: a cursor move splits a token, a colour code glued to a private key block bails", () => {
+  test("KNOWN DEFECT TRDD-Z5T7IXAW terminal-code-gaps: a cursor move splits a token", () => {
     const esc = String.fromCharCode(27)
     const colour = esc + "[31m"
     // (a) A cursor move is not removed by the terminal-code pass, so a token cut by one stays visible; the same cut by a colour code is hidden.
@@ -444,8 +444,8 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     const pem = j("-----BEGIN ", "RSA PRIVATE KEY", "-----") + "\n" + body + "\n" + j("-----END ", "RSA PRIVATE KEY", "-----")
     check("control: the uncut token glued to the block is hidden", hidden(cut + pem, cut) && hidden(cut + pem, body))
     check("control: the cut token with a space before the block is hidden", hidden(cutHead + colour + cutTail + " " + pem, cutHead) && hidden(cutHead + colour + cutTail + " " + pem, cutTail))
-    check("the cut token glued to the block: the first piece stays", shown(cutHead + colour + cutTail + pem, cutHead))
-    check("the cut token glued to the block: the second piece stays", shown(cutHead + colour + cutTail + pem, cutTail))
+    check("fixed: the cut token glued to the block: the first piece is hidden", hidden(cutHead + colour + cutTail + pem, cutHead))
+    check("fixed: the cut token glued to the block: the second piece is hidden", hidden(cutHead + colour + cutTail + pem, cutTail))
     check("the cut token glued to the block: the block is hidden", hidden(cutHead + colour + cutTail + pem, body))
   })
   test("KNOWN MISS card-glued-to-letter-or-underscore: more digits glued after a card number leave it visible when the longer run fails the checksum", () => {

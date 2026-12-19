@@ -1097,7 +1097,8 @@ function newSpans(clean: string, result: string): Array<[number, number, string]
       continue
     }
     const last = i === parts.length - 1
-    const end = last ? clean.length - part.length : part === '' ? -1 : clean.indexOf(part, at + 1)
+    // WHY an empty piece ends the span at the next mark when clean already holds that mark (an old mark glued after the new one); a next mark that clean does not hold gives -1, so two new marks with nothing between them still bail (TRDD-Z5T7IXAW, probed on the glued private-key case).
+    const end = last ? clean.length - part.length : part === '' ? clean.indexOf(parts[i + 1]!, at + 1) : clean.indexOf(part, at + 1)
     if (end <= at || !clean.startsWith(part, end)) return undefined
     spans.push([open.start, end, open.text])
     at = end + part.length
