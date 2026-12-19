@@ -4,7 +4,7 @@ title: Finish the behaviour audit of the source files that have no report
 column: todo
 status: tasked
 created: 2026-12-18T12:25:57+0100
-updated: 2026-12-19T01:16:17+0100
+updated: 2026-12-19T01:24:28+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: audit
@@ -40,3 +40,4 @@ Cleanup left. Temporary probe folders with fake data are listed in the audit-fin
 ## Audit results 2026-12-19
 
 Correction: the line above saying no report exists for ansi, cards, known and patterns is out of date. Reports exist under reports_dev/cheap-worker: 20261218_165640+0100-audit-patterns.md and 20261218_174950+0100-audit-ansi-cards-known.md. Still open: matching their findings to cards or KNOWN-MISSES (including the redactBlocks null crash and the glued-digits card case), the scan/jsonl.ts report not yet checked, and 13 probed findings not checked.
+Findings matched: npmrc JSON break (OMD9D9I5), curl -u (KNOWN-MISSES), bare escape N1 (EIQVEAD9), zero-width N2 and object key K1 (known-defect tests). No card: redactBlocks([null]) throws (input outside its declared type); a card number with more digits glued after it stays visible (documented design rule in cards.ts); a 16+ letter value in token=... is hidden (by design). Not audited: swallowedReading in ansi.ts, added after the 174950 report.
