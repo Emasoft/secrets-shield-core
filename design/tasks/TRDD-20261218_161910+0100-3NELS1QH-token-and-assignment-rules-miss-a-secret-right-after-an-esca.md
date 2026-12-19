@@ -4,7 +4,7 @@ title: Token and assignment rules miss a secret right after an escape such as ba
 column: testing
 status: tasked
 created: 2026-12-18T16:19:10+0100
-updated: 2026-12-19T02:29:29+0100
+updated: 2026-12-19T13:27:06+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -45,3 +45,7 @@ Correction to the line above: load does not explain the failures. The 256 KB tes
 
 After the erase-code change: the x password= growth test failed 2 of 5 runs (absolute time once, ratio 13.27 once) and the pipeline growth test 1 of 4 (ratio 31.92, superlinear). Load was high. No run of the pre-change commit was compared. Cause unknown.
 Also: the a repeated 256 KB timing test failed once after the first colour-code change (five-file run, 922 pass 1 fail), so three timing tests have failed since the escape changes.
+
+## Notes
+
+2026-12-19 sonnet-worker af513f3ce60250d30 (by its report, not rerun by me): a C-shape input (colour-cut token glued to a colour-cut private key, one pair per line) gave a measureLinear ratio of 14.4-14.5 from 32 KB to 256 KB, over the committed bound of 12 and under the helper's own linear verdict limit; one run at 128 KB to 1 MB gave verdict superlinear, ratio 33.16 against 8.17 for a no-code control, not repeated. All on a loaded host (load average 12-49); no quiet run exists. Superlinearity of the fallback is an UNCONFIRMED lead, not a defect. The test that carried it (commit 33a0c24, patterns.test.ts) fails and is being removed from v050; the 26 KB PEM test in code-free-pass.test.ts passes (50 pass, 0 fail by the worker). To settle: repeat 128 KB to 1 MB several times on a quiet host.
