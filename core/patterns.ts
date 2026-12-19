@@ -123,7 +123,8 @@ const TOKENS: readonly Rule[] = [
 export const TOKEN_ORDER: readonly (readonly [string, string, string])[] = TOKENS.map(rule => [rule.kind, rule.pattern.source, rule.pattern.flags] as const)
 
 // A value that is obviously not a real secret: a reference, a placeholder.
-const PLACEHOLDER = /^(\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|\$\(.*\)|\{\{.*\}\}|<[^>]*>|\*+|x+|X+|\.{3}|…|changeme|change_me|password|passwd|secret|token|your[-_ a-z]*|example|dummy|test|none|null|nil|undefined|true|false|empty|redacted|process\.env\.\w+|os\.environ.*|env\(.*\))$/i
+// WHY the bracketed `[redacted]` is one (secrets-shield-core#12): other sanitizers write it where they removed a value, so a test or a document that quotes their output was reported as a secret. Only the whole value counts.
+const PLACEHOLDER = /^(\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|\$\(.*\)|\{\{.*\}\}|<[^>]*>|\*+|x+|X+|\.{3}|…|changeme|change_me|password|passwd|secret|token|your[-_ a-z]*|example|dummy|test|none|null|nil|undefined|true|false|empty|redacted|\[redacted\]|process\.env\.\w+|os\.environ.*|env\(.*\))$/i
 
 // Names that say "this value is a secret", matched on the snake_case form
 // (`apiKey` reads `api_key`) so `tokenizer` and `max_tokens` do not count...
@@ -559,6 +560,12 @@ function redactOverBoundJson(text: string, hits: Hits, found: Map<string, string
   return parts.join('')
 }
 
+/** A bare CONSTANT_NAME after a quoted file-name key and before a comma: a reference to another constant in a dict or object literal (secrets-shield-core#14). */
+function isConstantReference(lead: string, name: string, quote: string, value: string, tail: string): boolean {
+  // WHY the one reported key and no wider rule: under any other key (token, password, secret.json) a CONSTANT_CASE value was hidden before this exemption, and the consumers require that it stays hidden.
+  return Object.is(quote, '') && /[\x22\x27]$/.test(lead) && Object.is(name, 'credentials.json') && tail.startsWith(',') && /^[A-Z_]+$/.test(value) && value.includes('_')
+}
+
 /** `.env`, shell, YAML and TOML lines: `API_KEY=...`, `export TOKEN="..."`, `password: ...`. */
 function redactAssignments(text: string, hits: Hits, found: Map<string, string>): string {
   const line = /^([ \t]*(?:export[ \t]+)?(?:(?:const|let|var|readonly|final|static|private|public)[ \t]+)*["']?)([A-Za-z_][A-Za-z0-9_.-]*)(["']?[ \t]*(?::[ \t]*[A-Za-z<>[\]|]+[ \t]*)?[=:][ \t]*)(["'`]?)([^\n\r]*?)\4([,;]?(?:[ \t]+(?:#|\/\/).*)?[ \t]*)$/gm
@@ -566,6 +573,8 @@ function redactAssignments(text: string, hits: Hits, found: Map<string, string>)
     if (!isSecretName(name)) return match
     // `x == y` is a comparison, not an assignment.
     if (value.startsWith('=')) return match
+    // WHY (secrets-shield-core#14): in a dict or object literal a quoted key whose value is a bare CONSTANT_NAME followed by a comma names another constant, it is not the secret. The same value in a YAML or .env line has no comma and stays hidden.
+    if (isConstantReference(lead, name, quote, value, tail)) return match
     if (!looksSecret(value, quote !== '')) return match
     // WHY: a STRONG_NAME (`STORAGE_KEY`) is hidden only for a key-shaped value, not for `'todos-vuejs'` (TRDD-Q6LPJTPO).
     if (isStrongName(name) && !strongValue(value)) return match
