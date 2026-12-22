@@ -4,7 +4,7 @@ title: curl -u, netrc, URL query and other tool contexts stay visible (issue 7 s
 column: testing
 status: tasked
 created: 2026-12-18T17:58:46+0100
-updated: 2026-12-22T18:46:40+0100
+updated: 2026-12-22T19:06:24+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -37,6 +37,8 @@ The janitor session decided these on issue 7 and they are not written: URL query
 - Correction to the entry above: the quoted folder that ends in a backslash is covered too, 0 of 6264 generated path commands visible. The one documented path miss is a bare folder such as out\new. The price is over-hiding: a line end written beside one of the path signs does not end the command.
 - 2026-12-22, third correction: the statement that a bare folder is the only path miss was untested for a slash, and build/out before a folder that starts with n leaked. The rule is turned around: inside a string a written line end ends the command only after a plain word (letters, digits and a fixed set of prose signs), a URL, 2>&1 or /dev/null. A test tries every printable sign and pins the exact set. The price is more over-hiding on the line after such a word.
 - 2026-12-22: the turned-around rule over-hid after a quoted header, the most common curl argument, because a blank and a slash were no plain signs. A quoted argument with a colon and a blank or a JSON key now ends the command, and a quoted blank is plain. Compared with rc3 on the session transcripts of two other projects, no place changed in the files both versions scanned (about 60 MB).
+- DECISION 2026-12-22 (agent): the rule for a written line end stays as in d35b0cf. The reader goes on after a word, quoted or not, that holds a sign a path can hold (a path, NAME=value, form data, user@host, @file, a variable, empty braces, a single letter with a colon), and before a word with a file extension or one that ends at an escaped quote. Reason: going on can only hide a harmless value, stopping leaves a password visible. Exception: after a plain word the text is as ambiguous and the reader stops, because otherwise no line end would end a command; out\new and an unquoted C:\Program Files\new are the misses that follow.
+- Correction to the entry on the transcripts: that comparison ran on an earlier edit of the rule, and both versions left the scan of one project (perch) incomplete. Repeated on d35b0cf with a longer file limit for the other project (claujev): 106 places with rc3, and the output of rc3 and d35b0cf is the same on all 3817 lines of the four files that had timed out. perch is being repeated.
 
 ## Probe
 

@@ -243,7 +243,14 @@ describe("the bounds named in KNOWN-MISSES tool-argument-list", () => {
   test("a written line end after a quoted header, quoted plain text or JSON data ends the command, also when a slash stands in it", () => {
     for (const header of ["Accept: x", "Accept: application/json"]) stays(JSON.stringify({ command: `curl -H "${header}"\nmytool -u admin:adm1` }))
     stays(JSON.stringify({ command: "curl --data \x22two words\x22\nmytool -u admin:adm1" }))
+    stays(JSON.stringify({ command: "curl done >/dev/null\nmytool -u admin:adm1" }))
     stays(JSON.stringify({ command: `curl --json \x27${JSON.stringify({ "a/b": 1 })}\x27\nmytool -u admin:adm1` }))
+  })
+
+  test("a written line end after a word with a sign that a path can hold does not end the command, so a value on the next line is hidden too", () => {
+    const commands = ["curl --data \x22a=1&b=2\x22", "curl --form \x22file=@x\x22", "curl \x22$URL\x22", "curl --data \x22{}\x22", "curl me@h.example", "curl /etc/hosts"]
+    for (const command of commands) expect(redact(JSON.stringify({ command: `${command}\nmytool -u admin:adm1` })).hits).toEqual({ assignment: 1 })
+    expect(redact(JSON.stringify({ command: "curl done\nrun.sh -u admin:adm1" })).hits).toEqual({ assignment: 1 })
   })
 
   test("a written line end after a URL, a redirection or a plain word ends the command", () => {
