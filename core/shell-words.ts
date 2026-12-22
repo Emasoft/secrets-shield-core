@@ -78,9 +78,9 @@ function groupEnd(text: string, at: number, to: number): number {
   return -1
 }
 
-// A Windows path before the backslash: it holds a drive, also behind an option (`--output=C:`, `-oC:`), starts with a dot folder, the home folder or a network name, or ends in a variable or a further folder.
-const PATH_START = /(?:^|[^A-Za-z]|^-[A-Za-z])[A-Za-z]:|^(?:\.{1,2}$|~|\\\\)/
-const PATH_BEFORE = /%$|\$[A-Za-z0-9_:{}]*$|\\\.{0,2}$/
+// A Windows path before the backslash: a drive, a dot folder, the home folder or a network name, at the start of the word or behind an option (`--output=C:`, `-o.`), or anywhere a variable, or a further folder at its end.
+const PATH_START = /(?:^|[^A-Za-z]|^-[A-Za-z])[A-Za-z]:|(?:^|[=:,@\x22\x27]|^-[A-Za-z])(?:\.{1,2}(?:$|\\)|~|\\\\)/
+const PATH_BEFORE = /(?:%|\$[A-Za-z0-9_:{}]*)(?:$|\\)|\\\.{0,2}$/
 // A path after it: a further folder or a file extension before the word ends.
 const PATH_REST = /[^\s\x22\x27\x60\x5c]*(?:\.[A-Za-z0-9]{1,5}(?![A-Za-z0-9_])|\\[^nrt\s\x22\x27\x60\x5c])/y
 // How much of the word is read for a path. A bound, because a long word can hold many written line ends.

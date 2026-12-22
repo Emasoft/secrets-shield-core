@@ -4,7 +4,7 @@ title: Issue 17 leave a token already masked by more than half alone
 column: testing
 status: tasked
 created: 2026-12-19T15:08:39+0100
-updated: 2026-12-22T17:46:49+0100
+updated: 2026-12-22T18:00:39+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: feature
@@ -28,3 +28,4 @@ OWNER ANSWER 2026-12-19 (real user input via AskUserQuestion): version A (runs o
 - OWNER ANSWER 2026-12-22 (AskUserQuestion): 'Keep hiding them (Recommended)'. A key shortened with an ellipsis or three dots after a visible prefix stays hidden; no length table (option B is refused). Document it and close issue 17 once the change is released.
 - 2026-12-22 (commits cc65b7a and 939771f, v0.5.0-rc3): the janitor found that rc2 left a complete password or AWS secret visible beside a longer mask run. The exemption is narrower now: a visible piece of 6 or more characters keeps the value hidden, except a placeholder and, under 16 characters without a digit, a prefix that ends in its joiner or a piece that holds a word such as test or fake. A run of x counts from 8, or from 4 when it stands apart. The threshold is the choice of the agent, not a ruling of the owner; two values pinned in already-masked.test.ts for ruling A1 were shortened from 8 to 4 visible characters. The owner is asked to confirm it before 0.5.0 becomes Latest.
 - OWNER ANSWER 2026-12-22 (AskUserQuestion): 'Accept 6 characters (Recommended)'. The narrowed rule of rc3 is accepted for 0.5.0; the options 9 characters and the plain 50 percent rule were not chosen.
+- Note to the owner answer above: the question named placeholders, prefixes and words like test. The full list of nine words (test, fake, example, dummy, sample, redacted, placeholder, mask, hidden) was shown to the owner only after the answer.
