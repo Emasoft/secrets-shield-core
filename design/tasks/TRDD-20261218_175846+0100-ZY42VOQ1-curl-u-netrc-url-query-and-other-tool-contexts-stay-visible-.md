@@ -4,7 +4,7 @@ title: curl -u, netrc, URL query and other tool contexts stay visible (issue 7 s
 column: testing
 status: tasked
 created: 2026-12-18T17:58:46+0100
-updated: 2026-12-22T15:07:00+0100
+updated: 2026-12-22T15:57:59+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -28,6 +28,8 @@ The janitor session decided these on issue 7 and they are not written: URL query
 - BUILT 2026-12-22 (commit 6726c55): core/shell-words.ts, core/tool-commands.ts, core/tool-contexts.ts and the pass redactToolContexts in core/patterns.ts. Tests: core/tests/tool-contexts.test.ts (18 pass). The two KNOWN DEFECT pins are removed; the new bound is KNOWN-MISSES tool-argument-list. An inline file-corpus measurement was refused by the permission guard three times; the false-hit comparison is run with scan/scan.ts instead.
 - 2026-12-22, review fix (commit 5a5c500): a URL, file or image that ends in a tool name was read as a new command, so curl -s https://host/docker -u admin:<v> stayed visible; pinned by a test. False-hit comparison with scan/scan.ts, v0.4.0 against this branch, on the llm-externalizer project (2391 files, 23 MB, complete): 354 against 357 findings, and the 3 new ones are db_password URL parameters in fixtures that must be hidden, so no false hit there. The same comparison on two other projects did not finish with a usable result (exit code 2, cause not looked into).
 - 2026-12-22, later review fixes, each for a command line that left the password visible: e68315d every tool named in a command reads the whole command (a tool name can be a user, a host or a file); bf2100d and 640e3dd a shell group, and a separator or parenthesis inside a word, do not end the command; the commit that adds core/tests/issue-7-table.test.ts takes a value that starts with a hyphen and reads the text a second time with quotes ignored (a quote that never closes). That test runs the 42 rows of issue 7: 34 hidden by default, 7 with the option unlabeled, 1 accepted miss.
+- 2026-12-22: false-hit comparison against v0.4.0 on commit cbe34d9, two projects, 19497 files, 270 MB, complete. llm-externalizer 354 and 357 (3 correct). Janitor folder with 6 checkouts of one project, 1898 and 1963: 13 distinct new places, 12 read, of which 7 correct and 4 prose about docker login -p, now left (6611aa0); one transcript corpus line and one design card line were not read; 2 places that were hidden are visible (nosql test fixtures), cause not looked into.
+- Correction to the line above: 11 of the 13 new places were read, not 12 (7 correct, 4 prose).
 
 ## Probe
 

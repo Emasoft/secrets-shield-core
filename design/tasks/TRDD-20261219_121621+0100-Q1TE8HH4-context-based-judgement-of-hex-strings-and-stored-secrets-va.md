@@ -4,7 +4,7 @@ title: Context-based judgement of hex strings and stored secrets, vault removal 
 column: testing
 status: tasked
 created: 2026-12-19T12:16:21+0100
-updated: 2026-12-22T14:58:33+0100
+updated: 2026-12-22T15:57:42+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: feature
@@ -37,3 +37,4 @@ CORRECTION 2026-12-19 by the main agent: the draft condition that output without
 - OWNER ANSWER 2026-12-22 (AskUserQuestion): 'Add the table (Recommended)'. One new table in the vault that holds only the file path and a hash of the released value; existing tables stay unchanged; released values stay released in that file only; entries can be listed and removed; tested on a copy of an old vault first.
 - BUILT 2026-12-22 (commits d662fe3, 8e25596). Requirement 1: isGitHash in core/git-hash.ts, used by the opt-in pass; it never undoes a named rule, so a forged context word can only free a string that redact leaves visible anyway. Requirement 2: no function reads the vault to decide whether a string is a secret: scan.ts looks a value up only to reuse its id after a rule found it, and known.ts is called by no code of this library. Requirement 3 and 4: scan/release.ts with the table released. Not built: the optional context argument of redact, because no named rule hides a bare hex run outside the GitLab session window.
 - OWNER ANSWER 2026-12-22 (AskUserQuestion), requirement 2: 'Honour releases (Recommended)'. Add an option so redactKnown skips values an agent released and leaves short label-like words such as password. Existing calls behave as before. For a version after 0.5.0, so issue 19 stays open after 0.5.0. v0.5.0-rc1 is published as a pre-release at 640e3dd; the janitor and jev-auto-allow are asked to test it before it becomes Latest.
+- BUILT 2026-12-22 (commit cbe34d9): KnownOptions isReleased and skipLabels for buildKnownIndex, off by default; docs in 6611aa0. Issue 19 can close when 0.5.0 is the Latest release.
