@@ -129,19 +129,28 @@ export const TOKEN_ORDER: readonly (readonly [string, string, string])[] = TOKEN
 const PLACEHOLDER = /^(\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|\$\(.*\)|\{\{.*\}\}|<[^>]*>|\*+|x+|X+|\.{3}|…|changeme|change_me|password|passwd|secret|token|your[-_ a-z]*|example|dummy|test|none|null|nil|undefined|true|false|empty|redacted|\[redacted\]|process\.env\.\w+|os\.environ.*|env\(.*\))$/i
 
 // WHY alreadyMasked (secrets-shield-core#17, filed by the janitor quoting the owner: a token truncated or masked for more than 50 percent of its length counts as already redacted; owner ruling 2026-12-19, version A1):
-// a value whose mask runs (one or more U+2026 ellipsis, 3+ dots, 3+ stars, 4+ x, 4+ X, 3+ U+2022 bullets) are strictly more than half of its length is left, unless a visible piece between the runs is,
-// on its own, a whole token of a TOKENS rule (a complete key padded with a long run stays hidden). x and X need 4: a random base62 body can hold `xxx`. Each alternative is one flat class run, so no group
-// repeats (skillaudit REGEX_DOS). PLACEHOLDER keeps the whole-value masks; this is the partial case.
-// WHY only looksSecret calls it and applyRuleFrom does not (owner choice A1, 2026-12-19): a provider-shaped token whose body is x or X stays hidden by the owner decisions of 2026-11-05, pinned in
+// a value whose mask runs are strictly more than half of its length is left, unless a visible piece between the runs could be a whole secret (couldBeWhole): the issue asks to judge the visible part on its own,
+// because a complete password or key stays readable whatever stands beside it. A mask run is one or more U+2026 ellipsis, 3+ dots, 3+ stars, 3+ U+2022 bullets, 4+ x or X that stand apart (XXXX-XXXX-1234), or 8+ x or X.
+// WHY 8 beside other letters or digits: a short run of x can be part of the password itself, and a random base62 body can hold `xxx`. Each alternative is one flat class run, so no group repeats (skillaudit REGEX_DOS).
+// PLACEHOLDER keeps the whole-value masks; this is the partial case.
+// WHY only looksSecret and toolContextHides call it and applyRuleFrom does not (owner choice A1, 2026-12-19): a provider-shaped token whose body is x or X stays hidden by the owner decisions of 2026-11-05, pinned in
 // tests/patterns.test.ts (`hidden by decision: 20 upper-case X` and `20 lower-case x` for glpat-, `16 lower-case x` for the GitLab session cookie) and by the pypi fake of `finds each kind of token`.
-// So only assignment-like values (line, JSON, escaped JSON and mid-line passes) are judged. An ellipsis or three dots after a visible prefix is never over half, so it stays hidden (KNOWN-MISSES.md over-half-masked-value).
-const MASK_RUN = /\u2026+|\.{3,}|\*{3,}|x{4,}|X{4,}|\u2022{3,}/g
+// An ellipsis or three dots after a visible prefix is never over half, so it stays hidden (KNOWN-MISSES.md over-half-masked-value).
+const MASK_RUN = /\u2026+|\.{3,}|\*{3,}|x{8,}|X{8,}|(?<![A-Za-z0-9])(?:x{4,}|X{4,})(?![A-Za-z0-9])|\u2022{3,}/g
+// A piece of letters only that holds one of these words says itself that it is no secret (`_test_onlyKEYS`).
+const FAKE_WORD = /test|fake|example|dummy|sample|redacted|placeholder|mask|hidden/i
+
+/** Whether a visible piece of a masked value could be a whole secret on its own. A card or key mask shows 4 characters at an end; from 6 a piece can be a password, unless it is a prefix that ends in its joiner (`sk-proj-`) or a word that names a fake. */
+function couldBeWhole(piece: string): boolean {
+  if (TOKENS.some(rule => piece.search(rule.pattern) !== -1)) return true
+  if (piece.length < 6 || PLACEHOLDER.test(piece)) return false
+  return piece.length >= 16 || /\d/.test(piece) || !(/[_-]$/.test(piece) || FAKE_WORD.test(piece))
+}
 
 function alreadyMasked(value: string): boolean {
   // replace and split reset or ignore lastIndex on a /g pattern, and search saves and restores it, so the shared rule patterns are not left mid-text (rules/rule.ts).
-  const masked = value.length - value.replace(MASK_RUN, '').length
-  if (masked * 2 <= value.length) return false
-  return !value.split(MASK_RUN).some(piece => piece !== '' && TOKENS.some(rule => piece.search(rule.pattern) !== -1))
+  const masked = value.length - value.replace(MASK_RUN, "").length
+  return masked * 2 > value.length && !value.split(MASK_RUN).some(couldBeWhole)
 }
 
 // WHY isPlainNumber and isBarGlyphs (secrets-shield-core#16, filed by the janitor: numeric constants and progress bars under a secret-looking name were hidden; owner answers 2026-12-19:
@@ -965,7 +974,7 @@ function toolContextHides(text: string, value: ToolValue): boolean {
   // Prose about a command (`docker login -p with a literal credential`): every false hit among the places read on 247 MB of real files.
   if (value.prose === true && value.quote === '' && /^(?:the|and|but|with|without|for|from|into|are|was|when|then|which|that|this|not|option|options|argument|arguments|flag|flags|parameter|switch|value|reads|takes|asks|prompts)$/i.test(rest)) return false
   // A value of several quoted pieces starts with its quote.
-  return rest.length >= 3 && !/^\\*["'`]?[\s${%<]|\s$/.test(rest) && !PLACEHOLDER.test(rest) && !alreadyMasked(rest)
+  return rest.length >= 3 && !/^\\*["'`]?(?:[\s{%<]|\$(?!\\*["']))|\s$/.test(rest) && !PLACEHOLDER.test(rest) && !alreadyMasked(rest)
 }
 
 /** The passwords given to command-line tools, in netrc entries, to `config set` and in URL queries (TRDD-ZY42VOQ1, secrets-shield-core#7). */

@@ -43,10 +43,14 @@ const maybeProse: Read = (text, word, at, open) => {
 const CURL_USER = /^-[sSLkvifgGIOJN46#]*[uU]/
 const CURL_USER_LONG = /^--(?:proxy-)?user(?:=|$)/
 const OPENSSL_CIPHER = /^(?:enc|aes|des|bf|blowfish|camellia|rc[245]|cast|seed|idea|aria|sm4|chacha)/
-// Long options written with one dash by mistake; `-p` glued to the rest would read as a password.
-const MYSQL_NOT_PASSWORD = /^-p(?:ort|rotocol|rompt|ager|ipe|lugin)/
+// Long options written with one dash by mistake, and the options of find (`find /var/lib/mysql -print`); `-p` glued to the rest would read as a password.
+const MYSQL_NOT_PASSWORD = /^-p(?:ort|rotocol|rompt|ager|ipe|lugin|(?:rint|rint0|rintf|erm|ath|rune|id)$)/
 // `docker run -p8080:80`, read by mysql when its name stands earlier in the command.
 const PORT_MAPPING = /^-p[\d.:]+:\d+(?:\/(?:tcp|udp))?$/
+// `docker exec mysql ssh -p2222 host`: after one of these commands a glued -p with up to 5 digits is a port.
+const PORT_TOOL = /(?:^|[\/\x5c;|&(=\x22\x27\x60])(?:ssh|scp|sftp|autossh|mosh|ssh-copy-id|ssh-keyscan|nmap)$/
+const PORT = /^-p\d{1,5}$/
+const LONG_OPTION = /^--[a-z][a-z-]*$/
 
 type Take = { read: Read; at: number }
 const NEXT = -1
@@ -76,12 +80,14 @@ function takes(tool: string, sub: string, raw: string): Take | undefined {
 /** Whether the word after the option `raw` can be its value, so it is not the subcommand. WHY sshpass has a list: the command it runs follows its options, and only -f, -d and -P take a value. */
 const takesValue = (tool: string, raw: string): boolean => (tool === "sshpass" ? /^-[fdP]$/.test(raw) : raw.startsWith("-") && !raw.includes("="))
 
-/** What one tool named in a command has read so far. */
-type Reading = { sub: string; afterFlag: boolean; pending: Read | undefined; ended: boolean }
+/** What one tool named in a command has read so far. `ports`: a later command of the same line takes -p for a port. */
+type Reading = { sub: string; afterFlag: boolean; pending: Read | undefined; ended: boolean; ports: boolean }
 
-/** One pass over a text: the positions of the tool names, the quotes open at each, whether a quote groups words, and the values found. */
-type Scan = { text: string; tools: readonly number[]; open: ReadonlyMap<number, ReadonlySet<string>>; quotes: boolean; out: Span[] }
-const NO_QUOTES: ReadonlySet<string> = new Set()
+/** One pass over a text: the positions of the tool names, the strings around each, whether a quote groups words, and the values found. */
+type Scan = { text: string; tools: readonly number[]; around: ReadonlyMap<number, Around>; quotes: boolean; out: Span[] }
+const NO_STRING: Around = { open: new Set(), string: -1 }
+// Strings inside strings deeper than this are not decoded: each level reads its text again.
+const MAX_LEVEL = 3
 const OPEN_QUOTE = /^\\*[\x22\x27\x60]/
 const CLOSE_QUOTE = /\\*[\x22\x27\x60]$/
 
@@ -89,13 +95,14 @@ const CLOSE_QUOTE = /\\*[\x22\x27\x60]$/
 function readArgument(text: string, tool: string, reading: Reading, word: Word, open: ReadonlySet<string>): Span | undefined {
   const { pending } = reading
   reading.pending = undefined
-  // WHY also a word that starts with a hyphen: the tools take the next word whatever it is, so `sshpass -p -x9...` is a password.
-  if (pending !== undefined) return pending(text, word, word.start, open)
+  // WHY also a word that starts with a hyphen: the tools take the next word whatever it is, so `sshpass -p -x9...` is a password. A plain long option is not one (`docker login -p --password-stdin`).
+  if (pending !== undefined && !LONG_OPTION.test(text.slice(word.start, word.end))) return pending(text, word, word.start, open)
   // The option can stand in quotes of its own: `curl "-u" a:<v>`, `mysql "-p<v>"`.
   const written = text.slice(word.start, word.end)
   const lead = OPEN_QUOTE.exec(written)?.[0].length ?? 0
   const raw = lead === 0 ? written : written.slice(lead).replace(CLOSE_QUOTE, "")
-  const take = takes(tool, reading.sub, raw)
+  if (!reading.afterFlag && PORT_TOOL.test(raw)) reading.ports = true
+  const take = reading.ports && PORT.test(raw) ? undefined : takes(tool, reading.sub, raw)
   if (take === undefined) {
     if (!raw.startsWith("-") && reading.sub === "" && !reading.afterFlag) {
       // The first plain word: the subcommand of docker and openssl, or the command sshpass runs, whose options are not its own.
@@ -118,7 +125,7 @@ function readArgument(text: string, tool: string, reading: Reading, word: Word, 
 function readCommand(scan: Scan, from: number, to: number, outer: string, depth: number): number {
   const { text, out } = scan
   let at = from
-  const open = scan.open.get(from) ?? NO_QUOTES
+  const { open } = scan.around.get(from) ?? NO_STRING
   const readings = new Map<string, Reading>()
   while (at < to) {
     // The quote the command stands in groups nothing either in the second reading: `run "curl -H "Accept: x" -u a:<v>"` holds the same quote inside.
@@ -136,7 +143,7 @@ function readCommand(scan: Scan, from: number, to: number, outer: string, depth:
     // WHY a reading that already knows its subcommand is kept: in `docker login host/docker -p <v>` the second name is an address, not a new command.
     const held = readings.get(named)
     if (held !== undefined && !held.ended && (held.sub === "login" || OPENSSL_CIPHER.test(held.sub))) continue
-    readings.set(named, { sub: "", afterFlag: false, pending: undefined, ended: false })
+    readings.set(named, { sub: "", afterFlag: false, pending: undefined, ended: false, ports: false })
   }
   return Math.max(at, from + 1)
 }
@@ -165,34 +172,101 @@ function readCommands(scan: Scan, from: number, to: number, depth: number): void
   }
 }
 
-/** For each tool position, the quotes opened before it on its line and not closed, each written with the backslashes in front of it: the strings the command stands in. */
-function openQuotes(text: string, tools: readonly number[]): ReadonlyMap<number, ReadonlySet<string>> {
-  const found = new Map<number, ReadonlySet<string>>()
-  let open = new Set<string>()
+/** The strings a tool name stands in: the quotes opened before it on its line and not closed, each with its backslashes, and where the text of the outermost one starts (-1: in no string). */
+type Around = { open: ReadonlySet<string>; string: number }
+
+/**
+ * The strings around each tool position. WHY the outermost quote is followed on its own: inside it any other quote is text (`echo "it\x27s up" && curl ...`), so nothing in it can still be open once it closes.
+ * WHY an apostrophe between two letters opens nothing: it is one of prose.
+ */
+function stringsAround(text: string, tools: readonly number[], multiline = false): ReadonlyMap<number, Around> {
+  const found = new Map<number, Around>()
+  let outer = ""
+  let start = -1
+  let inner = new Set<string>()
   let i = 0
   const upTo = (at: number): void => {
-    for (; i < tools.length && tools[i]! < at; i++) found.set(tools[i]!, open.size === 0 ? NO_QUOTES : new Set(open))
+    for (; i < tools.length && tools[i]! < at; i++) found.set(tools[i]!, outer === "" ? NO_STRING : { open: new Set([outer, ...inner]), string: start })
   }
   // WHY at most 7 backslashes: that is three levels of serialized text; without a bound the set, copied for each tool, could grow with the text.
   for (const match of text.matchAll(/\\*[\x22\x27\x60]|\n/g)) {
-    upTo(match.index + match[0].length)
-    if (match[0] === "\n") open = new Set()
-    else if (match[0].length <= 8 && !open.delete(match[0])) open.add(match[0])
+    const end = match.index + match[0].length
+    const quote = match[0].charAt(match[0].length - 1)
+    upTo(end)
+    const isPlain = match[0].length % 2 === 1
+    if (quote === "\n" && multiline) continue
+    if (quote === "\n" || (quote === outer && isPlain)) {
+      outer = ""
+      start = -1
+      inner = new Set()
+    } else if (quote === "\x27" && isPlain && /[A-Za-z]/.test(text.charAt(end - 2)) && /[A-Za-z]/.test(text.charAt(end)) && !inner.has(match[0])) {
+      continue
+    } else if (outer === "") {
+      if (!isPlain) continue
+      outer = quote
+      start = end
+    } else if (match[0].length <= 8 && !inner.delete(match[0])) {
+      inner.add(match[0])
+    }
   }
   upTo(Infinity)
   return found
 }
 
+/** The content of the string whose text starts at `start` and holds position `at`, without its escapes, and for each character of it (and its end) the place in `text`. */
+function decodeString(text: string, start: number, at: number, multiline: boolean): { content: string; places: number[] } {
+  const quote = text.charAt(start - 1)
+  let end = at
+  while (end < text.length && (multiline || text.charAt(end) !== "\n") && text.charAt(end) !== quote) end += text.charAt(end) === "\\" ? 2 : 1
+  end = Math.min(end, text.length)
+  const places: number[] = []
+  let content = ""
+  for (let i = start; i < end; ) {
+    places.push(i)
+    const next = text.charAt(i + 1)
+    if (text.charAt(i) !== "\\" || i + 1 >= end) {
+      content += text.charAt(i)
+      i++
+    } else if (next === "u" && /^[0-9a-fA-F]{4}$/.test(text.slice(i + 2, i + 6)) && i + 6 <= end) {
+      content += String.fromCharCode(parseInt(text.slice(i + 2, i + 6), 16))
+      i += 6
+    } else {
+      content += next === "n" ? "\n" : next === "r" ? "\r" : next === "t" ? "\t" : next
+      i += 2
+    }
+  }
+  places.push(end)
+  return { content, places }
+}
+
 /** Every password argument of the tools above in `text`, in no fixed order. */
-export function toolPasswords(text: string): Span[] {
+export function toolPasswords(text: string, level = 0): Span[] {
   const out: Span[] = []
   // WHY the includes() checks: a text that names no tool takes no scan by TOOL.
   if (!TOOL_LITERALS.some((name) => text.includes(name))) return out
   const tools = [...text.matchAll(TOOL)].map((match) => match.index).filter((at) => startsWord(text, at))
-  const open = openQuotes(text, tools)
-  readCommands({ text, tools, open, quotes: true, out }, 0, text.length, 0)
+  const around = stringsAround(text, tools)
+  readCommands({ text, tools, around, quotes: true, out }, 0, text.length, 0)
   // WHY a second reading in which a quote groups nothing: in prose, a cut log line or a broken command a quote never closes, or closes at the quote of another line, and the first reading then takes the option
   // and its password for quoted text. No text says which reading is right, so what either finds is hidden (as QUOTE_READINGS does for the cookies of curl).
-  if (/[\x22\x27\x60]/.test(text)) readCommands({ text, tools, open, quotes: false, out }, 0, text.length, 0)
+  if (/[\x22\x27\x60]/.test(text)) readCommands({ text, tools, around, quotes: false, out }, 0, text.length, 0)
+  if (level === MAX_LEVEL) return out
+  // WHY a third one, of each string on its own and without its escapes: a command in JSON, in source code or in `sh -c "..."` has two levels of quotes and backslashes, and a reader of the raw text can only guess
+  // which level a backslash belongs to. Each string is decoded once, so a level costs one pass over the text.
+  readStrings(text, tools, around, false, level, out)
+  // A string can also go on over lines, as in a script inside `sh -c "..."`. WHY that is read apart: in prose one quote that never closes would turn every later line inside out.
+  if (text.includes("\n")) readStrings(text, tools, stringsAround(text, tools, true), true, level, out)
   return out
+}
+
+/** Reads each string that holds a tool name as a text of its own and adds what it finds to `out`. */
+function readStrings(text: string, tools: readonly number[], around: ReadonlyMap<number, Around>, multiline: boolean, level: number, out: Span[]): void {
+  let done = 0
+  for (const at of tools) {
+    const start = around.get(at)?.string ?? -1
+    if (start === -1 || at < done) continue
+    const { content, places } = decodeString(text, start, at, multiline)
+    done = places[places.length - 1]!
+    for (const span of toolPasswords(content, level + 1)) out.push({ ...span, start: places[span.start]!, end: places[span.end]! })
+  }
 }

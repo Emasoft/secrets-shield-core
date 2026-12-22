@@ -1,7 +1,8 @@
 // Reads shell words out of free text for tool-contexts.ts (TRDD-ZY42VOQ1). The text can be a command, a log, source code or serialized JSON, so a quote can carry backslashes and can also never close.
 // WHY it is linear: each scan reads one character class, and a closing quote is searched from an opening quote only up to the next quote of the same form. No regex repeats a group that holds a quantifier.
 
-export type Word = { start: number; end: number; bodies: Array<[number, number]> }
+/** `grouped`: quotes were read as grouping, so one without a body never closes. */
+export type Word = { start: number; end: number; bodies: Array<[number, number]>; grouped: boolean }
 /** `prose`: the value can also be the next word of a sentence about the command. */
 export type Span = { start: number; end: number; quote: string; prose?: boolean }
 
@@ -22,15 +23,15 @@ export function runEnd(re: RegExp, text: string, at: number): number {
 
 /**
  * Where the quote written as `delim` closes, or -1. In serialized text a quote carries the backslashes of its level, and the closing one has the same number. Elsewhere a shell decides: the next single quote
- * closes, and the next other quote that no backslash escapes.
+ * closes, and the next other quote that no backslash escapes. `escapes`: a dollar stands before the quote, and then a backslash escapes a single quote too.
  * WHY a quote inside a word must close on its line: an apostrophe in prose never closes, and would take the lines after it into the word.
  */
-function closingQuote(text: string, delim: string, from: number, to: number, multiline: boolean, serialized: boolean): number {
+function closingQuote(text: string, delim: string, from: number, to: number, multiline: boolean, serialized: boolean, escapes: boolean): number {
   const quote = delim.charAt(delim.length - 1)
   for (let at = text.indexOf(quote, from); at !== -1 && at < to; at = text.indexOf(quote, at + 1)) {
     let first = at
     while (first > from && text.charAt(first - 1) === "\\") first--
-    const closes = serialized ? at - first === delim.length - 1 : quote === "\x27" || (at - first) % 2 === 0
+    const closes = serialized ? at - first === delim.length - 1 : (quote === "\x27" && !escapes) || (at - first) % 2 === 0
     if (closes) return multiline || !text.slice(from, first).includes("\n") ? (serialized ? first : at) : -1
   }
   return -1
@@ -98,18 +99,20 @@ export function readWord(text: string, at: number, to: number, outer: string, qu
         i = (after - i) % 2 === 1 ? after + 1 : after
         continue
       }
-      const close = quotes ? closingQuote(text, delim, after + 1, to, i === at || text.charAt(i - 1) === "=", serialized) : -1
+      const close = quotes ? closingQuote(text, delim, after + 1, to, i === at || /[=$]/.test(text.charAt(i - 1)), serialized, i > at && text.charAt(i - 1) === "$") : -1
       if (close !== -1) bodies.push([after + 1, close])
       i = close === -1 ? after + 1 : close + delim.length
     } else if (after > i) {
+      // A written line end of the string around the command ends it. WHY not after a drive letter: in `C:\new\a.txt` the same two characters are a part of a path.
+      if (serialized && (after - i) % 2 === 1 && text.charAt(after) === "n" && !/[A-Za-z]:\\/.test(text.slice(at, i + 1))) break
       // An escaped sign or blank belongs to the word, also with the backslash doubled in serialized text. WHY not a blank before a hyphen: in `C:\tmp\ -u a:<v>` the backslash ends a Windows folder and an option follows.
-      const escapes = !/\s/.test(text.charAt(after)) || /^[ \t][^\s-]/.test(text.slice(after, after + 2))
+      const escapes = /\s/.test(text.charAt(after)) ? (serialized || (after - i) % 2 === 1) && /^[ \t][^\s-]/.test(text.slice(after, after + 2)) : true
       i = after + (escapes ? 1 : 0)
     } else {
       i = Math.max(runEnd(PLAIN_RUN, text, i), i + 1)
     }
   }
-  return { start: at, end: Math.min(i, to), bodies }
+  return { start: at, end: Math.min(i, to), bodies, grouped: quotes }
 }
 
 /** The end of the unquoted run that starts at `at`. A backslash that escapes a sign or a blank (`pa\$word`, `pass\ word`) is a part of it; one before n, r, t or u reads as an escape of serialized text, and one before a quote is left to the caller. */
@@ -138,7 +141,22 @@ export function valueAt(text: string, word: Word, at: number): Span {
 
 // What follows the string around a command: `"... -p pw","next":"x"`, `"... -p pw"); f("x")`, `"... -p" + pw + "..."`.
 const AFTER_STRING = /[\s,:;{}()[\]+.]/
+// Right behind the option a password can start with a bracket, and code cannot.
+const AFTER_OPTION = /[\s,;)+.]/
 const SENTENCE_END = /[,.;:!?)}\]]*/y
+
+/** Where the line at `at` ends, or the string around it: at the first quote in `open`. */
+function lineEnd(text: string, at: number, open: ReadonlySet<string>): number {
+  const line = text.indexOf("\n", at)
+  const rest = text.slice(at, line === -1 ? text.length : line)
+  for (const quote of rest.matchAll(/\\*[\x22\x27\x60]/g)) if (open.has(quote[0])) return at + quote.index
+  return at + rest.trimEnd().length
+}
+/** `value` up to its first line end. WHY: a password has one line, and a quote opened in prose can close at an apostrophe many lines later. */
+function firstLine(text: string, value: Span): Span {
+  const line = text.slice(value.start, value.end).search(/\r?\n/)
+  return line === -1 ? value : { ...value, end: value.start + line }
+}
 
 /**
  * The password that starts at `at` and runs to the end of `word`, through every piece a shell joins: admin:"<v>" with the quotes around the password only, pa"ss"word in pieces, pass\ word with an escaped blank.
@@ -157,15 +175,19 @@ export function joinedValueAt(text: string, word: Word, at: number, open: Readon
     if (around[1] > at) pieces.push({ inner: { start: at, end: around[1], quote: text.charAt(pos - 1) }, start: at, end: pos })
   }
   while (pos < word.end) {
-    const inside = runEnd(BACKSLASHES, text, pos) + 1
+    // The dollar of $"..." and of the same form with single quotes belongs to the quote.
+    const dollar = text.charAt(pos) === "$" && isQuote(text.charAt(runEnd(BACKSLASHES, text, pos + 1))) ? 1 : 0
+    const inside = runEnd(BACKSLASHES, text, pos + dollar) + 1
     if (isQuote(text.charAt(inside - 1))) {
-      const delim = text.slice(pos, inside)
+      const delim = text.slice(pos + dollar, inside)
       // The bodies stand in order, so each is passed once.
       while (next < word.bodies.length && word.bodies[next]![0] < inside) next++
       const body = word.bodies[next]?.[0] === inside ? word.bodies[next] : undefined
-      if (open.has(delim) && (body === undefined || AFTER_STRING.test(text.charAt(body[0])))) break
+      if (open.has(delim) && (body === undefined || (pieces.length > 0 ? AFTER_STRING : AFTER_OPTION).test(text.charAt(body[0])))) break
       if (body === undefined) {
-        // A quote that never closes, in a cut line: the text behind it still belongs to the password.
+        // A quote that never closes, in a cut line: the text behind it still belongs to the password, and when it opens the password, so do the blanks up to the end of the line.
+        // WHY only a bare quote outside a string: there a backslash makes it an ordinary sign, which opens nothing.
+        if (word.grouped && pieces.length === 0 && (delim.length === 1 || open.size > 0)) return { start: inside, end: lineEnd(text, inside, open), quote: "" }
         pos = inside
         continue
       }
@@ -183,5 +205,6 @@ export function joinedValueAt(text: string, word: Word, at: number, open: Readon
   const first = pieces[0]
   const last = pieces.at(-1)
   if (first === undefined || last === undefined) return undefined
-  return pieces.length === 1 ? first.inner : { start: first.start, end: last.end, quote: "" }
+  const whole = pieces.length === 1 || text.slice(first.inner.start, first.inner.end).includes("\n")
+  return firstLine(text, whole ? first.inner : { start: first.start, end: last.end, quote: "" })
 }

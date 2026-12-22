@@ -189,9 +189,40 @@ describe("a password given to a command-line tool is hidden", () => {
 })
 
 describe("the bounds named in KNOWN-MISSES tool-argument-list", () => {
-  test("a port after a command that names mysql is hidden, the same port without it stays", () => {
-    hides(v => `ssh mysql ssh -p${v} host`, "2222")
+  test("a glued port after a command that names mysql is hidden, unless ssh or a tool like it stands between them", () => {
+    hides(v => `ssh mysql other -p${v} host`, "2222")
+    stays("ssh mysql ssh -p2222 host")
+    stays("docker exec mysql ssh -p2222 host")
+    stays("the mysql host: ssh -p2222 host")
     stays("ssh gateway ssh -p2222 host")
+    // Only a port: a password of the same form after ssh stays hidden, and so does one after a second mysql or after `-h ssh`.
+    hides(v => `ssh mysql ssh host mysql -p${v}`, "2222")
+    hides(v => `mysql -h ssh -p${v}`, "2222")
+    hides(v => `ssh mysql ssh -p${v} host`)
+  })
+
+  test("an option after the password option, and an option of find, are no password", () => {
+    stays("docker login -u me -p --password-stdin reg.example")
+    stays("sshpass -p --verbose ssh host")
+    for (const option of ["-print", "-print0", "-perm 600", "-path x"]) stays(`find /var/lib/mysql ${option}`)
+    hides(v => `sshpass -p ${v} ssh host`, `--${pw}`)
+  })
+
+  test("a line end closes the command, real or written in a string, and a password never goes on over lines", () => {
+    for (const text of ["mysql started\nssh -p2222 host", "curl x\nps -u root:adm\nfoo"]) {
+      const line = JSON.stringify({ t: text })
+      expect(redactJsonLine(line)).toEqual({ text: line, hits: {} })
+      stays(line)
+    }
+    expect(redact(`docker login -p \x27${pw}\nline two stays\nit\x27s fine`).text).toBe(`docker login -p \x27${M}\nline two stays\nit\x27s fine`)
+    // The two characters after a drive letter are a part of a path.
+    hides(v => `run("curl -o C:\\new\\a.txt -u admin:${v}")`)
+  })
+
+  test("a quote that opens the password and never closes hides the rest of the line, up to the end of the string around it", () => {
+    expect(redact(`sshpass -p "one ${pw} two\nnext`).text).toBe(`sshpass -p "${M}\nnext`)
+    const line = JSON.stringify({ a: `sshpass -p \x27one ${pw}`, b: "x:y" })
+    expect(redactJsonLine(line).text).toBe(JSON.stringify({ a: `sshpass -p \x27${M}`, b: "x:y" }))
   })
 
   test("a password after a group of more than 512 characters that holds a separator stays visible", () => {
@@ -208,6 +239,8 @@ describe("a password in a netrc entry, a config set or a URL query is hidden", (
     hides(v => `default login anonymous password ${v}`)
     hides(v => `echo "machine api.example.com login me password ${v}" >> ~/.netrc`)
     hides(v => JSON.stringify({ text: `machine a.example.com\nlogin me\npassword ${v}\nmachine b.example.com` }))
+    hides(v => `machine api.example.com login me password "${v}"`)
+    hides(v => `machine api.example.com login me password "${v}`)
     stays("the machine learning password reset page")
     stays("the default password is written on the box")
   })
@@ -220,6 +253,7 @@ describe("a password in a netrc entry, a config set or a URL query is hidden", (
     stays("aws configure set region eu-west-1")
     stays("aws configure set aws_access_key_id my-profile-id1")
     stays("git config set user.name bob1234567")
+    hides(v => `npm config set password "${v}`)
   })
 
   test("a URL query parameter with a secret name, up to the next parameter", () => {
@@ -230,6 +264,8 @@ describe("a password in a netrc entry, a config set or a URL query is hidden", (
     stays("https://api.example.com/items?page_token=abc123def456&cursor=xyz98765")
     stays("https://api.example.com/items?token=${TOKEN1}&max_tokens=4096")
     stays("https://api.example.com/items?token_type=bearer123")
+    hides(v => `https://h.example/a?token="${v}"&b=1`)
+    stays("const url = \x22/a?token=\x22+tok12345+\x22&b=\x22+b")
   })
 })
 

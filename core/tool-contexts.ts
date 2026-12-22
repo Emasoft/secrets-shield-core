@@ -72,7 +72,14 @@ function netrcValues(text: string, out: ToolValue[]): void {
       const [start, end] = netrcToken(text, at)
       const key = end - start <= 8 ? text.slice(start, end) : ""
       if (key !== "login" && key !== "account" && key !== "password") break
-      const [from, to] = netrcToken(text, end)
+      let [from, to] = netrcToken(text, end)
+      if (to === from && from > end) {
+        // `password "<v>"`: the token is the inside of the quotes, or the run after a quote that never closes.
+        const word = readWord(text, from, text.length, "")
+        const inside = valueAt(text, word, from)
+        ;[from, to] = [inside.start, inside.end]
+        if (text.slice(from, to).includes("\n")) break
+      }
       if (to === from) break
       // WHY sure only after a login: `machine learning password reset` and `default password is ...` are prose; with a login before it the text is a netrc entry.
       if (key === "password") out.push({ start: from, end: to, quote: "", sure: login })
@@ -85,11 +92,17 @@ function netrcValues(text: string, out: ToolValue[]): void {
 
 // The value ends at what ends a parameter or the URL in its text: `&`, `#`, whitespace, a quote, a backslash, or a bracket, comma, semicolon or bar of the text around it.
 const QUERY_PAIR = /[?&]([A-Za-z_][A-Za-z0-9_.-]*)=([^&#\s\x22\x27\x60\x5c<>()[\]{},;|]+)/g
+// The same with the value in quotes. WHY it must start with a letter or a digit: `"?token="+tok+"&x"` and `\x27?token=\x27.$tok.\x27` are code between two strings.
+const QUOTED_QUERY_PAIR = /[?&]([A-Za-z_][A-Za-z0-9_.-]*)=\\*([\x22\x27])([A-Za-z0-9][^\s\x22\x27\x60\x5c<>]*)(?=\\*\2)/g
 /** `https://host/path?api_key=<v>&page=2`: the parameters of a URL query, also of a query written without its URL. */
 function queryValues(text: string, out: ToolValue[]): void {
   for (const match of text.matchAll(QUERY_PAIR)) {
     const end = match.index + match[0].length
     out.push({ start: end - (match[2] ?? "").length, end, quote: "", name: match[1] ?? "", sure: false })
+  }
+  for (const match of text.matchAll(QUOTED_QUERY_PAIR)) {
+    const end = match.index + match[0].length
+    out.push({ start: end - (match[3] ?? "").length, end, quote: match[2] ?? "", name: match[1] ?? "", sure: false })
   }
 }
 

@@ -88,12 +88,12 @@ describe('a value masked by more than half is left; anything less, or a complete
   })
 
   test('assignment value with a bullet run over half is left', () => {
-    for (const [where, text] of assignments(j('Ab3dEf7h', run('\u2022', 28)))) check(where, left(text))
+    for (const [where, text] of assignments(j('Ab3d', run('\u2022', 28)))) check(where, left(text))
   })
 
   test('assignment value with an x run over half is left', () => {
     for (const char of ['x', 'X']) {
-      for (const [where, text] of assignments(j('Ab3dEf7h', run(char, 28)))) check(`${char} ${where}`, left(text))
+      for (const [where, text] of assignments(j('Ab3d', run(char, 28)))) check(`${char} ${where}`, left(text))
     }
   })
 
@@ -107,9 +107,33 @@ describe('a value masked by more than half is left; anything less, or a complete
     for (const [where, text] of assignments('XXXX-XXXX-XXXX-1234')) check(where, left(text))
   })
 
-  test('KNOWN MISS over-half-masked-value: a secret padded with a mask run longer than itself is left visible, the same secret alone, cut with an ellipsis or three dots, or padded with other mask characters is hidden', () => {
-    const secret = j('Ab3dEf7', 'hJk9m')
-    for (const [where, text] of assignments(j(secret, run('*', 20)))) check(`padded ${where}`, left(text))
+  test("a visible piece that could be a whole password or key stays hidden, whatever run stands beside it", () => {
+    // The janitor found these in 0.5.0-rc2: a complete AWS secret or password beside a longer mask run was left visible.
+    const aws = run("Qz7L/2Kd", 5)
+    const secrets: Array<[string, string]> = [["aws key", aws], ["password with digits", j("hunter2", "secret9")], ["password of letters", j("Hunter", "Secret")], ["cut provider key", j("gh", "p_", "aBcDeFgH")]]
+    for (const [label, secret] of secrets) {
+      for (const char of ["x", "X", ".", "*", "\u2026", "\u2022"]) {
+        const mask = run(char, secret.length + 10)
+        for (const [side, value] of [["before", j(mask, secret)], ["after", j(secret, mask)], ["between", j(mask, secret, mask)]] as const) {
+          for (const [where, text] of assignments(value)) if (!(where === "env" && label === "password of letters" && value.length < 16)) check(`${label} ${char} ${side} ${where}`, hidden(text, secret))
+        }
+      }
+    }
+  })
+
+  test("a password made mostly of x stays hidden: a run under 8 beside other letters is no mask", () => {
+    const value = "xxxxxKxxxxxxQxxxx"
+    for (const [where, text] of assignments(value)) check(where, hidden(text, value))
+  })
+
+  test("a prefix up to its joiner, and letters that name a fake, are no whole secret", () => {
+    for (const value of [j("sk-", "proj-", run("*", 20)), j("xoxb", run("x", 40), "_test_onlyKEYS")]) check(value.slice(0, 5), left(assignments(value)[0]![1]))
+  })
+
+  test("KNOWN MISS over-half-masked-value: a secret of 5 characters or fewer padded with a longer mask run is left visible, a longer one, one cut with an ellipsis or three dots, or one padded with other mask characters is hidden", () => {
+    for (const [where, text] of assignments(j("Ab3dE", run("*", 20)))) check(`padded ${where}`, left(text))
+    const secret = j("Ab3dEf7", "hJk9m")
+    for (const [where, text] of assignments(j(secret, run("*", 20)))) check(`padded longer ${where}`, hidden(text, secret))
     const hiddenValues: Array<[string, string]> = [
       ['alone', secret],
       ['ellipsis', j(secret, '\u2026')],

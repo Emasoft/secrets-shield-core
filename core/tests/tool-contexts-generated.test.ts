@@ -1,7 +1,7 @@
 import { describe, expect, test } from "claude-code/testing"
 
 import { redact, redactDeep, redactJsonLine } from "../patterns"
-import { makeCase, sequence, type Case } from "./shell-quoting"
+import { makeCase, makeNested, sequence, type Case } from "./shell-quoting"
 
 // WHY this file exists: see shell-quoting.ts. The first run of this generator found an escaped blank, an escaped quote and a command after a written line end, which eight rounds of review had not.
 const cases = (seed: number, count: number): Case[] => {
@@ -29,6 +29,15 @@ describe("a tool password is hidden however the shell quotes it", () => {
     }
     expect(shown(4, 1000, line)).toEqual([])
     expect(shown(5, 1000, (command) => JSON.stringify(redactDeep({ command }).value))).toEqual([])
+  })
+
+  test("in a string of another command, of source code or of JSON", { timeoutMs: 60000 }, () => {
+    const random = sequence(7)
+    const leaks = Array.from({ length: 1000 }, () => makeNested(random)).filter(({ command, words }) => {
+      const out = redact(command).text
+      return words.some((word) => out.includes(word))
+    })
+    expect(leaks.map(({ command }) => command).slice(0, 5)).toEqual([])
   })
 
   test("the text around the argument does not change", { timeoutMs: 60000 }, () => {
