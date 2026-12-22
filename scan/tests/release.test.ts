@@ -203,6 +203,23 @@ describe('what keeps the row', () => {
     expect(hasRow(id)).toBe(true)
   })
 
+  test('a wrong root records no release for the origin file; a release that was there before stays', async () => {
+    const id = vaulted('a.env', FALSE_POSITIVE)
+    writeFileSync(at('a.env'), marker(id))
+    const elsewhere = join(base, 'elsewhere')
+    mkdirSync(elsewhere)
+    writeFileSync(join(elsewhere, 'other.txt'), 'nothing here\n')
+    expect(await release({ id, roots: [elsewhere], dryRun: false })).toMatchObject({ filesRestored: 0, releasedPaths: 0, deleted: false, rowKept: 'origin-holds-marker' })
+    expect(await listReleases()).toEqual([])
+    // A copy that is put back is released where it stands, and only there.
+    writeFileSync(join(elsewhere, 'copy.txt'), marker(id))
+    expect(await release({ id, roots: [elsewhere], dryRun: false })).toMatchObject({ filesRestored: 1, releasedPaths: 1 })
+    expect((await listReleases()).map((row) => row.origin)).toEqual([join(elsewhere, 'copy.txt')])
+    withVault((vault) => vault.release([at('a.env')], FALSE_POSITIVE, 'before'))
+    await release({ id, roots: [elsewhere], dryRun: false })
+    expect((await listReleases()).map((row) => row.origin)).toContain(at('a.env'))
+  })
+
   test('a recorded release answers isReleased of buildKnownIndex, for its file only', async () => {
     writeFileSync(at('a.txt'), `id=${FALSE_POSITIVE}\n`)
     withVault((vault) => vault.release([at('a.txt')], FALSE_POSITIVE, 'a build id'))

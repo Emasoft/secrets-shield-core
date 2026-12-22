@@ -4,7 +4,7 @@ title: Context-based judgement of hex strings and stored secrets, vault removal 
 column: testing
 status: tasked
 created: 2026-12-19T12:16:21+0100
-updated: 2026-12-22T16:32:29+0100
+updated: 2026-12-22T19:48:07+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: feature
@@ -39,3 +39,4 @@ CORRECTION 2026-12-19 by the main agent: the draft condition that output without
 - OWNER ANSWER 2026-12-22 (AskUserQuestion), requirement 2: 'Honour releases (Recommended)'. Add an option so redactKnown skips values an agent released and leaves short label-like words such as password. Existing calls behave as before. For a version after 0.5.0, so issue 19 stays open after 0.5.0. v0.5.0-rc1 is published as a pre-release at 640e3dd; the janitor and jev-auto-allow are asked to test it before it becomes Latest.
 - BUILT 2026-12-22 (commit cbe34d9): KnownOptions isReleased and skipLabels for buildKnownIndex, off by default; docs in 6611aa0. Issue 19 can close when 0.5.0 is the Latest release.
 - 2026-12-22 (b325b2b): skipLabels uses a fixed word list, not the shape of a word; the shape test would have left a Google app password visible. isReleased is tested through the released table.
+- 2026-12-22, janitor finding on rc3: a release with a root that does not hold the origin file restored nothing but left the value on record as released for that file. The record is now taken back at the end of the run, unless it was there before; pinned in scan/tests/release.test.ts.

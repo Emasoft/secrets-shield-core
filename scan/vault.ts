@@ -227,7 +227,7 @@ function checkEntries(origin: string, entries: readonly VaultEntry[]): void {
 }
 
 // The form a released value is stored and compared in: the released table never holds the value itself.
-function valueSha256(value: string): string {
+export function valueSha256(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex')
 }
 
