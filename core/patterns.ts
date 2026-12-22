@@ -137,8 +137,8 @@ const PLACEHOLDER = /^(\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|\$\(.*\)|\{\{.*\}\}|<[^>]*
 // tests/patterns.test.ts (`hidden by decision: 20 upper-case X` and `20 lower-case x` for glpat-, `16 lower-case x` for the GitLab session cookie) and by the pypi fake of `finds each kind of token`.
 // An ellipsis or three dots after a visible prefix is never over half, so it stays hidden (KNOWN-MISSES.md over-half-masked-value).
 const MASK_RUN = /\u2026+|\.{3,}|\*{3,}|x{8,}|X{8,}|(?<![A-Za-z0-9])(?:x{4,}|X{4,})(?![A-Za-z0-9])|\u2022{3,}/g
-// A variable of cmd.exe with delayed expansion, read by toolContextHides.
-const CMD_VARIABLE = /^![A-Za-z_][A-Za-z0-9_]*!$/
+// A variable of cmd.exe with delayed expansion, read by toolContextHides. WHY letters with at most two digits at the end: a password can stand between exclamation marks too, and digits inside the word tell it apart.
+const CMD_VARIABLE = /^![A-Za-z_]+\d{0,2}!$/
 // A piece without a digit that holds one of these words says itself that it is no secret (`_test_onlyKEYS`).
 const FAKE_WORD = /test|fake|example|dummy|sample|redacted|placeholder|mask|hidden/i
 

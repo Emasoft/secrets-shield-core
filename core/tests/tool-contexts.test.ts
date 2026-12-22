@@ -269,7 +269,9 @@ describe("the bounds named in KNOWN-MISSES tool-argument-list", () => {
     }
   })
 
-  test("a variable of cmd.exe stays, the same text in single quotes is a password", () => {
+  test("a variable of cmd.exe stays, the same text in single quotes or with digits inside is a password", () => {
+    hides(v => `curl --user "admin:${v}" https://h.example`, "!Mq9VDq9L!")
+    hides(v => `sshpass -p \x27${v}\x27 ssh host`, "!SSH_PASS1!")
     hides(v => `sshpass -p \x27${v}\x27 ssh host`, "!Qz7Lm2KdXc9R!")
     stays("sshpass -p !SSH_PASS1! ssh host")
     stays("curl -u admin:!API_PASS1! https://h.example")
