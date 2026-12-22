@@ -253,6 +253,14 @@ describe("the bounds named in KNOWN-MISSES tool-argument-list", () => {
     expect(redact(JSON.stringify({ command: "curl done\nrun.sh -u admin:adm1" })).hits).toEqual({ assignment: 1 })
   })
 
+  test("a Windows line end, a tab or a colour code before the line end changes nothing", () => {
+    for (const end of ["\r\n", "\t\n", "\x1b[0m\n", "\x1b[0m\r\n"]) for (const word of ["done", "2>&1", "https://h.example/a"]) {
+      stays(JSON.stringify({ command: `curl -s ${word}${end}mytool -u admin:adm1` }))
+      hides(v => JSON.stringify({ command: `curl -s ${word}${end}curl -u admin:${v}` }))
+    }
+    for (const path of ["C:\\r", ".\\t", "build/out\\r"]) hides(v => `run("curl -o ${path}\\new -u admin:${v}")`)
+  })
+
   test("a written line end after a URL, a redirection or a plain word ends the command", () => {
     const user = "admin"
     for (const word of ["https://h.example/a?b=1", "2>&1", "done", "it\x27s", "wait..."]) stays(`run("curl -s ${word}\\nmytool -u ${user}:adm1")`)

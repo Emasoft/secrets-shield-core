@@ -4,7 +4,7 @@ title: curl -u, netrc, URL query and other tool contexts stay visible (issue 7 s
 column: testing
 status: tasked
 created: 2026-12-18T17:58:46+0100
-updated: 2026-12-22T19:06:24+0100
+updated: 2026-12-22T19:14:55+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -39,6 +39,7 @@ The janitor session decided these on issue 7 and they are not written: URL query
 - 2026-12-22: the turned-around rule over-hid after a quoted header, the most common curl argument, because a blank and a slash were no plain signs. A quoted argument with a colon and a blank or a JSON key now ends the command, and a quoted blank is plain. Compared with rc3 on the session transcripts of two other projects, no place changed in the files both versions scanned (about 60 MB).
 - DECISION 2026-12-22 (agent): the rule for a written line end stays as in d35b0cf. The reader goes on after a word, quoted or not, that holds a sign a path can hold (a path, NAME=value, form data, user@host, @file, a variable, empty braces, a single letter with a colon), and before a word with a file extension or one that ends at an escaped quote. Reason: going on can only hide a harmless value, stopping leaves a password visible. Exception: after a plain word the text is as ambiguous and the reader stops, because otherwise no line end would end a command; out\new and an unquoted C:\Program Files\new are the misses that follow.
 - Correction to the entry on the transcripts: that comparison ran on an earlier edit of the rule, and both versions left the scan of one project (perch) incomplete. Repeated on d35b0cf with a longer file limit for the other project (claujev): 106 places with rc3, and the output of rc3 and d35b0cf is the same on all 3817 lines of the four files that had timed out. perch is being repeated.
+- 2026-12-22: a written carriage return, tab or colour code right before the written line end made every word look like a path, so Windows logs over-hid on each next line (rc3 did not). They are taken off before the word is judged; pinned by a test. A Windows folder named exactly r or t after a plain word is a miss that follows from it.
 
 ## Probe
 
