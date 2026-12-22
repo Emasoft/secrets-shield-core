@@ -106,7 +106,7 @@ For a set of values you already hold (a vault), hides every copy of each, whethe
 | `redactKnownDeep` | `(value: unknown, index: KnownIndex) => { value: unknown; hits: Hits }` | The same over an object or array, except that an object or array nested more than 12 levels deep is returned unchanged. |
 | `KnownSecret`, `KnownIndex`, `KnownIndexError`, `MIN_KNOWN_LENGTH` | `{ readonly uuid; readonly kind; readonly value }`, opaque, `Error` subclass, `8` | |
 
-The index holds plaintext values in memory. Whoever builds it keeps them out of every output.
+The index holds plaintext values in memory. Whoever builds it keeps them out of every output. These functions do not judge the context and do not read the releases of `scan/release.ts`: every value you put in the index is hidden wherever it stands. Leave out a value that is not a secret, and one that an agent released.
 
 ## core/marker.ts and core/rows.ts
 

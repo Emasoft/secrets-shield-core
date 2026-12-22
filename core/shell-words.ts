@@ -52,11 +52,31 @@ export function skipBlanks(text: string, at: number): number {
   }
 }
 
-/** The shell word that starts at `at`, with the inside of each quoted piece. It ends at whitespace, at the end of the command or at `outer`, the quote the command stands in. */
+// The furthest a group is read for its closing parenthesis. A bound, because many groups that never close would each read the rest of the text.
+const GROUP_REACH = 512
+/** The end of the `$(...)`, `<(...)`, `>(...)` or `=(...)` group whose parenthesis stands at `at`, or -1. Its separators belong to the command inside it, not to the one around it. */
+function groupEnd(text: string, at: number, to: number): number {
+  if (text.charAt(at) !== "(" || !/[$<>=]/.test(text.charAt(at - 1))) return -1
+  let open = 0
+  for (let i = at; i < Math.min(to, at + GROUP_REACH); i++) {
+    const char = text.charAt(i)
+    if (char === "(") open++
+    else if (char === ")" && --open === 0) return i + 1
+  }
+  return -1
+}
+
+/** The shell word that starts at `at`, with the inside of each quoted piece and each group. It ends at whitespace, at the end of the command or at `outer`, the quote the command stands in. */
 export function readWord(text: string, at: number, to: number, outer: string): Word {
   const bodies: Array<[number, number]> = []
   let i = at
   while (i < to) {
+    const group = i > at ? groupEnd(text, i, to) : -1
+    if (group !== -1) {
+      bodies.push([i + 1, group - 1])
+      i = group
+      continue
+    }
     if (/\s/.test(text.charAt(i)) || endsCommand(text, i) || continuation(text, i) > 0) break
     const after = runEnd(BACKSLASHES, text, i)
     if (after < to && isQuote(text.charAt(after))) {

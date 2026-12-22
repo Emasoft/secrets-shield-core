@@ -100,6 +100,16 @@ describe("a password given to a command-line tool is hidden", () => {
     stays("docker run -d mysql -p3306:3306")
   })
 
+  test("shell constructs between the tool and its password do not end the reading", () => {
+    for (const middle of ["https://h.example/$(id)", "$(cat a | tr -d x; echo b)", "$(a $(b) c)", "<(echo a)", "`id`", "${HOST}", "$((1 + 2))", "2>&1", "&>out.txt", ">out.txt 2>/dev/null", "a\\;b", "a\\ b", "\x22a;b\x22", "\x27a|b\x27", "\\\n ", "{a,b}", "[a-z]*", "a=(1)"]) {
+      hides(v => `curl -s ${middle} -u admin:${v} https://h.example`)
+    }
+    hides(v => `ssh curl mysql -h db -uroot -p${v}`)
+    hides(v => `x=$(curl -u admin:${v} https://h.example)`)
+    hides(v => `curl -d $(sshpass -p ${v} ssh host cat a) https://h.example`)
+    hides(v => `(sshpass -p ${v} ssh host)`)
+  })
+
   test("in quotes, in serialized JSON and in every entry point", () => {
     hides(v => `sh -c "sshpass -p \x27${v}\x27 ssh host"`)
     hides(v => `ssh host "mysql -uroot -p${v} app" > out.txt`)
@@ -161,6 +171,8 @@ describe("the tool-context pass is linear", () => {
     ["netrc words", "machine a login b password c "],
     ["config set", "config set -x "],
     ["backslashes", "curl \\\\\\\\"],
+    ["open groups", "curl a$(b "],
+    ["nested groups", "$(curl $(a) "],
   ]
   for (const [name, unit] of shapes) {
     test(`${name} repeated`, { timeoutMs: 60000 }, () => {

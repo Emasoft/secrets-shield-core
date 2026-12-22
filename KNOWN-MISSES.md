@@ -579,8 +579,8 @@ Test: KNOWN DEFECT TRDD-CMR518ZG card-as-json-number: op jsonl with the cards pa
 ## tool-argument-list
 
 Reason: (c) a bound of the tool-context pass (core/tool-contexts.ts): it reads a command written as text, not a command split into a list of strings.
-Shape: A password given to a tool in an argument list whose items are separate strings, for example a JSON array holding sshpass, -p and the password. It stays visible through redact and redactDeep. By the same bound a password that starts or ends with a blank, or that starts with $, {, % or <, stays visible in every tool context, because code and references are written that way (toolContextHides in core/patterns.ts; read from the code, pinned for references and code in core/tests/tool-contexts.test.ts).
-Hidden instead: The same command as one string.
+Shape: A password given to a tool in an argument list whose items are separate strings, for example a JSON array holding sshpass, -p and the password. It stays visible through redact and redactDeep. By the same bound a password that starts or ends with a blank, or that starts with $, {, % or <, stays visible in every tool context, because code and references are written that way (toolContextHides in core/patterns.ts; read from the code, pinned for references and code in core/tests/tool-contexts.test.ts). Two more bounds: a glued mysql password made only of digits, dots and colons that ends in a colon and digits is read as a port mapping (docker run -p8080:80), and a password after an unquoted $(...) group longer than 512 characters is not reached (read from the code, not pinned).
+Hidden instead: The same command as one string. The pass prefers a false hit to a leak: when mysql stands anywhere earlier in a command, also as a user or a container name, a later glued -p value is hidden, so the port of sudo -u mysql ssh -p2222 host is hidden too (read from the code, not pinned).
 Card: TRDD-ZY42VOQ1
 Test: KNOWN MISS tool-argument-list: a password in an argument list of separate strings stays visible, the same command as one string is hidden
 
