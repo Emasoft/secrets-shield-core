@@ -13,6 +13,16 @@ export type KnownSecret = { readonly uuid: string; readonly kind: string; readon
 // WHY a floor: a short value matches ordinary text (a word, a number) and would hide it wherever it stands. A value under the floor is left out of the index and counted in `skipped`; the pattern rules still look at it.
 export const MIN_KNOWN_LENGTH = 8
 
+/**
+ * What to leave out of the index; both are off by default (TRDD-Q1TE8HH4, secrets-shield-core#19; owner, 2026-12-22: a stored string is a hint, not a verdict).
+ * `isReleased`: true for a row whose value an agent released (scan/release.ts). WHY a function: a release counts for one file, so only the caller knows which file the text is, and this module reads no vault.
+ * `skipLabels`: leave out a value that reads as a word or a label (`password`, `client-secret`). WHY opt-in: a weak password made only of letters looks the same and is then left visible.
+ */
+export type KnownOptions = { readonly isReleased?: (secret: KnownSecret) => boolean; readonly skipLabels?: boolean }
+
+/** Letters joined by `_`, `-`, a dot or a space, under 24 characters and in one case or with one leading capital per word: a name or a label, not a random value. */
+const isLabel = (value: string): boolean => value.length < 24 && value.split(/[-_. ]/).every((word) => /^(?:[A-Z]?[a-z]+|[A-Z]+)$/.test(word))
+
 /** A fixed-text error: its message never holds a value. */
 export class KnownIndexError extends Error {
   override name = 'KnownIndexError'
@@ -36,9 +46,9 @@ export type KnownIndex = {
 
 /**
  * Builds the matcher. Rows come in the order the vault lists them (first_seen): when two rows hold the same value, the first one names its marker.
- * Throws KnownIndexError on a row whose uuid or kind could not be written in a marker; a value under MIN_KNOWN_LENGTH is skipped and counted.
+ * Throws KnownIndexError on a row whose uuid or kind could not be written in a marker; a value under MIN_KNOWN_LENGTH, or one that `options` leaves out, is skipped and counted.
  */
-export function buildKnownIndex(secrets: readonly KnownSecret[]): { index: KnownIndex; skipped: number } {
+export function buildKnownIndex(secrets: readonly KnownSecret[], options: KnownOptions = {}): { index: KnownIndex; skipped: number } {
   const kept: KnownSecret[] = []
   const seen = new Set<string>()
   let skipped = 0
@@ -46,7 +56,7 @@ export function buildKnownIndex(secrets: readonly KnownSecret[]): { index: Known
     if (typeof secret.uuid !== 'string' || !UUID_EXACT.test(secret.uuid)) throw new KnownIndexError('a known secret has no valid vault uuid')
     if (typeof secret.kind !== 'string' || !KIND_EXACT.test(secret.kind)) throw new KnownIndexError('a known secret has no valid kind')
     if (typeof secret.value !== 'string') throw new KnownIndexError('a known secret has no text value')
-    if (secret.value.length < MIN_KNOWN_LENGTH) {
+    if (secret.value.length < MIN_KNOWN_LENGTH || options.isReleased?.(secret) === true || (options.skipLabels === true && isLabel(secret.value))) {
       skipped++
       continue
     }

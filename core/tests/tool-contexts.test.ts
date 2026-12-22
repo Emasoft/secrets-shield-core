@@ -116,6 +116,13 @@ describe("a password given to a command-line tool is hidden", () => {
     hides(v => `curl -H "Accept: x -u admin:${v} https://h.example`)
     hides(v => `curl -H "Accept: x -u admin:${v} https://h.example\nsay "hello" again`)
     hides(v => `it\x27s curl \x27x -u admin:${v} and that\x27s all`)
+    // A quoted path, and the same quote inside a quoted command.
+    for (const tool of ["\x22/usr/bin/curl\x22", "\x27/usr/bin/curl\x27", "\x22C:\\tools\\curl.exe\x22", "\x22curl\x22", "& \x22C:\\Program Files\\curl.exe\x22", "C:\\tools\\curl.exe"]) hides(v => `${tool} -u admin:${v} https://h.example`)
+    hides(v => `run "curl -H "Accept: x" -u admin:${v} https://h.example"`)
+    hides(v => `echo \x27curl -H \x27Accept: x\x27 -u admin:${v} https://h.example\x27`)
+    hides(v => JSON.stringify({ a: `"/usr/bin/curl" -u admin:${v} https://h.example` }))
+    stays("run(\x22mysql -uroot -p\x22+password1+\x22 app\x22)")
+    stays("exec(\x22sshpass -p \x22.$password1.\x22 ssh host\x22)")
     hides(v => `x=$(curl -u admin:${v} https://h.example)`)
     hides(v => `curl -d $(sshpass -p ${v} ssh host cat a) https://h.example`)
     hides(v => `(sshpass -p ${v} ssh host)`)

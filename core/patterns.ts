@@ -962,6 +962,8 @@ function toolContextHides(text: string, value: ToolValue): boolean {
     return !PAGE_NAME.test(snakeName(name)) && inlineHides(name, content, value.quote.length > 0, text.charAt(value.end), false)
   }
   const rest = content.replace(MARKS, '')
+  // `"mysql -p"+pw+" db"` and `"mysql -p".$pw." db"`: the joined code between two quoted pieces, written without blanks.
+  if (/^[+.].*[+.]$/.test(rest)) return false
   return rest.length >= 3 && !/^[\s${%<]|\s$/.test(rest) && !PLACEHOLDER.test(rest) && !alreadyMasked(rest)
 }
 

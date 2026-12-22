@@ -156,3 +156,23 @@ test('the time is linear in the text: 2000 values over 1 MB, and a 512 KB run of
   expect(wide).toBeLessThan(5000)
   expect(deep).toBeLessThan(5000)
 })
+
+test("options: a released value and a label are left out only when asked, and counted in skipped", () => {
+  const rows: KnownSecret[] = [{ uuid: U1, kind: 'assignment', value: PLAIN }, { uuid: U2, kind: 'assignment', value: 'password' }, { uuid: U3, kind: 'assignment', value: 'Client-Secret' }]
+  const text = `${PLAIN} password Client-Secret`
+  expect(buildKnownIndex(rows).skipped).toBe(0)
+  expect(buildKnownIndex(rows, {})).toMatchObject({ skipped: 0 })
+  expect(redactKnown(text, buildKnownIndex(rows).index).hits).toEqual({ assignment: 3 })
+  const labels = buildKnownIndex(rows, { skipLabels: true })
+  expect(labels.skipped).toBe(2)
+  expect(redactKnown(text, labels.index).text).toBe(`${shieldMarker('assignment', U1)} password Client-Secret`)
+  const released = buildKnownIndex(rows, { isReleased: secret => secret.uuid === U1 })
+  expect(released.skipped).toBe(1)
+  expect(redactKnown(text, released.index).text).toBe(`${PLAIN} ${shieldMarker('assignment', U2)} ${shieldMarker('assignment', U3)}`)
+})
+
+test('options: skipLabels keeps a value that is not a plain label', () => {
+  for (const value of [PLAIN, j('hunter2', 'secret'), j('aBcDe', 'FgHiJ'), j('letters', 'only', 'but', 'much', 'too', 'long')]) {
+    expect(buildKnownIndex([{ uuid: U1, kind: 'assignment', value }], { skipLabels: true }).skipped).toBe(0)
+  }
+})

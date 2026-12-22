@@ -5,9 +5,10 @@
 import { isQuote, readWord, skipBlanks, startsWord, valueAt, type Span, type Word } from "./shell-words"
 
 // WHY the character before the name is checked by startsWord and not by a lookbehind here: a lookbehind is tried at every position of the text and made this scan the main cost of the pass.
-const TOOL = /(?:sshpass|docker|curl|openssl|mysql|mysqldump|mysqladmin|mysqlcheck|mysqlimport|mysqlshow|mariadb|mariadb-dump|mariadb-admin)(?:\.exe)?(?=[ \t]|\\\r?\n)/g
+// The name can close a quoted path: `"/usr/bin/curl" -u a:<v>`.
+const TOOL = /(?:sshpass|docker|curl|openssl|mysql|mysqldump|mysqladmin|mysqlcheck|mysqlimport|mysqlshow|mariadb|mariadb-dump|mariadb-admin)(?:\.exe)?(?=[ \t]|\\\r?\n|\\*[\x22\x27\x60][ \t])/g
 // A name can also follow a separator inside a word (`x;docker login`), because shell-words.ts goes on over it.
-const TOOL_WORD = /(?:^|[\/;|&(=])(sshpass|docker|curl|openssl|mysql|mysqldump|mysqladmin|mysqlcheck|mysqlimport|mysqlshow|mariadb|mariadb-dump|mariadb-admin)(?:\.exe)?$/
+const TOOL_WORD = /(?:^|[\/\x5c;|&(=\x22\x27\x60])(sshpass|docker|curl|openssl|mysql|mysqldump|mysqladmin|mysqlcheck|mysqlimport|mysqlshow|mariadb|mariadb-dump|mariadb-admin)(?:\.exe)?\\*[\x22\x27\x60]?$/
 // Every name TOOL accepts holds one of these.
 const TOOL_LITERALS = ["sshpass", "docker", "curl", "openssl", "mysql", "mariadb"]
 // Quotes nested deeper than this are not opened: each level reads its text again.
@@ -101,7 +102,8 @@ function readCommand(scan: Scan, from: number, to: number, outer: string, depth:
   let at = from
   const readings = new Map<string, Reading>()
   while (at < to) {
-    const word = readWord(text, skipBlanks(text, at), to, outer, scan.quotes)
+    // The quote the command stands in groups nothing either in the second reading: `run "curl -H "Accept: x" -u a:<v>"` holds the same quote inside.
+    const word = readWord(text, skipBlanks(text, at), to, scan.quotes ? outer : "", scan.quotes)
     if (word.end <= word.start) break
     at = word.end
     if (depth < MAX_DEPTH) for (const [start, end] of word.bodies) readCommands(scan, start, end, depth + 1)
