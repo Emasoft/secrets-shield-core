@@ -101,12 +101,12 @@ For a set of values you already hold (a vault), hides every copy of each, whethe
 
 | Export | Signature | What it does |
 |---|---|---|
-| `buildKnownIndex` | `(secrets: readonly KnownSecret[]) => { index: KnownIndex; skipped: number }` | Builds the matcher. A value shorter than `MIN_KNOWN_LENGTH` (8) is skipped and counted in `skipped`. Throws `KnownIndexError` (fixed text, never the value) on a row whose uuid or kind could not be written in a marker, or whose value is not a string. When two rows hold the same value, the first names the marker. |
+| `buildKnownIndex` | `(secrets: readonly KnownSecret[], options: KnownOptions = {}) => { index: KnownIndex; skipped: number }` | Builds the matcher. A value shorter than `MIN_KNOWN_LENGTH` (8), or one that `options` leaves out, is skipped and counted in `skipped`. Throws `KnownIndexError` (fixed text, never the value) on a row whose uuid or kind could not be written in a marker, or whose value is not a string. When two rows hold the same value, the first names the marker. |
 | `redactKnown` | `(text: string, index: KnownIndex) => { text: string; hits: Hits }` | Replaces each copy with the vault marker of its row. Markers already in the text are copied and never searched. |
 | `redactKnownDeep` | `(value: unknown, index: KnownIndex) => { value: unknown; hits: Hits }` | The same over an object or array, except that an object or array nested more than 12 levels deep is returned unchanged. |
 | `KnownSecret`, `KnownIndex`, `KnownIndexError`, `MIN_KNOWN_LENGTH` | `{ readonly uuid; readonly kind; readonly value }`, opaque, `Error` subclass, `8` | |
 
-The index holds plaintext values in memory. Whoever builds it keeps them out of every output. These functions do not judge the context and do not read the releases of `scan/release.ts`: every value you put in the index is hidden wherever it stands. Leave out a value that is not a secret, and one that an agent released.
+The index holds plaintext values in memory. Whoever builds it keeps them out of every output. These functions do not judge the context: every value in the index is hidden wherever it stands. From v0.5.0 `buildKnownIndex` takes `KnownOptions` to leave values out, both off by default: `isReleased(secret)` returns true for a value that an agent released with `scan/release.ts` (a release counts for one file, so the caller answers for the file the text comes from), and `skipLabels: true` leaves out a value under 24 characters made only of words, such as `password` or `client-secret`. With `skipLabels` a weak password made only of letters stays visible.
 
 ## core/marker.ts and core/rows.ts
 

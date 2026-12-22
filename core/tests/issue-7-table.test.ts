@@ -4,7 +4,7 @@ import { redact, redactDeep, redactText } from "../patterns"
 import { redactAll } from "../pipeline"
 
 // WHY this file exists: secrets-shield-core#7 lists 42 command shapes that were probed on v0.1.2 (10 hidden, 32 visible). This is that table, row by row, so the issue closes on its own cases and not on ours.
-// PW, HEX32 and the like stand for the placeholders of the issue; the values are assembled at run time.
+// PW, HEX32 and the like stand for the placeholders of the issue; the values are assembled at run time. One row differs from the issue: the command name in front of API_KEY= has an underscore added.
 const VALUES: Record<string, string> = {
   PW: "hunter2" + "secret9",
   HEX32: "7c1e9a4f".repeat(4),
