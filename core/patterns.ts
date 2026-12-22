@@ -774,6 +774,14 @@ function inlineHides(name: string, value: string, quoted: boolean, next: string,
   return !(isStrongName(name) && !strongValue(value))
 }
 
+/** Whether `line` is a JSON object or array, or a line of a longer JSON text: with a comma after it, with a short text before it (`12:`, a log prefix without a quote), or a member or an element of a pretty-printed document. */
+function isJsonLine(line: string): boolean {
+  const body = line.replace(/,?\s*$/, "")
+  if (isJsonDocument(body) || isJsonDocument(`{${body}}`) || isJsonDocument(`[${body}]`)) return true
+  const open = body.search(/[{[]/)
+  return open > 0 && !/["\x27]/.test(body.slice(0, open)) && isJsonDocument(body.slice(open))
+}
+
 /**
  * For a value found at [start, end) in `text`: the part of it to hide. On a line that is a JSON document (with `isWhole`, when the whole text is one) a value never goes past the end of the string it starts in, and
  * between two strings only a number can be one; undefined when nothing is left. In any other text the value comes back as it is.
@@ -790,7 +798,7 @@ function withinString(text: string, isWhole: boolean): (start: number, end: numb
       const next = isWhole ? -1 : text.indexOf("\n", start)
       to = next === -1 ? text.length : next
       const line = text.slice(from, to)
-      strings = isJsonDocument(line) ? stringSpans(line) : undefined
+      strings = isJsonLine(line) ? stringSpans(line) : undefined
     }
     if (strings === undefined) return [start, end]
     let low = 0
@@ -1457,8 +1465,9 @@ const JSON_NESTING_DEPTH = 3
 
 /** A member value judged with its key, `"key":"value"` as the rules read a plain JSON pair (the raw line shows the pair only with its escapes); the value, hidden or as it was. */
 function redactMemberValue(key: string, value: string, hits: Hits, found: Map<string, string>): string {
-  // WHY the signs at the end of the key are dropped: a key such as `password=` closes with a quote that reads as the opening one of a value, and the pair came back broken.
-  const pair = JSON.stringify(key.replace(/[^A-Za-z0-9_]+$/, "") || key) + ":" + JSON.stringify(value)
+  // WHY only the name of a key that stops in an assignment (`password=`, `export TOKEN=`): such a key closes with a quote that reads as the opening one of a value, and the pair came back broken. Other signs (`Token?`) stay.
+  const name = /(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]+)\s*(?:=[^=]*|:\s*[\x22\x27]?[^:]*|[\s\x5c]+)$/.exec(key)?.[1]
+  const pair = JSON.stringify(name ?? key) + ":" + JSON.stringify(value)
   const hidden = redactInto(pair, hits, found, true)
   if (hidden === pair) return value
   // WHY the one value of the pair and not member[key]: a rule can rewrite the key itself (a key that is a secret token, or a copy of a value already found), so the lookup by the original key gave undefined and String(undefined) was written back as the text "undefined". The pair holds one member, so its one value is the hidden value whatever the key became.

@@ -62,6 +62,22 @@ describe("a line of JSON stays a line of JSON and hides its secrets", () => {
     }
   })
 
+  test("also on a line of a longer JSON text: a comma after it, a line number or a log prefix before it, or pretty-printed", () => {
+    const doc = { files: [{ lines: ["API" + "KEY=", "sshpass -p \\"] }], token: ["mysql -p="], branch: "" }
+    const line = JSON.stringify(doc)
+    for (const text of [`${line},`, `12:${line}`, `    12\t${line}`, `INFO got ${line}`]) {
+      const out = redactText(text).text
+      expect(() => JSON.parse(out.slice(out.indexOf("{")).replace(/,$/, ""))).not.toThrow()
+    }
+    expect(() => JSON.parse(redactText(JSON.stringify(doc, null, 2)).text)).not.toThrow()
+    expect(() => JSON.parse(redact(JSON.stringify(doc, null, 2)).text)).not.toThrow()
+  })
+
+  test("a key that only looks like a question about a secret gives no context", () => {
+    const line = JSON.stringify({ "Token?": "yes1", "export TOKEN": "yes1" })
+    expect(redactJsonLine(line)).toEqual({ text: line, hits: {} })
+  })
+
   test("in text that is no JSON a password can start with a bracket", () => {
     for (const value of ["}1234567", "]12345", ",1234567"]) expect(redact(`cd app; password="${value}" npm start`).text).not.toContain(value)
   })
