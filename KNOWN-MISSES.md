@@ -560,14 +560,6 @@ Hidden instead: A token right after a colour code (ESC, [, digits, semicolons or
 Card: TRDD-Z5T7IXAW
 Test: KNOWN DEFECT TRDD-Z5T7IXAW other-written-escapes: a token after a written u0026 or a form feed stays visible, and so do a bearer value, an assignment and a URL password after a colour code
 
-## curl-user-password
-
-Reason: (d) an open defect, to be fixed (TRDD-ZY42VOQ1).
-Shape: A password after the colon of curl -u admin:<password> in a curl command line. It stays visible.
-Hidden instead: The same value after DB_PASSWORD=, which is hidden.
-Card: TRDD-ZY42VOQ1
-Test: KNOWN DEFECT TRDD-ZY42VOQ1 curl-user-password: the password after curl -u stays visible, the same value after DB_PASSWORD= is hidden
-
 ## known-object-key
 
 Reason: (d) an open defect, to be fixed (TRDD-LYDQNS0T).
@@ -584,13 +576,13 @@ Hidden instead: The same number stored as a JSON string.
 Card: TRDD-CMR518ZG
 Test: KNOWN DEFECT TRDD-CMR518ZG card-as-json-number: op jsonl with the cards pass leaves a card number stored as a JSON number and hides it stored as a string
 
-## tool-contexts
+## tool-argument-list
 
-Reason: (d) an open defect, to be fixed (TRDD-ZY42VOQ1).
-Shape: A secret as a URL query token, a netrc password, a config set value, or after sshpass -p, docker login -p, curl --user, openssl -k or a glued mysql -p. It stays visible through redact.
-Hidden instead: Not asserted by this test.
+Reason: (c) a bound of the tool-context pass (core/tool-contexts.ts): it reads a command written as text, not a command split into a list of strings.
+Shape: A password given to a tool in an argument list whose items are separate strings, for example a JSON array holding sshpass, -p and the password. It stays visible through redact and redactDeep. By the same bound a password that starts or ends with a blank, or that starts with $, {, % or <, stays visible in every tool context, because code and references are written that way (toolContextHides in core/patterns.ts; read from the code, pinned for references and code in core/tests/tool-contexts.test.ts).
+Hidden instead: The same command as one string.
 Card: TRDD-ZY42VOQ1
-Test: KNOWN DEFECT TRDD-ZY42VOQ1 tool-contexts: a URL query token, a netrc password, a config set value, sshpass -p, docker login -p, curl --user, openssl -k and a glued mysql -p stay visible through redact
+Test: KNOWN MISS tool-argument-list: a password in an argument list of separate strings stays visible, the same command as one string is hidden
 
 ## over-half-masked-value
 

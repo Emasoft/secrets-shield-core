@@ -7,6 +7,7 @@ import { dockerPat, npmrcAuthToken, npmToken, pypiToken, sendgridKey, xmlPasswor
 import { bearerBare, bearerToken, jwt, jwtWide, privateKey, sshPublicKey } from './rules/key-material'
 import { slackAppToken, slackConfigAccessToken, slackConfigRefreshToken, slackToken, slackWebhook, stripeApiKey, stripeWebhookSecret } from './rules/messaging-payments'
 import { hasTerminalCode, stripTerminalCodes, TERMINAL_CODE } from './escape'
+import { toolValues, type ToolValue } from './tool-contexts'
 import type { Rule } from './rules/rule'
 
 export type Hits = Record<string, number>
@@ -935,13 +936,39 @@ function redactCurlCookies(text: string, hits: Hits, found: Map<string, string>)
     }
   }
   // The readings mostly find the same values: one span for those that overlap.
+  return hideSpans(text, mergeSpans(spans), hits, found)
+}
+
+/** `spans` in order, with the overlapping ones joined: two readings of one text mostly find the same values. */
+function mergeSpans(spans: Array<[number, number]>): Array<[number, number]> {
   const merged: Array<[number, number]> = []
   for (const [start, end] of spans.sort((a, b) => a[0] - b[0])) {
     const last = merged.at(-1)
     if (last !== undefined && start < last[1]) last[1] = Math.max(last[1], end)
     else merged.push([start, end])
   }
-  return hideSpans(text, merged, hits, found)
+  return merged
+}
+
+/**
+ * Whether a value found by tool-contexts.ts is hidden. WHY a `sure` value is not judged by looksSecret: `sshpass -p letmein` is a password whatever its shape; only a reference (`$VAR`, `{var}`, `%VAR%`),
+ * a placeholder, a mask or a marker is left. WHY a value that starts or ends with a blank is left: it is the code between two quoted pieces (`"sudo mysql -p" + pw + " db"`), not a password.
+ */
+function toolContextHides(text: string, value: ToolValue): boolean {
+  const content = text.slice(value.start, value.end)
+  if (content.startsWith('[REDACTED-BY-SECRET-SHIELD')) return false
+  if (!value.sure) {
+    const name = value.name ?? 'password'
+    return !PAGE_NAME.test(snakeName(name)) && inlineHides(name, content, value.quote.length > 0, text.charAt(value.end), false)
+  }
+  const rest = content.replace(MARKS, '')
+  return rest.length >= 3 && !/^[\s${%<]|\s$/.test(rest) && !PLACEHOLDER.test(rest) && !alreadyMasked(rest)
+}
+
+/** The passwords given to command-line tools, in netrc entries, to `config set` and in URL queries (TRDD-ZY42VOQ1, secrets-shield-core#7). */
+function redactToolContexts(text: string, hits: Hits, found: Map<string, string>): string {
+  const spans = toolValues(text).filter(value => toolContextHides(text, value)).map((value): [number, number] => [value.start, value.end])
+  return hideSpans(text, mergeSpans(spans), hits, found)
 }
 
 /** Every rule and pass over `text`, counting into `hits` and recording each hidden value that propagates() accepts in `found`. */
@@ -956,6 +983,8 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>): strin
   // WHY before the mid-line pass: that pass ends an unquoted value at `&`, `,` or `#`, and a value that then holds a marker is not read again, so the rest of a cookie value stayed visible.
   out = redactCookieHeaders(out, hits, found)
   out = redactCurlCookies(out, hits, found)
+  // WHY before the mid-line pass: that pass cuts an unquoted value at `&`, `,` or `#`, and a value that then holds a marker is not read again, so the rest of a tool password stayed visible.
+  out = redactToolContexts(out, hits, found)
   // WHY here (TRDD-0UVFDPQP, core issue 7): the mid-line assignments (`cd app; DB_PASSWORD=...`, `--password ...`) run after every pass that reads a whole line or a URL, so those keep their kinds, and before jwtWide, which must stay the last `out =` statement.
   out = redactInlineAssignments(out, hits, found)
   // WHY jwtWide is the LAST pass and not a TOKENS entry (TRDD-6A3XW3VO): measured over 39072 contextual inputs (22 contexts x 8 tails x 222 tokens), jwtWide in

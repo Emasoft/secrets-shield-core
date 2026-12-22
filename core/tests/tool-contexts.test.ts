@@ -1,0 +1,150 @@
+import { describe, expect, test } from "claude-code/testing"
+
+import { mark, redact, redactDeep, redactJsonLine } from "../patterns"
+import { measureLinear } from "./load/timing"
+
+// WHY this file exists: a password given to a command-line tool, in a netrc entry, to `config set` or in a URL query has no secret name beside it, so it stayed visible (TRDD-ZY42VOQ1, core issue 7).
+// Every secret is assembled at run time, so no line of this file reads as a secret.
+const j = (...parts: string[]) => parts.join("")
+const pw = j("Qz7Lm2Kd", "Xc9Rt4Wb")
+const word = j("let", "mein")
+const M = mark("assignment")
+
+/** `build(secret)` comes back as `build` of the marker, with one hit, and a second pass changes nothing. */
+const hides = (build: (secret: string) => string, secret = pw) => {
+  const done = redact(build(secret))
+  expect(done).toEqual({ text: build(M), hits: { assignment: 1 } })
+  expect(redact(done.text)).toEqual({ text: done.text, hits: {} })
+}
+const stays = (text: string) => expect(redact(text)).toEqual({ text, hits: {} })
+
+describe("a password given to a command-line tool is hidden", () => {
+  test("sshpass -p, apart, glued and quoted; the command it runs keeps its own options", () => {
+    hides(v => `sshpass -p ${v} ssh deploy@host.example.com`)
+    hides(v => `sshpass -p${v} ssh -p 2222 deploy@host.example.com`)
+    hides(v => `sshpass -p \x27${v}\x27 ssh -p 2222 deploy@host.example.com`)
+    hides(v => `sshpass -v -p "${v}" scp -P 2222 a b`)
+    hides(v => `cd app && /usr/bin/sshpass -p ${v} ssh host`, word)
+    stays("ssh -p 2222 deploy@host.example.com")
+    stays("sshpass -e ssh -p 2222 deploy@host.example.com")
+    stays("sshpass -f pw.txt ssh host")
+  })
+
+  test("docker login -p and --password, not docker run -p", () => {
+    hides(v => `docker login -u me -p ${v} registry.example.com`)
+    hides(v => `docker login --username me --password ${v} registry.example.com`, word)
+    hides(v => `docker login registry.example.com -u me -p=${v}`)
+    hides(v => `docker --config /tmp/d login -u me -p ${v}`)
+    stays("docker run -p 8080:80 nginx")
+    stays("docker compose -p myproject1 up")
+    stays("docker login -u me --password-stdin registry.example.com")
+  })
+
+  test("curl -u, --user and --proxy-user: only the part after the colon", () => {
+    hides(v => `curl -u admin:${v} https://api.example.com/v1`)
+    hides(v => `curl -uadmin:${v} https://api.example.com/v1`)
+    hides(v => `curl -sSu "admin:${v}" https://api.example.com/v1`)
+    hides(v => `curl --user=admin:${v} https://api.example.com/v1`)
+    hides(v => `curl -x proxy.example.com:8080 --proxy-user bob:${v} https://example.com`)
+    hides(v => `curl -s https://example.com \\\n  -H "Accept: */*" \\\n  -u admin:${v}`)
+    hides(v => `curl -u "admin:${v}" https://example.com`, j("a:b", "&c#d,e(f"))
+    stays("curl -u admin https://api.example.com/v1")
+    stays("curl -o out.txt https://api.example.com:8443/v1")
+  })
+
+  test("a user name hidden first does not take the colon of its marker", () => {
+    const token = j("gh", "p_", "aB3dE5gH7j".repeat(4).slice(0, 36))
+    const done = redact(`curl -u ${token}:${pw} https://api.example.com`)
+    expect(done.text).toBe(`curl -u ${mark("github-token")}:${M} https://api.example.com`)
+    stays(`curl -u ${mark("github-token")}: https://api.example.com`)
+  })
+
+  test("openssl -k and -K of a cipher command, -pass with pass:", () => {
+    hides(v => `openssl enc -aes-256-cbc -k ${v} -in a.txt -out a.enc`)
+    hides(v => `openssl aes-256-cbc -d -K ${v} -in a.enc`)
+    hides(v => `openssl enc -aes-256-cbc -pass pass:${v} -in a.txt`)
+    hides(v => `openssl rsa -in k.pem -passin "pass:${v}" -out k2.pem`)
+    stays("openssl enc -aes-256-cbc -pass env:ENC_PASS1 -in a.txt")
+    stays("openssl enc -aes-256-cbc -pass file:/etc/pass1.txt -in a.txt")
+    stays("openssl req -k something1 -x509")
+  })
+
+  test("the glued mysql -p, not the database after a bare -p", () => {
+    hides(v => `mysql -u root -p${v} app`)
+    hides(v => `mysqldump -h db -uroot -p\x27${v}\x27 app > dump.sql`)
+    hides(v => `docker exec db1 mysql -uroot -p${v} app`)
+    hides(v => `mysqladmin --password=${v} status`, word)
+    stays("mysql -u root -p app_production1")
+    stays("mysql -u root -port 3307 app")
+    stays("mysql -h db -P3306 app")
+  })
+
+  test("in quotes, in serialized JSON and in every entry point", () => {
+    hides(v => `sh -c "sshpass -p \x27${v}\x27 ssh host"`)
+    hides(v => `ssh host "mysql -uroot -p${v} app" > out.txt`)
+    const command = (v: string) => `sshpass -p "${v}" ssh host`
+    hides(v => JSON.stringify({ command: command(v) }))
+    expect(redactDeep({ command: command(pw) }).value).toEqual({ command: command(M) })
+    expect(redactJsonLine(JSON.stringify({ command: command(pw) })).text).toBe(JSON.stringify({ command: command(M) }))
+  })
+
+  test("a reference, a placeholder and code between two quoted pieces stay", () => {
+    stays("sshpass -p $SSH_PASS1 ssh host")
+    stays("sshpass -p \x22${SSH_PASS1}\x22 ssh host")
+    stays("curl -u user:password https://example.com")
+    stays("curl -u <user>:<your-password> https://example.com")
+    stays("curl -u admin:****** https://example.com")
+    stays("run(\x22mysql -uroot -p\x22 + pw1 + \x22 app\x22)")
+    stays("run(\x22sudo mysql -uroot -p\x22 + pw1 + \x22 app\x22)")
+  })
+})
+
+describe("a password in a netrc entry, a config set or a URL query is hidden", () => {
+  test("netrc, on one line, on several and written to a file", () => {
+    hides(v => `machine api.example.com login me password ${v}`)
+    hides(v => `machine api.example.com\n  login me\n  password ${v}\n`, word)
+    hides(v => `default login anonymous password ${v}`)
+    hides(v => `echo "machine api.example.com login me password ${v}" >> ~/.netrc`)
+    hides(v => JSON.stringify({ text: `machine a.example.com\nlogin me\npassword ${v}\nmachine b.example.com` }))
+    stays("the machine learning password reset page")
+    stays("the default password is written on the box")
+  })
+
+  test("config set of a secret name", () => {
+    hides(v => `aws configure set aws_secret_access_key ${v}`)
+    hides(v => `aws configure set --profile dev aws_secret_access_key "${v}"`)
+    hides(v => `npm config set //registry.example.com/:_authToken ${v}`)
+    hides(v => `yarn config set npmAuthToken=${v}`)
+    stays("aws configure set region eu-west-1")
+    stays("aws configure set aws_access_key_id my-profile-id1")
+    stays("git config set user.name bob1234567")
+  })
+
+  test("a URL query parameter with a secret name, up to the next parameter", () => {
+    hides(v => `curl "https://api.example.com/v1/items?api_key=${v}"`)
+    hides(v => `https://api.example.com/cb?access_token=${v}&state=1`)
+    hides(v => `https://collect.example.net/log?user=admin&db_password=${v}#top`)
+    hides(v => `[link](https://api.example.com/cb?token=${v}), then text`)
+    stays("https://api.example.com/items?page_token=abc123def456&cursor=xyz98765")
+    stays("https://api.example.com/items?token=${TOKEN1}&max_tokens=4096")
+    stays("https://api.example.com/items?token_type=bearer123")
+  })
+})
+
+describe("the tool-context pass is linear", () => {
+  const shapes: Array<[string, string]> = [
+    ["mysql words", "mysql -px "],
+    ["open quotes", "curl \x27a -u \x22b "],
+    ["escaped quotes", "curl \\\x22a \\\\\x22b \x27c\n"],
+    ["query pairs", "?token=a&b="],
+    ["netrc words", "machine a login b password c "],
+    ["config set", "config set -x "],
+    ["backslashes", "curl \\\\\\\\"],
+  ]
+  for (const [name, unit] of shapes) {
+    test(`${name} repeated`, { timeoutMs: 60000 }, () => {
+      const make = (n: number): string => unit.repeat(Math.ceil(n / unit.length)).slice(0, n)
+      expect(measureLinear(text => redact(text).text.length, make, 4 * 1024, 32 * 1024).verdict).toBe("linear")
+    })
+  }
+})

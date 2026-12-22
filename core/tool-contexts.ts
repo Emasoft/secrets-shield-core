@@ -1,0 +1,101 @@
+// Where a tool argument, a netrc entry, a `config set` or a URL query takes a password (TRDD-ZY42VOQ1, secrets-shield-core#7 request 3; the owner approved all eight contexts on 2026-12-22).
+// WHY it only says where a candidate stands and patterns.ts (toolContextHides) decides: the name and value gates live there, so this file does not import them and there is no cycle.
+// Each scan reads one character class and never goes back, so the cost is linear.
+
+import { readWord, runEnd, skipBlanks, valueAt } from "./shell-words"
+import { toolPasswords } from "./tool-commands"
+
+/** One value: text[start, end), with the quote around it. `name`: the option or parameter it belongs to, when it has one. `sure`: the context alone says it is a password, so its shape is not judged. */
+export type ToolValue = { start: number; end: number; quote: string; name?: string; sure: boolean }
+
+const CONFIG_SET = /(?<![A-Za-z0-9_-])config(?:ure)?[ \t]+set(?=[ \t])/g
+/** `aws configure set aws_secret_access_key <v>`, `npm config set //host/:_authToken <v>`, `npm config set name=<v>`. */
+function configValues(text: string, out: ToolValue[]): void {
+  CONFIG_SET.lastIndex = 0
+  for (let match = CONFIG_SET.exec(text); match !== null; match = CONFIG_SET.exec(text)) {
+    let at = CONFIG_SET.lastIndex
+    let name: string | undefined
+    let afterFlag = false
+    for (;;) {
+      const word = readWord(text, skipBlanks(text, at), text.length, "")
+      if (word.end <= word.start) break
+      at = word.end
+      if (name === undefined && text.charAt(word.start) === "-") {
+        afterFlag = !text.slice(word.start, word.end).includes("=")
+        continue
+      }
+      const value = valueAt(text, word, word.start)
+      if (name !== undefined) {
+        out.push({ ...value, name, sure: false })
+        // WHY one more pair after a flag: in `--profile dev <name> <v>` the first word is the value of the flag, in `-g <name> <v>` it is the name. Both pairs are listed and the name gate picks.
+        if (!afterFlag) break
+        afterFlag = false
+      }
+      const key = text.slice(value.start, value.end)
+      const equals = key.indexOf("=")
+      const whole = equals === -1 ? key : key.slice(0, equals)
+      name = whole.slice(Math.max(whole.lastIndexOf(":"), whole.lastIndexOf("/")) + 1)
+      if (equals === -1) continue
+      // `name=<v>`, or `name="<v>"` whose value opens its own quote.
+      const inner = value.start + equals + 1
+      out.push({ ...(inner < value.end ? { ...value, start: inner } : valueAt(text, word, inner)), name, sure: false })
+      break
+    }
+    CONFIG_SET.lastIndex = Math.max(at, CONFIG_SET.lastIndex)
+  }
+}
+
+const NETRC_ENTRY = /(?<![A-Za-z0-9_.-])(?:machine|default)(?=[\s\x5c])/g
+const NETRC_GAP = /\s+/y
+const NETRC_TOKEN = /[^\s\x22\x27\x60\x5c]+/y
+/** The netrc token after the whitespace at `from`; whitespace can also be written as backslash-n in serialized text. */
+function netrcToken(text: string, from: number): [number, number] {
+  let at = from
+  for (;;) {
+    const next = runEnd(NETRC_GAP, text, at)
+    if (next > at) at = next
+    else if (/^\\[nrt]$/.test(text.slice(at, at + 2))) at += 2
+    else break
+  }
+  return at === from ? [at, at] : [at, runEnd(NETRC_TOKEN, text, at)]
+}
+/** A netrc entry: `machine <host> login <user> password <v>`, on one line or on several. */
+function netrcValues(text: string, out: ToolValue[]): void {
+  NETRC_ENTRY.lastIndex = 0
+  for (let match = NETRC_ENTRY.exec(text); match !== null; match = NETRC_ENTRY.exec(text)) {
+    let at = NETRC_ENTRY.lastIndex
+    if (match[0] === "machine") at = netrcToken(text, at)[1]
+    let login = false
+    for (;;) {
+      const [start, end] = netrcToken(text, at)
+      const key = end - start <= 8 ? text.slice(start, end) : ""
+      if (key !== "login" && key !== "account" && key !== "password") break
+      const [from, to] = netrcToken(text, end)
+      if (to === from) break
+      // WHY sure only after a login: `machine learning password reset` and `default password is ...` are prose; with a login before it the text is a netrc entry.
+      if (key === "password") out.push({ start: from, end: to, quote: "", sure: login })
+      if (key === "login") login = true
+      at = to
+    }
+    NETRC_ENTRY.lastIndex = Math.max(at, NETRC_ENTRY.lastIndex)
+  }
+}
+
+// The value ends at what ends a parameter or the URL in its text: `&`, `#`, whitespace, a quote, a backslash, or a bracket, comma, semicolon or bar of the text around it.
+const QUERY_PAIR = /[?&]([A-Za-z_][A-Za-z0-9_.-]*)=([^&#\s\x22\x27\x60\x5c<>()[\]{},;|]+)/g
+/** `https://host/path?api_key=<v>&page=2`: the parameters of a URL query, also of a query written without its URL. */
+function queryValues(text: string, out: ToolValue[]): void {
+  for (const match of text.matchAll(QUERY_PAIR)) {
+    const end = match.index + match[0].length
+    out.push({ start: end - (match[2] ?? "").length, end, quote: "", name: match[1] ?? "", sure: false })
+  }
+}
+
+/** Every value of `text` that stands where one of the eight contexts takes a password, in no fixed order. */
+export function toolValues(text: string): ToolValue[] {
+  const out: ToolValue[] = toolPasswords(text).map((value) => ({ ...value, sure: true }))
+  if (text.includes("config")) configValues(text, out)
+  if (text.includes("password")) netrcValues(text, out)
+  if (text.includes("=")) queryValues(text, out)
+  return out
+}

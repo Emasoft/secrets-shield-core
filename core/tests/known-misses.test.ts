@@ -694,12 +694,6 @@ describe('open defects found by the 2026-12-18 audit', () => {
     check('redactAnsi hides the whole key', redactAnsi(`x ${key}`).text.indexOf(key) === -1)
   })
 
-  test('KNOWN DEFECT TRDD-ZY42VOQ1 curl-user-password: the password after curl -u stays visible, the same value after DB_PASSWORD= is hidden', () => {
-    const password = fake(j('Gh7Kd2', 'Qw9Lm4Xz'))
-    check('after -u it is shown', shown(`curl -u admin:${password} https://api.example.com/x`, password))
-    check('after DB_PASSWORD= it is hidden', hidden(`DB_PASSWORD=${password}`, password))
-  })
-
   test('KNOWN DEFECT TRDD-LYDQNS0T known-object-key: redactKnownDeep leaves an object key equal to a known value and masks the same text as a value', () => {
     const value = fake(j('Rk3Vn8', 'Ts5Bq1Jw'))
     const index = buildKnownIndex([{ uuid: j('0b1e2c3d-4e5f-', '4a6b-8c7d-9e0f1a2b3c4d'), kind: 'password', value }]).index
@@ -737,19 +731,12 @@ describe('known defect: card number written as a JSON number', () => {
   })
 })
 
-describe('known defect: secrets given to command-line tools and URLs', () => {
-  test('KNOWN DEFECT TRDD-ZY42VOQ1 tool-contexts: a URL query token, a netrc password, a config set value, sshpass -p, docker login -p, curl --user, openssl -k and a glued mysql -p stay visible through redact', () => {
-    const v = fake(j('Qz7Lm2Kd', 'Xc9Rt4Wb'))
-    const cases: Array<[string, string]> = [
-      ['url query', 'https://x.example.com/a?token=' + v],
-      ['netrc', 'machine x.example.com login bob password ' + v],
-      ['config set', 'aws configure set aws_secret_access_key ' + v],
-      ['sshpass', 'sshpass -p ' + v + ' ssh bob@host'],
-      ['docker login', 'docker login -u bob -p ' + v],
-      ['curl --user', 'curl --user bob:' + v + ' https://x.example.com'],
-      ['openssl', 'openssl enc -aes-256-cbc -k ' + v],
-      ['mysql', 'mysql -u bob -p' + v + ' db'],
-    ]
-    for (const [name, text] of cases) check(name + ' shows it', shown(text, v))
+describe("known miss: tool passwords outside a command line", () => {
+  test("KNOWN MISS tool-argument-list: a password in an argument list of separate strings stays visible, the same command as one string is hidden", () => {
+    const v = fake(j("Qz7Lm2Kd", "Xc9Rt4Wb"))
+    const list = ["sshpass", "-p", v, "ssh", "host"]
+    check("the list shows it", shown(JSON.stringify(list), v))
+    check("redactDeep shows it", JSON.stringify(redactDeep(list).value).includes(v))
+    check("the command is hidden", hidden(list.join(" "), v))
   })
 })
