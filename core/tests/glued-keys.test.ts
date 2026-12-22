@@ -21,6 +21,15 @@ describe("a provider key that touches a run of x is hidden", () => {
     }
   })
 
+  test("a run that touches the name of an AWS secret, and keys far from each other in one text", () => {
+    const secret = body(40)
+    for (const join of [" = ", "=", ": \x27", "\x22: \x22"]) expect(redact(`XXXXaws_secret_access_key${join}${secret} end`).text).not.toContain(secret)
+    const google = "AI" + "za" + body(35)
+    const text = `xxx ${"word ".repeat(200)}xxxxxxxx${google} ${"word ".repeat(200)}${google}XXXX maxxximum`
+    expect(redact(text).text).not.toContain(google)
+    expect(redact(text).text.length).toBe(text.length - 2 * google.length + 2 * mark("google-api-key").length)
+  })
+
   test("a key of a fixed length that ends in x of its own", () => {
     for (const end of ["x", "xx", "xxx"]) {
       const fixed = [["AWS", "AK" + "IA" + upper.slice(end.length) + end.toUpperCase()], ["Google", "AI" + "za" + body(35 - end.length) + end], ["npm", "np" + "m_" + body(36 - end.length) + end], ["SendGrid", "S" + "G." + body(22) + "." + body(43 - end.length) + end]] as const

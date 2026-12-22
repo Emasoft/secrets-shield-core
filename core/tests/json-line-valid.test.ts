@@ -66,7 +66,7 @@ describe("a line of JSON stays a line of JSON and hides its secrets", () => {
   test("also on a line with text around the JSON, and pretty-printed: the JSON stays and a secret beside it is hidden", () => {
     const doc = { files: [{ lines: ["API" + "KEY=", "sshpass -p \\"] }], token: ["mysql -p="], note: `use\n${TOKEN}`, more: `x\npassword=${PASSWORD}`, branch: "" }
     const harmless = JSON.stringify({ files: [{ lines: ["API" + "KEY="] }], branch: "" })
-    for (const [before, after] of [["", ","], ["12:", ""], ["    12\t", ""], ["INFO got ", ""], ["[INFO] ", ""], ["[2026-12-22 10:00] [main] {a} ", ""], ["[a] [b] [c] [d] [e] [f] [g] ", ""], ["", " took 5 ms"], ["", " [200]"], ["", " {ok} [\x22a\x22]"], ["msg=\x22x y\x22 ", " by=\x27me\x27"], ["it\x27s ", ""], ["", " token="], ["password= ", ""]] as const) {
+    for (const [before, after] of [["", ","], ["12:", ""], ["    12\t", ""], ["INFO got ", ""], ["[INFO] ", ""], ["[2026-12-22 10:00] [main] {a} ", ""], ["[a] [b] [c] [d] [e] [f] [g] ", ""], ["", " took 5 ms"], ["", " [200]"], ["", " {ok} [\x22a\x22]"], ["msg=\x22x y\x22 ", " by=\x27me\x27"], ["it\x27s ", ""], ["", " token="], ["", " token=\x22\x22 \x22x\x22"], ["password= ", ""]] as const) {
       const out = redactText(before + JSON.stringify(doc) + after).text
       expect(out.startsWith(before) && out.endsWith(after)).toBe(true)
       expect(Object.keys(JSON.parse(out.slice(before.length, out.length - after.length)) as object)).toEqual(Object.keys(doc))

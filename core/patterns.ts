@@ -1150,9 +1150,8 @@ const FIXED_LENGTH: readonly Rule[] = TOKENS.filter(rule => FIXED_END.test(rule.
   pattern: new RegExp(rule.pattern.source.replace(/^\\b/, "(?:\\b|(?<=xxx|XXX))(?![A-Za-z0-9_.-]{0,12}(?:x{12}|X{12}))").replace(FIXED_END, end => `(?:${end}|(?=xxx|XXX))`), rule.pattern.flags),
 }))
 
-/** Hides a key of a provider rule that touches a run of x or X, before or after it. Like applyAfterEscapes it runs on what every other pass left, so it can only hide more. */
-function applyBesideMasks(text: string, hits: Hits, found: Map<string, string>): string {
-  if (!/xxx|XXX/.test(text)) return text
+/** applyBesideMasks for one piece of text that holds a run. */
+function hideBesideRuns(text: string, hits: Hits, found: Map<string, string>): string {
   let out = text
   for (const rule of FIXED_LENGTH) out = applyRule(out, rule, hits, found)
   for (const runs of X_RUNS) {
@@ -1165,6 +1164,47 @@ function applyBesideMasks(text: string, hits: Hits, found: Map<string, string>):
     out = out.split(sentinel).join("")
   }
   return out
+}
+
+// Every character a key of a provider rule can hold.
+const KEY_CHARACTER = /[A-Za-z0-9_.+\/=~-]/
+// The name of an AWS secret stands before its value.
+const NAME_REACH = 64
+const SECRET_VALUE = /^["\x27]?\s*[=:]\s*["\x27]?[A-Za-z0-9\/+=]+/
+// No provider key with a run of 3 beside it is shorter.
+const SHORTEST_BESIDE = 16
+
+/**
+ * Hides a key of a provider rule that touches a run of x or X, before or after it. Like applyAfterEscapes it runs on what every other pass left, so it can only hide more.
+ * WHY only the piece around each run is read and not the text: the rules went over the whole text three times more as soon as it held one `xxx`, and a 16 MB file of code took 50 s instead of 20.
+ */
+function applyBesideMasks(text: string, hits: Hits, found: Map<string, string>): string {
+  const runs = /xxx|XXX/g
+  let out = ""
+  let last = 0
+  for (let run = runs.exec(text); run !== null; run = runs.exec(text)) {
+    let start = run.index
+    while (start > last && KEY_CHARACTER.test(text.charAt(start - 1))) start--
+    let end = runs.lastIndex
+    const goOn = (): void => {
+      while (end < text.length && KEY_CHARACTER.test(text.charAt(end))) end++
+    }
+    goOn()
+    // A run can touch the name of an AWS secret too (`XXXXaws_secret_access_key = "<v>"`): the value behind it belongs to the piece.
+    const value = /key$/i.test(text.slice(end - 3, end)) ? SECRET_VALUE.exec(text.slice(end, end + NAME_REACH))?.[0] : undefined
+    if (value !== undefined) {
+      end += value.length
+      goOn()
+    }
+    runs.lastIndex = end
+    if (end - start < SHORTEST_BESIDE) continue
+    let from = Math.max(last, start - NAME_REACH)
+    // Not in the middle of a word: a rule would find a word boundary there that the text does not have.
+    while (from < start && from > 0 && /\w/.test(text.charAt(from - 1)) && /\w/.test(text.charAt(from))) from++
+    out += text.slice(last, from) + hideBesideRuns(text.slice(from, end), hits, found)
+    last = end
+  }
+  return out + text.slice(last)
 }
 
 /** The forms hideKnown looks for: the value, its JSON-escaped form and, when it can be URL-encoded, its URL-encoded form. */
