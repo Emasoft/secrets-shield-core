@@ -53,7 +53,8 @@ describe("unlabeled long tokens, opt-in", () => {
 
   test("the pass is linear", { timeoutMs: 60000 }, () => {
     const make = (n: number): string => "aB3/".repeat(Math.ceil(n / 4)).slice(0, n)
-    expect(measureLinear(text => redactUnlabeled(text).text.length, make, 4 * 1024, 32 * 1024).verdict).toBe("linear")
+    // WHY 128 KB to 1 MB: at 32 KB the pass takes a fraction of a millisecond, too fast to time.
+    expect(measureLinear(text => redactUnlabeled(text).text.length, make, 128 * 1024, 1024 * 1024).verdict).toBe("linear")
   })
 })
 

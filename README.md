@@ -15,7 +15,7 @@ It is TypeScript, run by [bun](https://bun.sh). There is no build step.
 bun test
 ```
 
-The tests import `claude-code/testing`, a module only the claude binary provides. `tsconfig.json` maps it to `test-support/claude-code-testing.ts`, which re-exports `describe`, `expect` and `mock` from `bun:test` and wraps `test` so the host's `{ timeoutMs }` option becomes bun's `{ timeout }`. `core/tests/load/` holds timing probes that need their own harness; bun test does not pick them up. `bunx tsc --noEmit -p .` reports no errors. The tests that measure growth or speed (`measureLinear`, `minMs`) count CPU time, not wall-clock time, so a loaded machine does not decide them.
+The tests import `claude-code/testing`, a module only the claude binary provides. `tsconfig.json` maps it to `test-support/claude-code-testing.ts`, which re-exports `describe`, `expect` and `mock` from `bun:test` and wraps `test` so the host's `{ timeoutMs }` option becomes bun's `{ timeout }`. `core/tests/load/` holds timing probes that need their own harness; bun test does not pick them up. `bunx tsc --noEmit -p .` reports no errors. The tests that measure growth or speed (`measureLinear`, `minMs`) count CPU time, not wall-clock time, so waiting for a core on a loaded machine does not count. A verdict of `escaped` means the input was too small to time, not that the code is slow.
 
 The janitor's host-bound tests (`shield.test.ts`, `json-text.test.ts`) are not part of this repo; they are expected to run under the Claude host; not verified here.
 

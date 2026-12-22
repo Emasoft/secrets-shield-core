@@ -104,6 +104,11 @@ describe("a password given to a command-line tool is hidden", () => {
     for (const middle of ["https://h.example/$(id)", "$(cat a | tr -d x; echo b)", "$(a $(b) c)", "<(echo a)", "`id`", "${HOST}", "$((1 + 2))", "2>&1", "&>out.txt", ">out.txt 2>/dev/null", "a\\;b", "a\\ b", "\x22a;b\x22", "\x27a|b\x27", "\\\n ", "{a,b}", "[a-z]*", "a=(1)"]) {
       hides(v => `curl -s ${middle} -u admin:${v} https://h.example`)
     }
+    for (const url of ["https://h.example/a?x=1&y=2", "https://h.example/a;b=1", "https://h.example/x_(y)", "https://h.example/$(echo \x22$x\x22 | sed \x27s/(//\x27)", "https://h.example/$(open", "a|b", ":(", "http://[::1]/a"]) {
+      hides(v => `curl ${url} -u admin:${v}`)
+      hides(v => `curl ${url} -s; sshpass -p ${v} ssh host`)
+    }
+    for (const join of [";", "&&", "||", "|", "&", " ; ", " && "]) hides(v => `curl -s https://h.example${join}docker login -u me -p ${v}`)
     hides(v => `ssh curl mysql -h db -uroot -p${v}`)
     hides(v => `x=$(curl -u admin:${v} https://h.example)`)
     hides(v => `curl -d $(sshpass -p ${v} ssh host cat a) https://h.example`)
@@ -127,6 +132,19 @@ describe("a password given to a command-line tool is hidden", () => {
     stays("curl -u admin:****** https://example.com")
     stays("run(\x22mysql -uroot -p\x22 + pw1 + \x22 app\x22)")
     stays("run(\x22sudo mysql -uroot -p\x22 + pw1 + \x22 app\x22)")
+  })
+})
+
+describe("the bounds named in KNOWN-MISSES tool-argument-list", () => {
+  test("a port after a command that names mysql is hidden, the same port without it stays", () => {
+    hides(v => `ssh mysql ssh -p${v} host`, "2222")
+    stays("ssh gateway ssh -p2222 host")
+  })
+
+  test("a password after a group of more than 512 characters that holds a separator stays visible", () => {
+    const group = (n: number) => `curl $(cat ${"a".repeat(n)} | tr x y) -u admin:${pw}`
+    expect(redact(group(400)).text).not.toContain(pw)
+    expect(redact(group(600)).text).toContain(pw)
   })
 })
 

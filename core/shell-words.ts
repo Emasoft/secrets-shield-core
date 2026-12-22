@@ -33,10 +33,17 @@ function closingQuote(text: string, delim: string, from: number, to: number, mul
   return -1
 }
 
-function endsCommand(text: string, at: number): boolean {
+/**
+ * Whether the command ends at `at`. WHY a separator in the middle of a word does not end it: `curl https://h/a?x=1&y=2 -u a:<v>` is written without quotes in docs and logs, and ending there left the password visible.
+ * Reading too far can only hide more; ending too soon leaks.
+ */
+function endsCommand(text: string, at: number, inWord: boolean): boolean {
   const char = text.charAt(at)
-  if (char === "&") return text.charAt(at - 1) !== ">" && text.charAt(at + 1) !== ">"
-  return char === "\n" || char === ";" || char === "|" || char === "(" || char === ")"
+  if (char === "\n" || char === "(" || char === ")") return true
+  if (char !== ";" && char !== "|" && char !== "&") return false
+  const next = text.charAt(at + 1)
+  if (char === "&" && (text.charAt(at - 1) === ">" || next === ">")) return false
+  return !inWord || next === "" || next === char || /\s/.test(next)
 }
 
 /** The length of a line end escaped with a backslash at `at`, or 0. */
@@ -54,13 +61,15 @@ export function skipBlanks(text: string, at: number): number {
 
 // The furthest a group is read for its closing parenthesis. A bound, because many groups that never close would each read the rest of the text.
 const GROUP_REACH = 512
-/** The end of the `$(...)`, `<(...)`, `>(...)` or `=(...)` group whose parenthesis stands at `at`, or -1. Its separators belong to the command inside it, not to the one around it. */
+/** The end of the group whose parenthesis stands at `at` (`$(...)`, `<(...)`, `a(...)`), or -1 when it does not close. A parenthesis in quotes does not count. */
 function groupEnd(text: string, at: number, to: number): number {
-  if (text.charAt(at) !== "(" || !/[$<>=]/.test(text.charAt(at - 1))) return -1
   let open = 0
+  let quote = ""
   for (let i = at; i < Math.min(to, at + GROUP_REACH); i++) {
     const char = text.charAt(i)
-    if (char === "(") open++
+    if (quote !== "") quote = char === quote ? "" : quote
+    else if (isQuote(char)) quote = char
+    else if (char === "(") open++
     else if (char === ")" && --open === 0) return i + 1
   }
   return -1
@@ -71,13 +80,13 @@ export function readWord(text: string, at: number, to: number, outer: string): W
   const bodies: Array<[number, number]> = []
   let i = at
   while (i < to) {
-    const group = i > at ? groupEnd(text, i, to) : -1
-    if (group !== -1) {
-      bodies.push([i + 1, group - 1])
-      i = group
+    if (i > at && text.charAt(i) === "(") {
+      const group = groupEnd(text, i, to)
+      if (group !== -1) bodies.push([i + 1, group - 1])
+      i = group === -1 ? i + 1 : group
       continue
     }
-    if (/\s/.test(text.charAt(i)) || endsCommand(text, i) || continuation(text, i) > 0) break
+    if (/\s/.test(text.charAt(i)) || endsCommand(text, i, i > at) || continuation(text, i) > 0) break
     const after = runEnd(BACKSLASHES, text, i)
     if (after < to && isQuote(text.charAt(after))) {
       const delim = text.slice(i, after + 1)
