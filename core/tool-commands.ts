@@ -2,7 +2,7 @@
 // and the glued -p of the mysql family. WHY a reader of its own: such a value has no secret name beside it, so only the place it stands in tells what it is.
 // Every position of a tool name is listed once and a command walk never reads a word twice, so the cost is linear.
 
-import { isQuote, readWord, skipBlanks, startsWord, valueAt, type Span } from "./shell-words"
+import { isQuote, readWord, skipBlanks, startsWord, valueAt, type Span, type Word } from "./shell-words"
 
 // WHY the character before the name is checked by startsWord and not by a lookbehind here: a lookbehind is tried at every position of the text and made this scan the main cost of the pass.
 const TOOL = /(?:sshpass|docker|curl|openssl|mysql|mysqldump|mysqladmin|mysqlcheck|mysqlimport|mysqlshow|mariadb|mariadb-dump|mariadb-admin)(?:\.exe)?(?=[ \t]|\\\r?\n)/g
@@ -31,6 +31,8 @@ const CURL_USER_LONG = /^--(?:proxy-)?user(?:=|$)/
 const OPENSSL_CIPHER = /^(?:enc|aes|des|bf|blowfish|camellia|rc[245]|cast|seed|idea|aria|sm4|chacha)/
 // Long options written with one dash by mistake; `-p` glued to the rest would read as a password.
 const MYSQL_NOT_PASSWORD = /^-p(?:ort|rotocol|rompt|ager|ipe|lugin)/
+// `docker run -p8080:80`, read by mysql when its name stands earlier in the command.
+const PORT_MAPPING = /^-p[\d.:]+:\d+(?:\/(?:tcp|udp))?$/
 
 type Take = { read: Read; at: number }
 const NEXT = -1
@@ -54,56 +56,60 @@ function takes(tool: string, sub: string, raw: string): Take | undefined {
   }
   // The mysql family. WHY glued only: `mysql -p name` reads `name` as the database and asks for the password.
   if (raw.startsWith("--password=")) return { read: asIs, at: 11 }
-  return raw.startsWith("-p") && raw.length > 2 && !MYSQL_NOT_PASSWORD.test(raw) ? { read: asIs, at: 2 } : undefined
+  return raw.startsWith("-p") && raw.length > 2 && !MYSQL_NOT_PASSWORD.test(raw) && !PORT_MAPPING.test(raw) ? { read: asIs, at: 2 } : undefined
 }
 
 /** Whether the word after the option `raw` can be its value, so it is not the subcommand. WHY sshpass has a list: the command it runs follows its options, and only -f, -d and -P take a value. */
 const takesValue = (tool: string, raw: string): boolean => (tool === "sshpass" ? /^-[fdP]$/.test(raw) : raw.startsWith("-") && !raw.includes("="))
 
-/** Reads the command at `from` word by word and returns where it ends. A tool name inside it (`sshpass -p x mysql -py`, `docker exec db mysql -py`) starts that tool. */
+/** What one tool named in a command has read so far. */
+type Reading = { sub: string; afterFlag: boolean; pending: Read | undefined; ended: boolean }
+
+/** The password `word` gives to `tool`, if any, and the next step of its reading. */
+function readArgument(text: string, tool: string, reading: Reading, word: Word, raw: string): Span | undefined {
+  const { pending } = reading
+  reading.pending = undefined
+  if (pending !== undefined && !raw.startsWith("-")) return pending(text, valueAt(text, word, word.start))
+  const take = takes(tool, reading.sub, raw)
+  if (take === undefined) {
+    if (!raw.startsWith("-") && reading.sub === "" && !reading.afterFlag) {
+      // The first plain word: the subcommand of docker and openssl, or the command sshpass runs, whose options are not its own.
+      reading.sub = raw.slice(0, 64)
+      reading.ended = tool === "sshpass"
+    }
+    reading.afterFlag = takesValue(tool, raw)
+    return undefined
+  }
+  reading.afterFlag = false
+  if (take.at !== NEXT) return take.read(text, valueAt(text, word, word.start + take.at))
+  reading.pending = take.read
+  return undefined
+}
+
+/**
+ * Reads the command at `from` word by word and returns where it ends.
+ * WHY every tool named in it reads every later word, and no word ends the reading of another tool: a name can be a command (`docker exec db mysql -py`), but also a user, a host, a file or the end of a URL
+ * (`sudo -u mysql curl -u a:<v>`, `curl https://host/docker -u a:<v>`), and the text does not say which. Picking one left the password of the other visible, twice. There are at most as many readings as tool names.
+ */
 function readCommand(text: string, tools: readonly number[], from: number, to: number, outer: string, depth: number, out: Span[]): number {
   let at = from
-  let tool = ""
-  let sub = ""
-  let afterFlag = false
-  let pending: Read | undefined
-  const push = (value: Span | undefined): void => {
-    if (value !== undefined && value.end > value.start) out.push(value)
-  }
+  const readings = new Map<string, Reading>()
   while (at < to) {
     const word = readWord(text, skipBlanks(text, at), to, outer)
     if (word.end <= word.start) break
     at = word.end
     if (depth < MAX_DEPTH) for (const [start, end] of word.bodies) readCommands(text, tools, start, end, depth + 1, out)
     const raw = text.slice(word.start, word.end)
-    if (pending !== undefined) {
-      const read = pending
-      pending = undefined
-      if (!raw.startsWith("-")) {
-        push(read(text, valueAt(text, word, word.start)))
-        continue
-      }
+    for (const [tool, reading] of readings) {
+      const value = reading.ended ? undefined : readArgument(text, tool, reading, word, raw)
+      if (value !== undefined && value.end > value.start) out.push(value)
     }
-    // WHY only here: a word that ends in a tool name is a command only where one can start. `curl https://host/docker -u a:<v>` took the URL for docker and left the password of curl visible.
-    const startsTool = tool === "" || tool === "sshpass" || (tool === "docker" && sub !== "login")
-    const named = startsTool ? TOOL_WORD.exec(raw.slice(-64))?.[1] : undefined
-    if (named !== undefined) {
-      tool = named
-      sub = ""
-      afterFlag = false
-      continue
-    }
-    if (tool === "") continue
-    const take = takes(tool, sub, raw)
-    if (take !== undefined) {
-      if (take.at === NEXT) pending = take.read
-      else push(take.read(text, valueAt(text, word, word.start + take.at)))
-    } else if (!raw.startsWith("-") && sub === "" && !afterFlag) {
-      // The first plain word: the subcommand of docker and openssl, or the command sshpass runs, whose options are not its own.
-      if (tool === "sshpass") tool = ""
-      else sub = raw.slice(0, 64)
-    }
-    afterFlag = take === undefined && takesValue(tool, raw)
+    const named = TOOL_WORD.exec(raw.slice(-64))?.[1]
+    if (named === undefined) continue
+    // WHY a reading that already knows its subcommand is kept: in `docker login host/docker -p <v>` the second name is an address, not a new command.
+    const held = readings.get(named)
+    if (held !== undefined && !held.ended && (held.sub === "login" || OPENSSL_CIPHER.test(held.sub))) continue
+    readings.set(named, { sub: "", afterFlag: false, pending: undefined, ended: false })
   }
   return Math.max(at, from + 1)
 }

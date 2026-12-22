@@ -7,6 +7,8 @@ import { describe, expect, test } from 'claude-code/testing'
 // WHY this file exists (secrets-shield-core release 0.2.1): the bridge was bun-only (Bun.stdin, Bun.write). It now reads process.stdin and writes process.stdout, and `bun build --target=node` makes a file plain node runs. The tests run the source under bun and the built file under node on the same input and compare the bytes, so a Bun-only API coming back, or a change in the protocol, turns them red.
 const BRIDGE = join(import.meta.dir, '..', 'redact_bridge.ts')
 const token = ['gh', 'p_', 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8'].join('')
+const password = ['Qz7Lm2Kd', 'Xc9Rt4Wb'].join('')
+const hex = '7c1e9a4f'.repeat(5)
 
 async function run(command: string[], input: string): Promise<{ code: number; out: string }> {
   const child = Bun.spawn(command, { stdin: new Blob([input]), stdout: 'pipe', stderr: 'pipe', env: { PATH: process.env.PATH } })
@@ -21,6 +23,9 @@ const requests = [
   JSON.stringify({ op: 'jsonl', t: JSON.stringify({ k: `tok ${token}` }), homes: [] }),
   JSON.stringify({ op: 'all', t: `${token}`, homes: [], passes: ['secrets'] }),
   JSON.stringify({ op: 'ansi', t: `\u001b[31m${token}\u001b[0m` }),
+  // The tool contexts and the opt-in pass of 0.5.0, so the node build is run on them too.
+  JSON.stringify({ op: 'jsonl', t: JSON.stringify({ c: `curl -s https://h.example/docker -u admin:${password}` }), homes: [] }),
+  JSON.stringify({ op: 'jsonl', t: JSON.stringify({ c: `git show ${hex}; deploy-tool ${hex}` }), homes: [], unlabeled: true }),
 ]
 
 describe('redact_bridge: the same bytes under bun and, built, under node', () => {
@@ -33,6 +38,9 @@ describe('redact_bridge: the same bytes under bun and, built, under node', () =>
     expect(lines.length).toBe(requests.length)
     expect(done.out.includes(token)).toBe(false)
     expect(JSON.parse(lines[0] ?? '{}').h).toEqual({ 'github-token': 1 })
+    expect(done.out.includes(password)).toBe(false)
+    expect(JSON.parse(lines[6] ?? '{}').h).toEqual({ assignment: 1 })
+    expect(JSON.parse(lines[7] ?? '{}')).toEqual({ t: JSON.stringify({ c: `git show ${hex}; deploy-tool [JANITOR-REDACTED:unlabeled-token]` }), h: { 'unlabeled-token': 1 } })
     expect(JSON.parse(lines[5] ?? '{}')).toEqual({ t: `\u001b[31m${'*'.repeat(token.length)}\u001b[0m`, h: { 'github-token': 1 } })
   })
   test('the last line needs no final newline, and a bad line gives one fixed error line and exit 2', async () => {

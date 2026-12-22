@@ -87,6 +87,17 @@ describe("a password given to a command-line tool is hidden", () => {
     hides(v => `X=/usr/bin/docker curl -u admin:${v} https://example.com`)
     hides(v => `docker exec -it db1 /usr/bin/mysql -uroot -p${v} app`)
     hides(v => `sshpass -f pw.txt ssh host mysql -uroot -p${v}`)
+    // The name of one tool as a user, a host, a file or a password of another command.
+    for (const before of ["sudo -u mysql", "ssh mysql", "sudo -u docker", "ssh -i /k/openssl", "MYSQL=/usr/bin/mysql", "time /opt/sshpass"]) {
+      hides(v => `${before} curl -u admin:${v} https://example.com`)
+      hides(v => `${before} docker login -u me -p ${v} registry.example.com`)
+      hides(v => `${before} openssl enc -aes-256-cbc -k ${v} -in a.txt`)
+      hides(v => `${before} sshpass -p ${v} ssh host`)
+    }
+    hides(v => `docker login registry.example.com/docker -u me -p ${v}`)
+    hides(v => `sshpass -p ${v} ssh host`, "docker")
+    stays("sudo -u mysql docker run -p8080:80 nginx")
+    stays("docker run -d mysql -p3306:3306")
   })
 
   test("in quotes, in serialized JSON and in every entry point", () => {
