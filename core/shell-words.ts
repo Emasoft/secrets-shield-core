@@ -78,16 +78,16 @@ function groupEnd(text: string, at: number, to: number): number {
   return -1
 }
 
-// A Windows path before the backslash: a drive, a dot folder, the home folder or a network name, at the start of the word or behind an option (`--output=C:`, `-o.`), or anywhere a variable, or a further folder at its end.
-const PATH_START = /(?:^|[^A-Za-z]|^-[A-Za-z])[A-Za-z]:|(?:^|[=:,@\x22\x27]|^-[A-Za-z])(?:\.{1,2}(?:$|\\)|~|\\\\)/
-const PATH_BEFORE = /(?:%|\$[A-Za-z0-9_:{}]*)(?:$|\\)|\\\.{0,2}$/
-// A path after it: a further folder or a file extension before the word ends.
-const PATH_REST = /[^\s\x22\x27\x60\x5c]*(?:\.[A-Za-z0-9]{1,5}(?![A-Za-z0-9_])|\\[^nrt\s\x22\x27\x60\x5c])/y
+// A sign that the word before the backslash can be a path: a variable, the home folder, a value behind an option or a file sign, a further backslash that escapes no quote, a drive, or a dot folder.
+// WHY any sign counts and not a list of path spellings: each list missed a spelling (`--output=.`, `-sSoC:`), and the password after it stayed visible.
+const PATH_SIGN = /[%$~=@]|\\(?!\\*[\x22\x27\x60])|(?:^|[^A-Za-z]|^-[A-Za-z]+)[A-Za-z]:|(?:^|[^A-Za-z0-9]|^-[A-Za-z]+)\.{1,2}$/
+// A path after it: a further backslash or a file extension before the word ends. WHY also a backslash before a quote: `\x27C:\my dir\new\\\x27` ends in one.
+const PATH_REST = /[^\s\x22\x27\x60\x5c]*(?:\.[A-Za-z0-9]{1,5}(?![A-Za-z0-9_])|\\{1,8}[^nrt\s\x5c])/y
 // How much of the word is read for a path. A bound, because a long word can hold many written line ends.
 const PATH_REACH = 64
 /** Whether the backslash and the n before `next` stand in a Windows path of the word at `start`. WHY unsure means yes: reading on can only hide more, and ending the command there left the password after it visible. */
 function inPath(text: string, start: number, at: number, next: number): boolean {
-  if (PATH_START.test(text.slice(start, Math.min(at, start + PATH_REACH))) || PATH_BEFORE.test(text.slice(Math.max(start, at - PATH_REACH), at))) return true
+  if (PATH_SIGN.test(text.slice(start, Math.min(at, start + PATH_REACH))) || PATH_SIGN.test(text.slice(Math.max(start, at - PATH_REACH), at))) return true
   return runEnd(PATH_REST, text, next) > next
 }
 

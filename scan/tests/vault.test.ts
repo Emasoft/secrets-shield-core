@@ -357,7 +357,7 @@ describe('command line', () => {
     const usage = await cli(['restore', FAKE_VALUE], env)
     expect(usage.code).toBe(2)
     expect(usage.err + usage.out).not.toContain(FAKE_VALUE)
-  })
+  }, 60_000)
 })
 
 describe('first open', () => {

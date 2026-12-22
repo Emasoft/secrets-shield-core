@@ -218,9 +218,14 @@ describe("the bounds named in KNOWN-MISSES tool-argument-list", () => {
     // In a Windows path the same two characters are no line end.
     for (const file of ["C:\\new\\a.txt", ".\\new\\a.txt", "..\\new", "%TEMP%\\new", "$env:TEMP\\new", "\\\\host\\new\\a", "out\\new\\a.txt", "out\\notes.txt", "\\new\\a.txt"]) hides(v => `run("curl -o ${file} -u admin:${v}")`)
     // Every way to write the option, with every form of a path. The folder is only `new`, or two folders that start with n, so nothing after it helps.
-    for (const option of ["-o ", "-o", "-o=", "--output ", "--output=", "-F file=@"]) {
+    for (const option of ["-o ", "-o", "-o=", "--output ", "--output=", "-F file=@", "-sSo", "-so"]) {
       for (const path of ["C:", ".", "..", "..\\..", "~", "%TEMP%", "$env:TEMP", "$HOME", "\\\\host", "C:\\dir"]) for (const folder of ["new", "nab\\nab"]) hides(v => `run("curl ${option}${path}\\${folder} -u admin:${v}")`)
+      for (const end of ["", "\\"]) hides(v => `run("curl ${option}\x27C:\\my dir\\new${end}\x27 -u admin:${v}")`)
     }
+  })
+
+  test("inside a string, a password after a bare folder that starts with n stays visible", () => {
+    stays(`run("curl -o out\\new -u admin:${pw}")`)
   })
 
   test("a quote that opens the password and never closes hides the rest of the line, up to the end of the string around it", () => {
