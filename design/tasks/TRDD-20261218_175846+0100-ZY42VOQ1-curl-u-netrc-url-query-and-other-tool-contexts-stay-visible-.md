@@ -4,7 +4,7 @@ title: curl -u, netrc, URL query and other tool contexts stay visible (issue 7 s
 column: testing
 status: tasked
 created: 2026-12-18T17:58:46+0100
-updated: 2026-12-22T18:15:47+0100
+updated: 2026-12-22T18:46:40+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -35,6 +35,8 @@ The janitor session decided these on issue 7 and they are not written: URL query
 - 2026-12-22 (commits cc65b7a and 939771f, v0.5.0-rc3): commands inside strings are decoded and read on their own, a line end closes the command, and the over-hides the janitor found in rc2 (ports after ssh, find options, plain long options, later lines) are gone. Correction to the entry on the generator: it did not write every way a shell quotes; extended with the dollar quote forms, quotes before the command and nested strings it found 4415 of 12000 and 3128 of 8000 on 228a5f6, and 0 of 102000 on 939771f. rc3 still leaves a password visible after a drive path behind an option inside a string (--output=C:, then a folder that starts with n); fixed after rc3.
 - 2026-12-22, after rc3: the leak in rc3 is wider than the entry above says. Inside a string, a password stays visible after any Windows path glued to an option (drive, dot folder, home folder, network name), and after a dot folder or a variable followed by two folders that start with n, also as a separate argument. The list of path spellings is replaced by a rule that reads on at any sign of a path, because three lists in a row each missed one. 6264 generated path commands: 114 visible, all of one documented shape (a quoted folder with a blank that ends in a backslash before its quote).
 - Correction to the entry above: the quoted folder that ends in a backslash is covered too, 0 of 6264 generated path commands visible. The one documented path miss is a bare folder such as out\new. The price is over-hiding: a line end written beside one of the path signs does not end the command.
+- 2026-12-22, third correction: the statement that a bare folder is the only path miss was untested for a slash, and build/out before a folder that starts with n leaked. The rule is turned around: inside a string a written line end ends the command only after a plain word (letters, digits and a fixed set of prose signs), a URL, 2>&1 or /dev/null. A test tries every printable sign and pins the exact set. The price is more over-hiding on the line after such a word.
+- 2026-12-22: the turned-around rule over-hid after a quoted header, the most common curl argument, because a blank and a slash were no plain signs. A quoted argument with a colon and a blank or a JSON key now ends the command, and a quoted blank is plain. Compared with rc3 on the session transcripts of two other projects, no place changed in the files both versions scanned (about 60 MB).
 
 ## Probe
 

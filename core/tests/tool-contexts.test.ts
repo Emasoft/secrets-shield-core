@@ -220,12 +220,33 @@ describe("the bounds named in KNOWN-MISSES tool-argument-list", () => {
     // Every way to write the option, with every form of a path. The folder is only `new`, or two folders that start with n, so nothing after it helps.
     for (const option of ["-o ", "-o", "-o=", "--output ", "--output=", "-F file=@", "-sSo", "-so"]) {
       for (const path of ["C:", ".", "..", "..\\..", "~", "%TEMP%", "$env:TEMP", "$HOME", "\\\\host", "C:\\dir"]) for (const folder of ["new", "nab\\nab"]) hides(v => `run("curl ${option}${path}\\${folder} -u admin:${v}")`)
-      for (const end of ["", "\\"]) hides(v => `run("curl ${option}\x27C:\\my dir\\new${end}\x27 -u admin:${v}")`)
+      for (const quote of ["\x27", "\\\x22"]) hides(v => `run("curl ${option}${quote}C:\\my dir\\new${quote} -u admin:${v}")`)
+      hides(v => `run("curl ${option}\x27C:\\my dir\\new\\\x27 -u admin:${v}")`)
     }
   })
 
-  test("inside a string, a password after a bare folder that starts with n stays visible", () => {
+  test("inside a string, a password after a folder that starts with n stays visible only when the word before it is plain", () => {
+    // Every printable sign between two letters: the visible ones are the plain signs named in KNOWN-MISSES, and no other.
+    let visible = ""
+    for (let code = 33; code < 127; code++) {
+      const sign = String.fromCharCode(code)
+      if (!/[A-Za-z0-9]/.test(sign) && redact(`run("curl -o ab${sign}cd\\new -u admin:${pw}")`).text.includes(pw)) visible += sign
+    }
+    expect(visible).toBe("!\x22\x27(),-.:;?_\x60")
     stays(`run("curl -o out\\new -u admin:${pw}")`)
+    stays(`run("curl -o C:\\Program Files\\new -u admin:${pw}")`)
+    for (const path of ["build/out", "./out", "/tmp/out", "C://dir", "file:///C:", "!TEMP!", "{0}"]) hides(v => `run("curl -o ${path}\\new -u admin:${v}")`)
+    // The path in quotes of its own, and the folder behind them.
+    for (const quote of ["\x27", "\\\x22"]) for (const path of ["C:\\my dir", "%TEMP%", "my files/out", "."]) hides(v => `run("curl -o ${quote}${path}${quote}\\new -u admin:${v}")`)
+  })
+
+  test("a written line end after a quoted header ends the command, also when the header holds a slash", () => {
+    for (const header of ["Accept: x", "Accept: application/json"]) stays(JSON.stringify({ command: `curl -H "${header}"\nmytool -u admin:adm1` }))
+  })
+
+  test("a written line end after a URL, a redirection or a plain word ends the command", () => {
+    const user = "admin"
+    for (const word of ["https://h.example/a?b=1", "2>&1", "done", "it\x27s", "wait..."]) stays(`run("curl -s ${word}\\nmytool -u ${user}:adm1")`)
   })
 
   test("a quote that opens the password and never closes hides the rest of the line, up to the end of the string around it", () => {
