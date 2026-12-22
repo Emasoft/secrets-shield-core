@@ -2,6 +2,7 @@ import { describe, expect, test } from 'claude-code/testing'
 
 import { redactAnsi } from '../ansi'
 import { countOf, mark, redact, redactDeep, redactJsonLine } from '../patterns'
+import { minMs } from './load/timing'
 
 // WHY this file exists: a cookie value with a secret-looking name is hidden in a cookie context (a Cookie or Set-Cookie header, the -b / --cookie argument of curl, a "Cookie" key).
 // Every secret is assembled at run time, so no line of this file reads as a secret.
@@ -166,18 +167,18 @@ describe('the cookie passes are linear', () => {
   const timed = (piece: string, hits: number) => {
     const times = Math.ceil(size / piece.length)
     const text = piece.repeat(times)
-    const started = performance.now()
     const done = redact(text)
-    expect(performance.now() - started).toBeLessThan(1000)
+    // CPU time, so a loaded machine does not decide it (tests/load/timing.ts).
+    expect(minMs(() => redact(text).text.length, 1).ms).toBeLessThan(1000)
     expect(countOf(done.hits)).toBe(hits * times)
   }
 
-  test('repeated headers', () => {
+  test('repeated headers', { timeoutMs: 30000 }, () => {
     timed(`Cookie: session=${hex}; `, 1)
     timed('Cookie: a=1 ', 0)
   })
 
-  test('repeated curl commands and words', () => {
+  test('repeated curl commands and words', { timeoutMs: 30000 }, () => {
     timed(`curl -b session=${hex}; `, 1)
     timed('curl ', 0)
     timed('curl "x ', 0)

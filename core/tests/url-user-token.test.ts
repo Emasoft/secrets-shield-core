@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'claude-code/testing'
 
 import { countOf, redact, redactDeep } from '../patterns'
+import { minMs } from './load/timing'
 
 // Fake tokens are assembled at run time from a short repeated piece.
 const piece = 'a1b2c3d4e5f6'
@@ -40,11 +41,11 @@ describe('a token in the user part of a URL, with no password, is hidden (secret
     const ghp = ['ghp', '_', 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8'].join('')
     expect(redact(`https://${ghp}@github.com/o/r.git`).hits).toEqual({ 'github-token': 1 })
   })
-  test('a long run with no @ after it is read in linear time', () => {
+  test('a long run with no @ after it is read in linear time', { timeoutMs: 30000 }, () => {
     const text = `https://${token(2_000_000)} and more`
-    const started = performance.now()
     expect(redact(text).hits).toEqual({})
-    expect(performance.now() - started).toBeLessThan(2000)
+    // CPU time, so a loaded machine does not decide it (tests/load/timing.ts).
+    expect(minMs(() => redact(text).text.length, 1).ms).toBeLessThan(2000)
   })
 })
 
