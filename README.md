@@ -15,23 +15,23 @@ It is TypeScript, run by [bun](https://bun.sh). There is no build step.
 bun test
 ```
 
-The tests import `claude-code/testing`, a module only the claude binary provides. `tsconfig.json` maps it to `test-support/claude-code-testing.ts`, which re-exports `describe`, `expect` and `mock` from `bun:test` and wraps `test` so the host's `{ timeoutMs }` option becomes bun's `{ timeout }`. `core/tests/load/` holds timing probes that need their own harness; bun test does not pick them up. `bunx tsc --noEmit -p .` reports no errors. A few tests measure growth with time (`measureLinear`); on a machine under heavy load they can fail without a code change, so rerun them on a quiet machine before reading a failure as a regression.
+The tests import `claude-code/testing`, a module only the claude binary provides. `tsconfig.json` maps it to `test-support/claude-code-testing.ts`, which re-exports `describe`, `expect` and `mock` from `bun:test` and wraps `test` so the host's `{ timeoutMs }` option becomes bun's `{ timeout }`. `core/tests/load/` holds timing probes that need their own harness; bun test does not pick them up. `bunx tsc --noEmit -p .` reports no errors. The tests that measure growth or speed (`measureLinear`, `minMs`) count CPU time, not wall-clock time, so a loaded machine does not decide them.
 
 The janitor's host-bound tests (`shield.test.ts`, `json-text.test.ts`) are not part of this repo; they are expected to run under the Claude host; not verified here.
 
 ## Public API and compatibility
 
-The full reference, with signatures and the behaviour a consumer can rely on, is `docs/API.md`. Export names read from the source at the version in `package.json`. This is the 0.4.0 line: `package.json` and `VERSION` in `scan/version.ts` both say 0.4.0.
+The full reference, with signatures and the behaviour a consumer can rely on, is `docs/API.md`. Export names read from the source at the version in `package.json`. This is the 0.5.0 line: `package.json` and `VERSION` in `scan/version.ts` both say 0.5.0.
 
 Exports intended for consumers (no consumer has yet confirmed which of these it imports):
 - `core/patterns.ts`: `redact`, `redactText`, `redactJsonLine`, `redactDeep`, `redactBlocks`, `withhold`, `countOf`, `addHits`, `label`, `isSecretFile`, `mark` and the type `Hits`.
 - `core/ansi.ts`: `redactAnsi(text)`, for terminal output with ANSI escape codes that will be printed again (colours, menus, popups, links). It returns `{ text, hits }` like `redact`, but nothing is stripped or moved: each on-screen character of a secret becomes `*` (a wide character becomes `**`, a combining mark is dropped), and every escape sequence stays byte for byte. It finds what `redact` finds, also when colour codes cut the secret, apart from the cases listed for it in `KNOWN-MISSES.md`. Give it the whole output: a secret cut between two calls is not found. A secret inside a link address, a window title or a clipboard sequence is not hidden. It reads the text two ways, four when it holds line-drawing output, and once more when an escape may have taken the first letters of a value (that last reading in releases from v0.4.0). Three loaded runs on a busy machine, before that last reading was added, measured it at 1 to 3 times `redact` on coloured text and boxes, and 4 to 12 times on 256 KB and 1 MB made mostly of drawn rows holding secrets. These are single noisy runs, not a benchmark. In releases from v0.3.0.
   If a secret is found and its place cannot be worked out, every visible character except line breaks, tabs and box-drawing and block-element characters (U+2500 to U+259F) is masked, and `hits` holds `ansi-unlocated`; on one fallback path, letters and symbols drawn by the DEC drawing set also stay.
-- `core/pipeline.ts`: `redactAll`, `isPass`, `PASS_ORDER`, `ALL_PASSES`, and the types `Pass` and `PassOptions`.
+- `core/pipeline.ts`: `redactAll`, `isPass`, `PASS_ORDER`, `ALL_PASSES`, and the types `Pass` and `PassOptions`. `core/unlabeled.ts`: `redactUnlabeled` and `UNLABELED_KIND`, the opt-in pass for long tokens with no name (off unless asked; also `secrets: { unlabeled: true }` in `PassOptions` and `"unlabeled": true` in the bridge). `core/git-hash.ts`: `isGitHash`. In releases from v0.5.0.
 - `core/cards.ts`: `redactCards` (and `findCards`, `CardSpan`). `core/email.ts`: `redactEmails` (and `findEmails`, `EmailOptions`, `EmailSpan`, `DEFAULT_EMAIL_OPTIONS`). `core/home.ts`: `redactHome` and the type `HomeHits`.
 - `core/known.ts`: `buildKnownIndex`, `redactKnown`, `redactKnownDeep`, `MIN_KNOWN_LENGTH` and the types `KnownSecret`, `KnownIndex`, `KnownIndexError`. `core/marker.ts`: `shieldMarker`, `SHIELD_MARKER`, `UUID_V4`. `core/rows.ts`: `isScanned`, `shieldRow`, `withheldRow`, `WITHHELD`.
 - `core/redact_bridge.ts`: a script run by bun, not a module. It reads one JSON request per stdin line and writes one JSON response per stdout line (a plain `{"t": text}` request redacts; the operations `home`, `both`, `jsonl`, `all` and `ansi` are in the comment at the top of the file; `ansi` is in releases from v0.3.0). It exports nothing. From v0.2.1 a file for plain node is built from it with `bun build core/redact_bridge.ts --target=node --format=esm --outfile redact_bridge.mjs`, and the release carries that file as the asset `redact_bridge.mjs` with a `.sha256` file; the protocol is the same, and a test compares the two byte for byte on a set of requests.
-- `scan/scan.ts`: a command-line tool (scan a tree, optionally redact it). The scan files have no documented library API; the commands and their flags are in `docs/API.md`.
+- `scan/scan.ts`: a command-line tool (scan a tree, optionally redact it). `scan/release.ts`: `releaseFalsePositive`, `listReleases` and `forgetRelease`, for an agent that must undo a wrong redaction (run by bun, in releases from v0.5.0). The other scan files have no documented library API; the commands and their flags are in `docs/API.md`.
 
 Exported for tests or helpers, not a consumer contract: `TOKEN_ORDER`, `applyRule`, `propagates`, `mapStrings`, `stringSpans`, `mapJsonLineStrings` and the other constants and helpers exported from `core/patterns.ts`. They can change in a release that names the change.
 
@@ -61,6 +61,9 @@ The options `--into`, `--dir` and `--ref` are required. The script copies the fi
 - `core/escape.ts`: the one definition of the terminal codes that `redact` reads through, so a secret cut by such a code or right after one is still hidden: colour codes, erase-line codes (ESC [ digits K), any OSC code (links, titles, clipboard) ended by BEL, ESC backslash or the byte 0x9c, the charset switch ESC ( B with a real ESC byte only, and colour and erase codes written as text (`\u001b`, `\U001B`, `\x1b`, `\033`, `\e`). The written codes and ESC ( B are in releases from v0.4.0. Not among them: cursor moves, erase-display (ESC [ n J), the one-byte CSI, other charset designators, ESC ( B written as text, and OSC and cursor codes written as text (`terminal-code-gaps` in `KNOWN-MISSES.md`).
 - `core/pipeline.ts`: `redactAll`, which owns the order of the passes (secrets, payment cards, email addresses, home paths).
 - `core/cards.ts`: the payment card pass.
+- `core/tool-contexts.ts`: where a tool argument, a netrc entry, a `config set` or a URL query takes a password. `core/tool-commands.ts` reads the arguments of the tools and `core/shell-words.ts` the shell words.
+- `core/unlabeled.ts`: the opt-in pass for long tokens that have no name.
+- `core/git-hash.ts`: tells a git object id from another hex string by its context.
 - `core/email.ts`: the email address pass.
 - `core/home.ts`: the rewrite of home directory paths and Claude project slugs.
 - `core/known.ts`: replaces every copy of a value the vault keeps with the vault marker of that value.
@@ -79,7 +82,8 @@ The options `--into`, `--dir` and `--ref` are required. The script copies the fi
 - `scan/redact.ts`: the pure planner that redacts one file, with the alignment, the sweep, the marker text and the restore check.
 - `scan/restore.ts`: puts vaulted values back in place of their markers.
 - `scan/scan.ts`: the scan command line; it writes one JSON line per finding and, with `--redact`, redacts the files.
-- `scan/vault.ts`: the vault, a plain-text SQLite file of the redacted values, with list and delete commands.
+- `scan/vault.ts`: the vault, a plain-text SQLite file of the redacted values, with list and delete commands, and the record of released values.
+- `scan/release.ts`: undoes a false positive by the id of its marker, and records that the value is not a secret in those files.
 - `scan/version.ts`: the version of this copy of the sources.
 - `scan/worker.ts`: the child process that scans one file at a time and redacts it when the job asks; the driver kills it at the per-file limit.
 - `scan/writeguard.ts`: the checks before a write and the atomic write itself.

@@ -1,10 +1,10 @@
 # secrets-shield-core: API reference
 
-This is the reference for the exports a consumer may import. Signatures are copied from the source at the version in `package.json`: this is the 0.4.0 line (`package.json` 0.4.0, `VERSION` in `scan/version.ts` 0.4.0). The compatibility rule that governs them is in the README, section "Public API and compatibility".
+This is the reference for the exports a consumer may import. Signatures are copied from the source at the version in `package.json`: this is the 0.5.0 line (`package.json` 0.5.0, `VERSION` in `scan/version.ts` 0.5.0). The compatibility rule that governs them is in the README, section "Public API and compatibility".
 
 Conventions that hold for every function below:
 
-- **Pure.** No function reads the environment, the file system or the clock, and none prints. The exceptions are `core/redact_bridge.ts`, a script that reads stdin and writes stdout, and the `scan/` files, which are a command-line tool and have no library API.
+- **Pure.** No function reads the environment, the file system or the clock, and none prints. The exceptions are `core/redact_bridge.ts`, a script that reads stdin and writes stdout, and the `scan/` files: a command-line tool, and `scan/release.ts`, whose functions read and write files and the vault.
 - **`hits`** is a `Record<string, number>`: the kind of each thing hidden and how many were hidden. `countOf(hits)` is the total. An empty `hits` means the text came back unchanged.
 - **Markers.** The secret rules in `core/patterns.ts` write `[JANITOR-REDACTED:<kind>]` (`mark(kind)`). The vault of `scan/` writes `[REDACTED-BY-SECRET-SHIELD. Type: <kind>. ID: <uuid>]` (`shieldMarker`). Both are plain text; neither contains the secret.
 - **Idempotent.** Running a function on its own output hides nothing more and counts nothing, except where an entry below says otherwise.
@@ -33,6 +33,7 @@ Behaviour a consumer can rely on:
 - An assignment is read when the name says secret (`password`, `token`, `api_key`, names ending in `password`, `passwd` or `passphrase`, `SSHPASS`, `REDISCLI_AUTH`, and a bare `session` only with a long key-shaped value) and the value looks like a secret. At the start of a line, these values are left: placeholders (`changeme`, `<your-token>`), values that are only `[JANITOR-REDACTED:...]` markers, values starting with `=`, and numbers of up to 7 digits. A quoted value is otherwise hidden when it has 3 or more characters and no space. An unquoted value is hidden only when it has no space and none of `( ) [ ] { } ; ,`, is not identifiers joined by dots (`self.token`), and has 16 or more characters, or 6 or more with a digit. So a long identifier or a path with a digit can be hidden. A storage or account key name that holds no other secret word hides only a value of 40 or more base64 characters that mixes upper case, lower case and digits.
 - A pair is also read in the middle of a line (`cd app; DB_PASSWORD=<v> npm start`, `--password=<v>`, `--password <v>`), with the exceptions listed under `inline-code-shape` in `KNOWN-MISSES.md`.
 - A cookie value is hidden in a `Cookie:` or `Set-Cookie:` header, under a `Cookie` key, and in the `-b` / `--cookie` argument of `curl`, when the cookie name is secret or is `session`, `sessionid`, `sessid`, `phpsessid` or `jsessionid`. The cookie pass leaves pagination tokens, placeholders and values under 3 characters, but an older assignment rule still hides a value that looks like a secret (one with a digit, for example) under names such as `page_token`, `next_token`, `prev_token`, `nextPageToken` and `continuation_token`. The cookie forms left visible are listed in `KNOWN-MISSES.md`.
+- From v0.5.0 a password is also hidden where only its place tells what it is (secrets-shield-core#7). Whatever its shape, from 3 characters on: after `sshpass -p`, `docker login -p` or `--password`, `curl -u`, `-U`, `--user` or `--proxy-user` (only the part after the colon), `openssl` with a cipher command and `-k` or `-K`, `openssl -pass`, `-passin` or `-passout` with `pass:`, and `-p<v>` or `--password=<v>` of the `mysql` and `mariadb` tools (`-p <name>` names a database and is left), also inside quotes, after a path and over lines joined by a backslash; and the `password` of a netrc entry that has a `login` before it. When the name is a secret name and the value looks like a secret: `config set <name> <v>` and `configure set <name> <v>` (aws, npm, yarn), and a URL query parameter, up to the next `&` or `#`. A value that starts with `$`, `{`, `%` or `<`, a placeholder and a mask are left. A command split into a list of separate strings is not read (`tool-argument-list` in `KNOWN-MISSES.md`).
 - In the middle of a line any backticked value holding `${` is left (`inline-code-shape` in `KNOWN-MISSES.md`).
 - A secret cut by a terminal code that `TERMINAL_CODE` in `core/escape.ts` matches, or right after one, is hidden: a second pass reads the output with those codes removed and puts each new marker on the raw text, with the same hit count as without the code. `TERMINAL_CODE` matches colour codes (ESC [, digits, semicolons or colons, then m), erase-line codes (ESC [, digits only, then K), any OSC code (links, window titles, clipboard) on one line ended by BEL, ESC backslash or the byte 0x9c, the charset switch ESC ( B with a real ESC byte only, and colour and erase codes written as text (`\u001b`, `\U001B`, `\x1b`, `\033`, `\e`; the u and the hex letter b in either case). The written codes and ESC ( B are matched in releases from v0.4.0. It does not match cursor moves, erase-display (ESC [ n J), the one-byte CSI, other charset designators, ESC ( B written as text, or OSC and cursor codes written as text, so such a code still cuts a secret (`terminal-code-gaps` in `KNOWN-MISSES.md`). A code inside a stretch it hides is moved to just after the marker; a code inside a stretch the first pass already hid (a URL password) is dropped with it. Text without such a code comes back as before, and when the pieces do not line up the first-pass output is returned. `redactJsonLine`, `redactDeep` and `redactText` run the same pass on each decoded string, where a backslash-u escape is a real ESC.
 - A value that is only the bracketed word `[REDACTED]`, in any case, is a placeholder and is left, also as a JSON or escaped-JSON value (secrets-shield-core#12). A value that holds more than that word is hidden.
@@ -58,7 +59,18 @@ Limits, all pinned by tests and listed in `KNOWN-MISSES.md`: give it the whole o
 | `PASS_ORDER` | `readonly ['secrets', 'cards', 'email', 'home']` | The fixed order. |
 | `ALL_PASSES` | `ReadonlySet<Pass>` | All four passes. |
 | `isPass` | `(value: unknown) => value is Pass` | A type guard for a pass name. |
-| `Pass`, `PassOptions` | `type Pass = 'secrets' \| 'cards' \| 'email' \| 'home'`; `type PassOptions = { email?: EmailOptions }` | |
+| `Pass`, `PassOptions` | `type Pass = 'secrets' \| 'cards' \| 'email' \| 'home'`; `type PassOptions = { email?: EmailOptions; secrets?: { unlabeled?: boolean } }` | `secrets.unlabeled` (from v0.5.0, off by default) runs `redactUnlabeled` right after `redact`, in the secrets pass. |
+
+## core/unlabeled.ts and core/git-hash.ts: long tokens with no name (opt-in)
+
+In releases from v0.5.0. Nothing here runs unless a caller asks for it: `redact` and every default stay as they are.
+
+| Export | Signature | What it does |
+|---|---|---|
+| `redactUnlabeled` | `(text: string) => { text: string; hits: Hits }` | Hides, under the kind `unlabeled-token`, a token of 32 or more hex digits, of 24 or more base64 characters with upper case, lower case and a digit that does not read as a path, or of 32 or more lowercase letters and digits with a digit. It cannot tell such a token from a checksum or a content hash and hides those too. A git object id that its context confirms is left. Markers already in the text are kept whole. Run it after `redact`, so the named rules keep their kinds. |
+| `looksUnlabeledSecret` | `(token: string) => boolean` | The test above for one token, without the git context. |
+| `UNLABELED_KIND` | `'unlabeled-token'` | The kind it writes and counts. |
+| `isGitHash` | `(value: string, before: string) => boolean` | True when `value` is a full git object id (40 or 64 lowercase hex digits) and the end of `before`, the text in front of it, says so: a word such as `commit`, `parent`, `tree`, `Merge` or `ref`, or a git command that takes ids (`git show`, `git log`, `git diff` and the like; not `git config` or `git -c`). The length alone is never enough. The context is ordinary text, so treat the answer as a hint: use it only to free a string that no named rule hides, as `redactUnlabeled` does. |
 
 ## core/cards.ts: payment cards
 
@@ -116,6 +128,8 @@ Not a module: a script that reads one JSON request per stdin line and writes one
 | `{"op": "all", "t": text, "homes": [...], "passes": [...]}` | `redactAll`; `passes` is optional, a non-empty array of `secrets`, `cards`, `email`, `home` |
 | `{"op": "ansi", "t": text}` | `redactAnsi` |
 
+From v0.5.0 a request with no `op`, and `both`, `jsonl` and `all`, also take `"unlabeled": true`, which runs `redactUnlabeled` after every other pass (on each decoded string of a JSON line). Absent or `false` changes nothing. A value that is not a boolean is an error, and so is `true` with `home` or `ansi`, so a caller never believes the pass ran when it did not.
+
 Response: `{"t": <text>, "h": {<kind>: <count>}}`. A request the bridge rejects, or a redaction that throws, gives one line `{"error": "<fixed text>"}` and exit code 2. A failure while reading stdin or writing the response writes no error line. A caller must fail closed on an error line, on any non-zero exit and on a request that got no response line: a skipped redaction sends secrets out.
 
 `homes`, an array of strings, is required for `home`, `both`, `jsonl` and `all`; a request with no `op`, and `ansi`, do not need it. Only `all` and `jsonl` read `passes`; the other operations ignore it. Any other `op`, `null` included, is an error. With `jsonl`, a text that is not JSON gets the passes after `redactJsonLine` on the whole string (`redactHome` runs only when `passes` is absent or names `home`). For `both`, `jsonl` and `all` the counts of the passes are merged. With `passes` on a JSON line, `cards` and `email` read string values only: a card number written as a JSON number stays visible.
@@ -124,7 +138,7 @@ Do not give `all`, `redactAll`, `redact`, `redactAnsi`, op `ansi` or a request w
 
 ## scan/: the file scanner
 
-`scan/scan.ts` is a command-line tool: it scans a folder and can redact it in place, with a vault and a restore step. It has no documented library API; the other `scan/` files are its internals and may change in any release. The three commands below run with `bun` from a copy of the sources.
+`scan/scan.ts` is a command-line tool: it scans a folder and can redact it in place, with a vault and a restore step. `scan/release.ts` has the only library API here; the other `scan/` files are internals and may change in any release. The commands below run with `bun` from a copy of the sources.
 
 ### scan/scan.ts
 
@@ -149,7 +163,7 @@ Do not give `all`, `redactAll`, `redact`, `redactAnsi`, op `ansi` or a request w
 
 ### The vault
 
-By default every redacted value is kept in plain text in `~/.secrets_shield/vault.db`, a SQLite file that is not encrypted: anyone who can read the files of that account can read every value. `~` is the home folder of the account read from the system account database by uid (dscl on macOS, getent on Linux), never `HOME`; on any other platform that lookup throws a `VaultError`, so the default vault cannot be opened there. `SECRETS_SHIELD_VAULT_DIR` is a test-only override, not a way to move the vault: it is honoured only for an absolute path whose real path (symlinks and `..` resolved) lies strictly inside the real path of `os.tmpdir()`, and any other value is fatal.
+By default every redacted value is kept in plain text in `~/.secrets_shield/vault.db`, a SQLite file that is not encrypted: anyone who can read the files of that account can read every value. `~` is the home folder of the account read from the system account database by uid (dscl on macOS, getent on Linux), never `HOME`; on any other platform that lookup throws a `VaultError`, so the default vault cannot be opened there. `SECRETS_SHIELD_VAULT_DIR` is a test-only override, not a way to move the vault: it is honoured only for an absolute path whose real path (symlinks and `..` resolved) lies strictly inside the real path of `os.tmpdir()`, and any other value is fatal. A second table, `released` (from v0.5.0), holds what `release.ts` freed: the file path, a sha256 of the value, the date and the reason, never the value. A vault of an earlier version gets that table when it is opened and keeps its rows.
 
 - `bun scan/vault.ts list` prints one TAB-separated row per value, without the value: uuid, type, origin, first seen, last seen, count.
 - `bun scan/vault.ts delete <uuid>` removes one row. Exit 0 deleted, 1 not found, 2 error.
@@ -162,6 +176,22 @@ By default every redacted value is kept in plain text in `~/.secrets_shield/vaul
 - `--max-large-mb N`: a text file over N MB is not read. Default 1024.
 
 Exit codes: 3 incomplete; otherwise 1 when a marker was left or a file with markers was skipped; otherwise 0; 2 usage, guard, missing or broken vault, or fatal error.
+
+### scan/release.ts
+
+Undoes a false positive (from v0.5.0). Unlike `restore.ts` it is made for an agent, whatever rule hid the value: the value goes back into the files and nowhere else. No result, output or error holds it. Run by `bun`, as a module or as a command.
+
+| Export | Signature | What it does |
+|---|---|---|
+| `releaseFalsePositive` | `(options: ReleaseOptions) => Promise<ReleaseResult>` | Given the `id` of a vault marker and absolute `roots` (folders, hidden and gitignored files included, or files), puts the value back in every file under them that holds that marker, records that the value is not a secret in those files, and deletes the vault row. `dryRun` is true by default: it writes no file and no row, and the counts say what a real run would restore. The row is kept, and `rowKept` says why, when a marker was left, a file that may hold one was skipped, the file it was made in lies outside the roots and still holds it, or no marker was found. `otherIdsWithSameValue` counts the ids of other files that hold the same value: each needs its own release. |
+| `listReleases` | `() => Promise<ReleasedRow[]>` | Every release on record: file path, sha256 of the value, date, reason. |
+| `forgetRelease` | `(origin: string, sha256: string) => Promise<boolean>` | Takes a release back, so the next `--redact` hides the value in that file again. False when there is no such release. |
+| `ReleaseOptions`, `ReleaseResult`, `ReleaseError` | types and an `Error` subclass | A refused or failed release throws a `ReleaseError` or a vault error, both fixed text. |
+
+- `bun scan/release.ts <uuid> <root>... [--apply] [--reason text]`: a dry run without `--apply`. One JSON line. Exit 0 released (or a dry run that would), 1 the vault row is kept, 2 usage or fatal error.
+- `bun scan/release.ts --list` and `bun scan/release.ts --forget <origin> <sha256>`.
+
+After a release `scan.ts --redact` leaves that value in that file, does not store it again and counts it in `findings_released`; it still hides the same value in any other file and every other secret in the same one. A scan without `--redact` does not open the vault, so it still reports the value as a finding. The match is on the exact stretch that was redacted: when later edits change what a rule captures, it is hidden again. A file changed within `--min-age-minutes` is skipped before releases are looked up, so a file that was just restored counts as not redacted until then. A value put back in a JSON file is written as it was stored, so one that holds a quote can break that file.
 
 ### Environment
 
