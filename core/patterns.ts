@@ -137,6 +137,8 @@ const PLACEHOLDER = /^(\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|\$\(.*\)|\{\{.*\}\}|<[^>]*
 // tests/patterns.test.ts (`hidden by decision: 20 upper-case X` and `20 lower-case x` for glpat-, `16 lower-case x` for the GitLab session cookie) and by the pypi fake of `finds each kind of token`.
 // An ellipsis or three dots after a visible prefix is never over half, so it stays hidden (KNOWN-MISSES.md over-half-masked-value).
 const MASK_RUN = /\u2026+|\.{3,}|\*{3,}|x{8,}|X{8,}|(?<![A-Za-z0-9])(?:x{4,}|X{4,})(?![A-Za-z0-9])|\u2022{3,}/g
+// A variable of cmd.exe with delayed expansion, read by toolContextHides.
+const CMD_VARIABLE = /^![A-Za-z_][A-Za-z0-9_]*!$/
 // A piece without a digit that holds one of these words says itself that it is no secret (`_test_onlyKEYS`).
 const FAKE_WORD = /test|fake|example|dummy|sample|redacted|placeholder|mask|hidden/i
 
@@ -293,12 +295,15 @@ export function applyRule(text: string, rule: Rule, hits: Hits, found?: Map<stri
   return applyRuleFrom(text, rule, hits, found)
 }
 
-function applyRuleFrom(text: string, rule: Rule, hits: Hits, found?: Map<string, string>, after?: string): string {
+function applyRuleFrom(text: string, rule: Rule, hits: Hits, found?: Map<string, string>, after?: string, orBefore = false): string {
   // String.prototype.replace with a /g pattern sets lastIndex to 0 before it starts, so a lastIndex left behind by
   // anyone who ran .test() or .exec() on this shared RegExp cannot make it skip text. Keep it a replace (no exec loop).
   return text.replace(rule.pattern, (match: string, ...groups: unknown[]) => {
-    // With `after`, only a match that starts right behind that character counts (applyAfterEscapes).
-    if (after !== undefined && text[groups.find(value => typeof value === 'number') as number - 1] !== after) return match
+    // With `after`, only a match that starts right behind that character counts (applyAfterEscapes); with `orBefore` also one that ends right before it (applyBesideMasks).
+    if (after !== undefined) {
+      const at = groups.find(value => typeof value === "number") as number
+      if (text[at - 1] !== after && !(orBefore && text[at + match.length] === after)) return match
+    }
     const group = rule.group ?? 0
     const secret = group === 0 ? match : String(groups[group - 1] ?? '')
     if (secret === '' || MARK.test(secret)) return match
@@ -645,8 +650,12 @@ function redactAssignments(text: string, hits: Hits, found: Map<string, string>)
     // WHY: a STRONG_NAME (`STORAGE_KEY`) is hidden only for a key-shaped value, not for `'todos-vuejs'` (TRDD-Q6LPJTPO).
     if (isStrongName(name) && !strongValue(value)) return match
     hits.assignment = (hits.assignment ?? 0) + 1
-    if (propagates(value)) found.set(value, 'assignment')
-    return `${lead}${name}${sep}${quote}${mark('assignment')}${quote}${tail}`
+    // WHY the quote of a value that never closes stays: taken into the value, it left the text with one quote too few. The file redactor reads the text before a marker on its own, so `password="<word> <key>"` lost its first quote.
+    const opened = quote === "" ? (/^\\{0,8}["\x27`]/.exec(value)?.[0] ?? "") : ""
+    const isOpen = opened !== "" && !value.slice(opened.length).includes(opened.charAt(opened.length - 1))
+    const secret = isOpen ? value.slice(opened.length) : value
+    if (propagates(secret)) found.set(secret, "assignment")
+    return `${lead}${name}${sep}${quote}${isOpen ? opened : ""}${mark("assignment")}${quote}${tail}`
   })
   const hideJsonPair = (match: string, esc: string, name: string, sep: string, value: string, end: string): string => {
     // A value that never closed (it ran to the end of the line) is judged as unquoted: without its closing quote
@@ -974,7 +983,7 @@ function toolContextHides(text: string, value: ToolValue): boolean {
   // Prose about a command (`docker login -p with a literal credential`): every false hit among the places read on 247 MB of real files.
   if (value.prose === true && value.quote === '' && /^(?:the|and|but|with|without|for|from|into|are|was|when|then|which|that|this|not|option|options|argument|arguments|flag|flags|parameter|switch|value|reads|takes|asks|prompts)$/i.test(rest)) return false
   // A value of several quoted pieces starts with its quote.
-  return rest.length >= 3 && !/^\\*["'`]?(?:[\s{%<]|\$(?!\\*["']))|\s$/.test(rest) && !PLACEHOLDER.test(rest) && !alreadyMasked(rest)
+  return rest.length >= 3 && !/^\\*["'`]?(?:[\s{%<]|\$(?!\\*["']))|\s$/.test(rest) && !CMD_VARIABLE.test(rest) && !PLACEHOLDER.test(rest) && !alreadyMasked(rest)
 }
 
 /** The passwords given to command-line tools, in netrc entries, to `config set` and in URL queries (TRDD-ZY42VOQ1, secrets-shield-core#7). */
@@ -1008,24 +1017,50 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>): strin
   // tests/test_secret_shield_jwtwide_last_pass.py guards this order in the janitor copy only, not in this file.
   // The escape run below (applyAfterEscapes) keeps jwtWide as its last rule and changes only text that no pass above has hidden.
   out = applyRule(out, jwtWide, hits, found)
-  return applyAfterEscapes(out, hits, found)
+  out = applyAfterEscapes(out, hits, found)
+  return applyBesideMasks(out, hits, found)
 }
 
 // WHY: a written escape (backslash-n, %22) ends in a word character, so a rule that starts with a word boundary or a lookbehind does not match right after it. This run reads a copy with a private-use character behind each escape and takes only the matches that start there. It runs after every other pass, so it can only hide more.
 // A colour code or an erase code (real escape byte, or written u001b / x1b in serialized text) ends in m or K, a word character, so it is read the same way. grep --color puts an erase code right before the match.
 const WRITTEN_ESCAPE = /\\[nrt]|%[0-9A-Fa-f]{2}|(?:\x1b|\\u001[bB]|\\x1[bB])\[[0-9;]*[mK]/g
 
-function applyAfterEscapes(text: string, hits: Hits, found: Map<string, string>): string {
-  if (text.search(WRITTEN_ESCAPE) === -1) return text
+/** A private-use character that `text` does not hold. */
+function unusedCharacter(text: string): string {
   let code = 0xe000
   while (text.includes(String.fromCharCode(code))) code++
-  const sentinel = String.fromCharCode(code)
+  return String.fromCharCode(code)
+}
+
+function applyAfterEscapes(text: string, hits: Hits, found: Map<string, string>): string {
+  if (text.search(WRITTEN_ESCAPE) === -1) return text
+  const sentinel = unusedCharacter(text)
   let out = text.replace(WRITTEN_ESCAPE, escape => escape + sentinel)
   // No rule of this run has a negated class or a dot, so a match, and a value recorded in `found`, cannot hold the marker (tests/escape-leaves.test.ts pins it).
   for (const rule of [...TOKENS, jwtWide]) {
     if (/^(\\b|\(\?<[!=])/.test(rule.pattern.source)) out = applyRuleFrom(out, rule, hits, found, sentinel)
   }
   return out.split(sentinel).join('')
+}
+
+// WHY: x and X are word characters, so a complete provider key glued to a mask run (`xxxxxxxx` and the key, or the key and `xxxxxxxx`) has no word boundary at that end, and no rule matched it. Long runs are tried first,
+// then short ones, because a short run can also be a part of the key itself, which the marker would cut.
+// WHY the lookahead: a Slack token starts with an x of its own (`xoxb-`, `xapp-`), which the run would take.
+const X_RUNS = [/(?:x{8,}|X{8,})(?!ox[a-z][.-]|app-)/g, /(?:x{3,}|X{3,})(?!ox[a-z][.-]|app-)/g]
+
+/** Hides a key of a provider rule that touches a run of x or X, before or after it. Like applyAfterEscapes it runs on what every other pass left, so it can only hide more. */
+function applyBesideMasks(text: string, hits: Hits, found: Map<string, string>): string {
+  let out = text
+  for (const runs of X_RUNS) {
+    if (out.search(runs) === -1) continue
+    const sentinel = unusedCharacter(out)
+    out = out.replace(runs, run => sentinel + run + sentinel)
+    for (const rule of [...TOKENS, jwtWide]) {
+      if (/^(\\b|\(\?<[!=])/.test(rule.pattern.source)) out = applyRuleFrom(out, rule, hits, found, sentinel, true)
+    }
+    out = out.split(sentinel).join("")
+  }
+  return out
 }
 
 /** The forms hideKnown looks for: the value, its JSON-escaped form and, when it can be URL-encoded, its URL-encoded form. */

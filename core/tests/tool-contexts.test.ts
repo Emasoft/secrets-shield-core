@@ -253,6 +253,27 @@ describe("the bounds named in KNOWN-MISSES tool-argument-list", () => {
     expect(redact(JSON.stringify({ command: "curl done\nrun.sh -u admin:adm1" })).hits).toEqual({ assignment: 1 })
   })
 
+  test("a line continued with a caret or a backtick is one command, and a backtick behind a word is not", () => {
+    for (const sign of ["^", "\x60"]) for (const end of ["\n", "\r\n"]) {
+      hides(v => `sshpass ${sign}${end}  -p ${v} ssh host`)
+      hides(v => `curl https://h.example ${sign}${end}  -u admin:${v}`)
+    }
+    stays("Use \x60curl https://h.example\x60\nmytool -u admin:adm1")
+  })
+
+  test("in a JSON line the closing quote and brace do not hide an option of find or a port mapping", () => {
+    for (const command of ["find /var/lib/mysql -print", "find /var/lib/mysql -path", "docker exec mysql ssh -p2222", "docker run mysql -p8080:80", "sshpass -p --verbose"]) {
+      const line = JSON.stringify({ command })
+      expect(redactJsonLine(line)).toEqual({ text: line, hits: {} })
+      stays(line)
+    }
+  })
+
+  test("a variable of cmd.exe stays", () => {
+    stays("sshpass -p !SSH_PASS1! ssh host")
+    stays("curl -u admin:!API_PASS1! https://h.example")
+  })
+
   test("a Windows line end, a tab or a colour code before the line end changes nothing", () => {
     for (const end of ["\r\n", "\t\n", "\x1b[0m\n", "\x1b[0m\r\n"]) for (const word of ["done", "2>&1", "https://h.example/a"]) {
       stays(JSON.stringify({ command: `curl -s ${word}${end}mytool -u admin:adm1` }))

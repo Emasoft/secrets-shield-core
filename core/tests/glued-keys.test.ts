@@ -1,0 +1,35 @@
+// Keys that touch a run of x, and values whose quote never closes: found by the janitor on 0.5.0-rc3 (secrets-shield-core#7).
+import { describe, expect, test } from "claude-code/testing"
+
+import { mark, redact } from "../patterns"
+
+// Every fake is assembled at run time, so no line of this file reads as a secret.
+const body = (n: number): string => "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW2yZ4".repeat(4).slice(0, n)
+const upper = "QZ7LM2KDWC9RT4PB"
+const keys: Array<[string, string]> = [
+  ["AWS", "AK" + "IA" + upper], ["Google", "AI" + "za" + body(35)], ["npm", "np" + "m_" + body(36)], ["GitHub", "gh" + "p_" + body(36)], ["Slack", "xo" + "xb-1234567890-1234567890-" + body(24)],
+  ["SendGrid", "S" + "G." + body(22) + "." + body(43)], ["JWT", "ey" + "J" + body(30) + ".ey" + "J" + body(30) + "." + body(40)],
+]
+
+describe("a provider key that touches a run of x is hidden", () => {
+  test("before it, after it and on both sides, without a name", () => {
+    for (const [name, key] of keys) {
+      for (const run of ["xxx", "xxxxxxxxxx", "XXXXXXXXXXXX"]) {
+        for (const text of [`see ${run}${key} end`, `see ${key}${run} end`, `see ${run}${key}${run} end`]) expect(`${name} ${redact(text).text.includes(key)}`).toBe(`${name} false`)
+      }
+    }
+  })
+
+  test("a run of x alone, and a word that holds one, stay", () => {
+    for (const text of ["xxxxxxxxxxxx", "see XXXX-XXXX and xxx.example", "np" + "m_xxxxxxxx", "maxxxximum"]) expect(redact(text)).toEqual({ text, hits: {} })
+  })
+})
+
+describe("the quote of a value that never closes stays in the text", () => {
+  test("plain, single, and escaped in serialized text", () => {
+    for (const quote of ["\x22", "\x27", "\\\x22"]) expect(redact(`password=${quote}${body(12)} `).text).toBe(`password=${quote}${mark("assignment")} `)
+  })
+  test("a value with a second quote in it is still hidden whole", () => {
+    expect(redact(`password=\x22${body(8)}\x22${body(8)}`).text).toBe(`password=${mark("assignment")}`)
+  })
+})

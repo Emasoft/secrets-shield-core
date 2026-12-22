@@ -33,7 +33,7 @@ const passphraseOf: Read = (text, word, at, open) => {
   return prefix === undefined ? undefined : joinedValueAt(text, word, at + prefix.length, open)
 }
 const asIs: Read = joinedValueAt
-/** The argument of `docker login -p`, a phrase that prose also uses (`docker login -p with a literal credential`). */
+/** The argument of `docker login -p`, a phrase that prose also uses (`docker login -p with a literal credential`). WHY not of `sshpass -p`: a weak password can be such a word (`sshpass -p with ssh host`), and prose about sshpass is rare. */
 const maybeProse: Read = (text, word, at, open) => {
   const value = joinedValueAt(text, word, at, open)
   return value === undefined ? undefined : { ...value, prose: true }
@@ -51,6 +51,8 @@ const PORT_MAPPING = /^-p[\d.:]+:\d+(?:\/(?:tcp|udp))?$/
 const PORT_TOOL = /(?:^|[\/\x5c;|&(=\x22\x27\x60])(?:ssh|scp|sftp|autossh|mosh|ssh-copy-id|ssh-keyscan|nmap)$/
 const PORT = /^-p\d{1,5}$/
 const LONG_OPTION = /^--[a-z][a-z-]*$/
+/** `raw` without the quotes and brackets that close the text around the command. WHY: the last word of a command in serialized JSON is `-print"}`, and an option or a port was not recognised there. */
+const bare = (raw: string): string => raw.replace(/[\x22\x27\x60\x5c)\]},;]{1,16}$/, "")
 
 type Take = { read: Read; at: number }
 const NEXT = -1
@@ -74,7 +76,7 @@ function takes(tool: string, sub: string, raw: string): Take | undefined {
   }
   // The mysql family. WHY glued only: `mysql -p name` reads `name` as the database and asks for the password.
   if (raw.startsWith("--password=")) return { read: asIs, at: 11 }
-  return raw.startsWith("-p") && raw.length > 2 && !MYSQL_NOT_PASSWORD.test(raw) && !PORT_MAPPING.test(raw) ? { read: asIs, at: 2 } : undefined
+  return raw.startsWith("-p") && raw.length > 2 && !MYSQL_NOT_PASSWORD.test(bare(raw)) && !PORT_MAPPING.test(bare(raw)) ? { read: asIs, at: 2 } : undefined
 }
 
 /** Whether the word after the option `raw` can be its value, so it is not the subcommand. WHY sshpass has a list: the command it runs follows its options, and only -f, -d and -P take a value. */
@@ -96,13 +98,13 @@ function readArgument(text: string, tool: string, reading: Reading, word: Word, 
   const { pending } = reading
   reading.pending = undefined
   // WHY also a word that starts with a hyphen: the tools take the next word whatever it is, so `sshpass -p -x9...` is a password. A plain long option is not one (`docker login -p --password-stdin`).
-  if (pending !== undefined && !LONG_OPTION.test(text.slice(word.start, word.end))) return pending(text, word, word.start, open)
+  if (pending !== undefined && !LONG_OPTION.test(bare(text.slice(word.start, word.end)))) return pending(text, word, word.start, open)
   // The option can stand in quotes of its own: `curl "-u" a:<v>`, `mysql "-p<v>"`.
   const written = text.slice(word.start, word.end)
   const lead = OPEN_QUOTE.exec(written)?.[0].length ?? 0
   const raw = lead === 0 ? written : written.slice(lead).replace(CLOSE_QUOTE, "")
   if (!reading.afterFlag && PORT_TOOL.test(raw)) reading.ports = true
-  const take = reading.ports && PORT.test(raw) ? undefined : takes(tool, reading.sub, raw)
+  const take = reading.ports && PORT.test(bare(raw)) ? undefined : takes(tool, reading.sub, raw)
   if (take === undefined) {
     if (!raw.startsWith("-") && reading.sub === "" && !reading.afterFlag) {
       // The first plain word: the subcommand of docker and openssl, or the command sshpass runs, whose options are not its own.

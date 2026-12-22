@@ -49,8 +49,10 @@ function endsCommand(text: string, at: number, inWord: boolean): boolean {
   return !inWord || next === "" || next === char || /\s/.test(next)
 }
 
-/** The length of a line end escaped with a backslash at `at`, or 0. */
-const continuation = (text: string, at: number): number => (text.startsWith("\\\n", at) ? 2 : text.startsWith("\\\r\n", at) ? 3 : 0)
+// The caret of cmd.exe and the backtick of PowerShell, each at the end of a line. WHY only behind a blank: a backtick right behind a word closes inline code in Markdown.
+const CONTINUATION = /(?<=[ \t])[\x60^]\r?\n|\\\r?\n/y
+/** The length of an escaped line end at `at`, or 0. */
+const continuation = (text: string, at: number): number => runEnd(CONTINUATION, text, at) - at
 
 /** The position after the blanks and escaped line ends at `at`. */
 export function skipBlanks(text: string, at: number): number {
@@ -88,13 +90,15 @@ const NEVER_PATH = /^[\x5c\x22\x27\x60(<]*https?:\/\/[^\x5c]*(?:\\+[\x22\x27\x60
 // A path after the backslash: a further backslash or a file extension before the word ends. WHY also a backslash before a quote: `\x27C:\my dir\new\\\x27` ends in one.
 const PATH_REST = /[^\s\x22\x27\x60\x5c]*(?:\.[A-Za-z0-9]{1,5}(?![A-Za-z0-9_])|\\{1,8}[^nrt\s\x5c])/y
 const WRITTEN_COLOUR = /\\{1,8}(?:u001[bB]|x1[bB]|033|e)\[[0-9;]*[mK]/g
+// Written characters that start no folder name in practice: `\u2713` and the slash JSON may escape.
+const WRITTEN_CHARACTER = /\\{1,8}(?:u[0-9a-fA-F]{4}|\/)/g
 const WRITTEN_BLANKS = /(?:\\[rt]){1,4}$/
 /** Whether `word` ends in a closing quote and holds what no Windows path can: a colon and a blank (`"Accept: a/b"`), or a JSON key (`\x27{"a":1}\x27`). WHY: a header is the most common argument before a line end, and reading on hid the options of the next line. */
 const isQuotedText = (word: string): boolean => isQuote(word.charAt(word.length - 1)) && (word.includes(": ") || (/["\x27]:/.test(word) && /[}\]]\\*[\x22\x27\x60]$/.test(word)))
 /** Whether the backslash and the n before `next` can stand in a Windows path of the word at `start`. WHY unsure means yes: reading on can only hide more, and ending the command there left the password after it visible. */
 function inPath(text: string, start: number, at: number, next: number, quotes: boolean): boolean {
   // WHY colour codes, and a written \r or \t at the end, are taken off first: `done\r\n` and `done\u001b[0m\n` are line ends too, and their backslashes would read as a path.
-  const word = text.slice(start, at).replace(WRITTEN_COLOUR, "").replace(WRITTEN_BLANKS, "")
+  const word = text.slice(start, at).replace(WRITTEN_COLOUR, "").replace(WRITTEN_CHARACTER, "").replace(WRITTEN_BLANKS, "")
   // WHY not a word that ends in a quote when quotes group nothing: it is the last part of an argument (`"Accept: a/b"`), and the reading that groups judges the whole of it.
   if (!quotes && isQuote(word.charAt(word.length - 1))) return false
   if (NEVER_PATH.test(word) || isQuotedText(word)) return false

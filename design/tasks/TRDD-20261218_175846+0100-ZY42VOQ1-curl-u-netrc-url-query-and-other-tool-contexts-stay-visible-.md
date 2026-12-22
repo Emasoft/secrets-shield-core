@@ -4,7 +4,7 @@ title: curl -u, netrc, URL query and other tool contexts stay visible (issue 7 s
 column: testing
 status: tasked
 created: 2026-12-18T17:58:46+0100
-updated: 2026-12-22T19:14:55+0100
+updated: 2026-12-22T19:48:11+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -40,6 +40,7 @@ The janitor session decided these on issue 7 and they are not written: URL query
 - DECISION 2026-12-22 (agent): the rule for a written line end stays as in d35b0cf. The reader goes on after a word, quoted or not, that holds a sign a path can hold (a path, NAME=value, form data, user@host, @file, a variable, empty braces, a single letter with a colon), and before a word with a file extension or one that ends at an escaped quote. Reason: going on can only hide a harmless value, stopping leaves a password visible. Exception: after a plain word the text is as ambiguous and the reader stops, because otherwise no line end would end a command; out\new and an unquoted C:\Program Files\new are the misses that follow.
 - Correction to the entry on the transcripts: that comparison ran on an earlier edit of the rule, and both versions left the scan of one project (perch) incomplete. Repeated on d35b0cf with a longer file limit for the other project (claujev): 106 places with rc3, and the output of rc3 and d35b0cf is the same on all 3817 lines of the four files that had timed out. perch is being repeated.
 - 2026-12-22: a written carriage return, tab or colour code right before the written line end made every word look like a path, so Windows logs over-hid on each next line (rc3 did not). They are taken off before the word is judged; pinned by a test. A Windows folder named exactly r or t after a plain word is a miss that follows from it.
+- 2026-12-22, janitor findings on rc3 fixed: lost opening quote in the second round of the file redactor (the assignment pass took the quote of an unclosed value into the value), options of find and port mappings in JSON lines, line continuation with a caret or a backtick, !NAME! variables. Documented and not built: a password piped into --password-stdin, quoted values that close on another line, prose about sshpass -p, a later -p after mysql used as a name, JSON inside JSON.
 
 ## Probe
 
