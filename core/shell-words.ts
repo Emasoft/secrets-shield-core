@@ -2,7 +2,8 @@
 // WHY it is linear: each scan reads one character class, and a closing quote is searched from an opening quote only up to the next quote of the same form. No regex repeats a group that holds a quantifier.
 
 export type Word = { start: number; end: number; bodies: Array<[number, number]> }
-export type Span = { start: number; end: number; quote: string }
+/** `prose`: the value can also be the next word of a sentence about the command. */
+export type Span = { start: number; end: number; quote: string; prose?: boolean }
 
 const BACKSLASHES = /\\*/y
 const PLAIN_RUN = /[^\s;|&()\x22\x27\x60\x5c]+/y
@@ -118,4 +119,42 @@ export function valueAt(text: string, word: Word, at: number): Span {
   // `pa\$word`: the backslash escapes a sign of the password. Before a letter or a digit it is an escape of serialized text (backslash-n), which ends the value.
   while (end + 1 < word.end && text.charAt(end) === "\\" && !/[\sA-Za-z0-9\x22\x27\x60\x5c]/.test(text.charAt(end + 1))) end = runEnd(VALUE_RUN, text, end + 1)
   return { start, end: Math.min(end, word.end), quote: "" }
+}
+
+// A quoted piece in the middle of a word that starts like this is the end of the string around the command (`"... -p pw","next":"x"`), not a part of the password.
+const NOT_JOINED = /^[\s,:;{}()[\]+.]/
+/**
+ * The password that starts at `at` and runs to the end of `word`, through every piece a shell joins: `admin:\x27<v>\x27`, `pa\x27ss\x27word`, `"admin":"<v>"`. One piece is given without its quotes.
+ * WHY not valueAt: that ends at the first quote, so a password quoted on its own, the usual way to protect its special characters, stayed visible.
+ */
+export function joinedValueAt(text: string, word: Word, at: number): Span | undefined {
+  const pieces: Array<{ inner: Span; start: number; end: number }> = []
+  const delimAt = (from: number): number => runEnd(BACKSLASHES, text, from) + 1 - from
+  let pos = at
+  const around = word.bodies.find(([start, end]) => start <= at && at <= end)
+  if (around !== undefined) {
+    pos = around[1] + delimAt(around[1])
+    if (around[1] > at) pieces.push({ inner: { start: at, end: around[1], quote: text.charAt(pos - 1) }, start: at, end: pos })
+  }
+  while (pos < word.end) {
+    const open = pos + delimAt(pos)
+    if (isQuote(text.charAt(open - 1))) {
+      const body = word.bodies.find(([start]) => start === open)
+      if (body === undefined || (pieces.length > 0 && NOT_JOINED.test(text.slice(body[0], body[1])))) break
+      const end = body[1] + (open - pos)
+      if (body[1] > body[0]) pieces.push({ inner: { start: body[0], end: body[1], quote: text.charAt(open - 1) }, start: pos, end })
+      pos = end
+      continue
+    }
+    if (pieces.length > 0 && NOT_JOINED.test(text.charAt(pos))) break
+    const plain = valueAt(text, { ...word, bodies: [] }, pos)
+    if (plain.end <= pos) break
+    pieces.push({ inner: plain, start: pos, end: plain.end })
+    pos = plain.end
+  }
+  const first = pieces[0]
+  const last = pieces.at(-1)
+  // An opening quote that never closes: the value behind it.
+  if (first === undefined || last === undefined) return at < word.end ? valueAt(text, word, at) : undefined
+  return pieces.length === 1 ? first.inner : { start: first.start, end: last.end, quote: "" }
 }

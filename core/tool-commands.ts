@@ -2,7 +2,7 @@
 // and the glued -p of the mysql family. WHY a reader of its own: such a value has no secret name beside it, so only the place it stands in tells what it is.
 // Every position of a tool name is listed once and a command walk never reads a word twice, so the cost is linear.
 
-import { isQuote, readWord, skipBlanks, startsWord, valueAt, type Span, type Word } from "./shell-words"
+import { isQuote, joinedValueAt, readWord, skipBlanks, startsWord, type Span, type Word } from "./shell-words"
 
 // WHY the character before the name is checked by startsWord and not by a lookbehind here: a lookbehind is tried at every position of the text and made this scan the main cost of the pass.
 // The name can close a quoted path: `"/usr/bin/curl" -u a:<v>`.
@@ -14,19 +14,30 @@ const TOOL_LITERALS = ["sshpass", "docker", "curl", "openssl", "mysql", "mariadb
 // Quotes nested deeper than this are not opened: each level reads its text again.
 const MAX_DEPTH = 8
 
-type Read = (text: string, value: Span) => Span | undefined
+/** Reads the password from the argument that starts at `at` inside `word`. */
+type Read = (text: string, word: Word, at: number) => Span | undefined
 
-const MARK_START = /^\[JANITOR-REDACTED:[A-Za-z0-9_-]+\]/
+const MARK_START = /^[\x5c\x22\x27\x60]*\[JANITOR-REDACTED:[A-Za-z0-9_-]+\]/
+// The user in front of the colon: plain, or in quotes of its own. A quote in the middle ends the string around the command.
+const USER = /^(?:\\*[\x22\x27\x60][^\x22\x27\x60]*[\x22\x27\x60]?|[^\x22\x27\x60]*)$/
 /** The part after the colon of `user:password`. The user can be a marker, which holds a colon itself. */
-const passwordOf: Read = (text, value) => {
-  const whole = text.slice(value.start, value.end)
-  const colon = whole.indexOf(":", MARK_START.exec(whole)?.[0].length ?? 0)
-  return colon === -1 ? undefined : { ...value, start: value.start + colon + 1 }
+const passwordOf: Read = (text, word, at) => {
+  const raw = text.slice(at, word.end)
+  const colon = raw.indexOf(":", MARK_START.exec(raw)?.[0].length ?? 0)
+  return colon === -1 || !USER.test(raw.slice(0, colon)) ? undefined : joinedValueAt(text, word, at + colon + 1)
 }
+const PASS_PREFIX = /^\\*[\x22\x27\x60]?pass:/
 /** The part after `pass:` of an openssl password argument. `env:`, `file:`, `fd:` and `stdin` name a place, not the password. */
-const passphraseOf: Read = (text, value) => (text.startsWith("pass:", value.start) ? { ...value, start: value.start + 5 } : undefined)
-const asIs: Read = (_text, value) => value
-
+const passphraseOf: Read = (text, word, at) => {
+  const prefix = PASS_PREFIX.exec(text.slice(at, word.end))?.[0]
+  return prefix === undefined ? undefined : joinedValueAt(text, word, at + prefix.length)
+}
+const asIs: Read = joinedValueAt
+/** The argument of `docker login -p`, a phrase that prose also uses (`docker login -p with a literal credential`). */
+const maybeProse: Read = (text, word, at) => {
+  const value = joinedValueAt(text, word, at)
+  return value === undefined ? undefined : { ...value, prose: true }
+}
 // -u and -U (the proxy), also after short flags that take no value (`-sSu`).
 const CURL_USER = /^-[sSLkvifgGIOJN46#]*[uU]/
 const CURL_USER_LONG = /^--(?:proxy-)?user(?:=|$)/
@@ -43,7 +54,7 @@ function takes(tool: string, sub: string, raw: string): Take | undefined {
   if (tool === "sshpass") return raw === "-p" ? { read: asIs, at: NEXT } : raw.startsWith("-p") ? { read: asIs, at: 2 } : undefined
   if (tool === "docker") {
     if (sub !== "login") return undefined
-    if (raw === "-p" || raw === "--password") return { read: asIs, at: NEXT }
+    if (raw === "-p" || raw === "--password") return { read: maybeProse, at: NEXT }
     if (raw.startsWith("--password=")) return { read: asIs, at: 11 }
     return raw.startsWith("-p") ? { read: asIs, at: raw.charAt(2) === "=" ? 3 : 2 } : undefined
   }
@@ -75,7 +86,7 @@ function readArgument(text: string, tool: string, reading: Reading, word: Word, 
   const { pending } = reading
   reading.pending = undefined
   // WHY also a word that starts with a hyphen: the tools take the next word whatever it is, so `sshpass -p -x9...` is a password.
-  if (pending !== undefined) return pending(text, valueAt(text, word, word.start))
+  if (pending !== undefined) return pending(text, word, word.start)
   const take = takes(tool, reading.sub, raw)
   if (take === undefined) {
     if (!raw.startsWith("-") && reading.sub === "" && !reading.afterFlag) {
@@ -87,7 +98,7 @@ function readArgument(text: string, tool: string, reading: Reading, word: Word, 
     return undefined
   }
   reading.afterFlag = false
-  if (take.at !== NEXT) return take.read(text, valueAt(text, word, word.start + take.at))
+  if (take.at !== NEXT) return take.read(text, word, word.start + take.at)
   reading.pending = take.read
   return undefined
 }

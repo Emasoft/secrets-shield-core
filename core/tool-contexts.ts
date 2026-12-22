@@ -2,11 +2,11 @@
 // WHY it only says where a candidate stands and patterns.ts (toolContextHides) decides: the name and value gates live there, so this file does not import them and there is no cycle.
 // Each scan reads one character class and never goes back, so the cost is linear.
 
-import { readWord, runEnd, skipBlanks, startsWord, valueAt } from "./shell-words"
+import { readWord, runEnd, skipBlanks, startsWord, valueAt, type Span } from "./shell-words"
 import { toolPasswords } from "./tool-commands"
 
 /** One value: text[start, end), with the quote around it. `name`: the option or parameter it belongs to, when it has one. `sure`: the context alone says it is a password, so its shape is not judged. */
-export type ToolValue = { start: number; end: number; quote: string; name?: string; sure: boolean }
+export type ToolValue = Span & { name?: string; sure: boolean }
 
 const CONFIG_SET = /config(?:ure)?[ \t]+set(?=[ \t])/g
 /** `aws configure set aws_secret_access_key <v>`, `npm config set //host/:_authToken <v>`, `npm config set name=<v>`. */

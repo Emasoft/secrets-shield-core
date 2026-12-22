@@ -172,7 +172,8 @@ test("options: a released value and a label are left out only when asked, and co
 })
 
 test('options: skipLabels keeps a value that is not a plain label', () => {
-  for (const value of [PLAIN, j('hunter2', 'secret'), j('aBcDe', 'FgHiJ'), j('letters', 'only', 'but', 'much', 'too', 'long')]) {
+  // The last two have the shape of a Google app password and of a diceware passphrase: letters only, and secrets.
+  for (const value of [PLAIN, j('hunter2', 'secret'), j('aBcDe', 'FgHiJ'), 'qzvk '.repeat(4).trim(), j('quartz-', 'lantern-', 'orchid')]) {
     expect(buildKnownIndex([{ uuid: U1, kind: 'assignment', value }], { skipLabels: true }).skipped).toBe(0)
   }
 })

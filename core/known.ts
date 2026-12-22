@@ -16,12 +16,14 @@ export const MIN_KNOWN_LENGTH = 8
 /**
  * What to leave out of the index; both are off by default (TRDD-Q1TE8HH4, secrets-shield-core#19; owner, 2026-12-22: a stored string is a hint, not a verdict).
  * `isReleased`: true for a row whose value an agent released (scan/release.ts). WHY a function: a release counts for one file, so only the caller knows which file the text is, and this module reads no vault.
- * `skipLabels`: leave out a value that reads as a word or a label (`password`, `client-secret`). WHY opt-in: a weak password made only of letters looks the same and is then left visible.
+ * `skipLabels`: leave out a value made only of the words in LABEL_WORD (`password`, `client-secret`). WHY opt-in: a password that is one of those words is then left visible.
  */
 export type KnownOptions = { readonly isReleased?: (secret: KnownSecret) => boolean; readonly skipLabels?: boolean }
 
-/** Letters joined by `_`, `-`, a dot or a space, under 24 characters and in one case or with one leading capital per word: a name or a label, not a random value. */
-const isLabel = (value: string): boolean => value.length < 24 && value.split(/[-_. ]/).every((word) => /^(?:[A-Z]?[a-z]+|[A-Z]+)$/.test(word))
+// WHY a fixed list and not "looks like words": a Google app password is sixteen letters written in groups of four, and would pass any test of shape.
+const LABEL_WORD = /^(?:access|account|admin|api|app|auth|bearer|client|config|credentials?|default|dev|dummy|example|key|login|my|name|none|null|pass|passphrase|passwd|passwords?|placeholder|private|prod|public|refresh|secrets?|service|session|sign|signing|staging|storage|test|tokens?|type|undefined|unknown|user|username|value|your)$/i
+/** A value made only of words that name a secret or stand in for one, joined by `_`, `-`, a dot or a space: `password`, `client-secret`, `your_api_key`. */
+const isLabel = (value: string): boolean => value.split(/[-_. ]/).every((word) => LABEL_WORD.test(word))
 
 /** A fixed-text error: its message never holds a value. */
 export class KnownIndexError extends Error {

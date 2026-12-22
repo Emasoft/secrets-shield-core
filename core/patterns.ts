@@ -962,11 +962,12 @@ function toolContextHides(text: string, value: ToolValue): boolean {
     return !PAGE_NAME.test(snakeName(name)) && inlineHides(name, content, value.quote.length > 0, text.charAt(value.end), false)
   }
   const rest = content.replace(MARKS, '')
-  // Prose about a command (`docker login -p with a literal credential`): found on 247 MB of real files, where it was every false hit of this pass.
-  if (value.quote === '' && /^(?:the|and|but|with|without|for|from|into|are|was|when|then|which|that|this|not|option|options|argument|arguments|flag|flags|parameter|switch|value|reads|takes|asks|prompts)$/i.test(rest)) return false
+  // Prose about a command (`docker login -p with a literal credential`): every false hit among the places read on 247 MB of real files.
+  if (value.prose === true && value.quote === '' && /^(?:the|and|but|with|without|for|from|into|are|was|when|then|which|that|this|not|option|options|argument|arguments|flag|flags|parameter|switch|value|reads|takes|asks|prompts)$/i.test(rest)) return false
   // `"mysql -p"+pw+" db"` and `"mysql -p".$pw." db"`: the joined code between two quoted pieces, written without blanks.
   if (/^[+.].*[+.]$/.test(rest)) return false
-  return rest.length >= 3 && !/^[\s${%<]|\s$/.test(rest) && !PLACEHOLDER.test(rest) && !alreadyMasked(rest)
+  // A value of several quoted pieces starts with its quote.
+  return rest.length >= 3 && !/^\\*["'`]?[\s${%<]|\s$/.test(rest) && !PLACEHOLDER.test(rest) && !alreadyMasked(rest)
 }
 
 /** The passwords given to command-line tools, in netrc entries, to `config set` and in URL queries (TRDD-ZY42VOQ1, secrets-shield-core#7). */

@@ -124,6 +124,36 @@ describe("a password given to a command-line tool is hidden", () => {
     stays("run(\x22mysql -uroot -p\x22+password1+\x22 app\x22)")
     stays("exec(\x22sshpass -p \x22.$password1.\x22 ssh host\x22)")
     stays("fires on docker login -p with a literal credential")
+    hides(v => `sshpass -p ${v} ssh host`, "with")
+  })
+
+  test("a password quoted on its own, after the user or in pieces", () => {
+    for (const q of ["\x27", "\x22"]) {
+      hides(v => `curl -u admin:${q}${v}${q} https://h.example`)
+      hides(v => `curl -u ${q}admin${q}:${q}${v}${q} https://h.example`)
+      hides(v => `curl --user=admin:${q}${v}${q} https://h.example`)
+      hides(v => `openssl rsa -in k.pem -passin pass:${q}${v}${q}`)
+      hides(v => `mysql -uroot --password=${q}${v}${q} app`)
+      hides(v => `docker login -u me --password=${q}${v}${q} h.example`)
+    }
+    for (const command of ["curl -u admin:pa\x27ss\x27word9 https://h.example", "sshpass -p pa\x27ss\x27word9 ssh host", "sshpass -p \x27pass\x27word9 ssh host", "curl -u \x22admin:pass\x22word9 https://h.example", "mysql -uroot -ppa\x22ss\x22word9 app"]) {
+      const out = redact(command).text
+      expect(out).toContain(M)
+      expect(/pa|ss\x27|ss\x22|word9/.test(out.replace(M, "").replace("sshpass", ""))).toBe(false)
+    }
+  })
+
+  test("the string around the command is not part of the password: serialized JSON stays valid", () => {
+    for (const command of [`cd a && sshpass -p ${pw} ssh h`, `cd a && sshpass -p ${pw}`, `x; curl -u admin:${pw}`, `x; curl -u \x27admin\x27:\x27${pw}\x27`, `x; curl -u admin`, `x; docker login -u me -p "${pw}"`]) {
+      for (const value of [{ c: command, d: "x:y", e: ["z"] }, [command, "k:v"], { a: { c: command }, b: 1 }]) {
+        const line = JSON.stringify(value)
+        for (const out of [redact(line).text, redactJsonLine(line).text]) {
+          expect(out).not.toContain(pw)
+          expect(JSON.stringify(JSON.parse(out)).replaceAll(M, pw)).toBe(line)
+        }
+      }
+    }
+    stays("run(\x27curl -u admin\x27, {a: \x27b\x27})")
     stays("docker login quay.io with a literal --password argument (not an environment variable)")
     hides(v => `docker login -u me -p "${v}" registry.example.com`, "with")
     hides(v => `x=$(curl -u admin:${v} https://h.example)`)
