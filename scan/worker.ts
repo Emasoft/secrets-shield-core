@@ -7,6 +7,7 @@
 //   {"t":"lines","hits":[[kind,line,count],...]} the per-line result of a file whose whole-file result holds a hit; with "redact" the job goes on:
 //   {"t":"redact","outcome":"written","values":n,"residual":{kind:count},"homeRewrites":n,"rounds":n}  the file was replaced; n values are in the vault; residual holds the kinds and counts the passes still find between the markers of the new text after the last round (empty when none); homeRewrites counts the home paths rewritten last (not vaulted); rounds is how many redaction rounds ran (1 to 3)
 //   {"t":"redact","outcome":"skip","reason":<write skip reason>}   the file was left as it was
+//   {"t":"redact","outcome":"released","released":n}  the only values found are released for this file (release.ts): nothing to write; a written reply carries "released":n too when n places were left for that reason
 //   {"t":"redact","outcome":"vault-error","message":<fixed text>}  the vault failed: the file was left as it was and the run ends with exit 2
 // A .jsonl or .ndjson file is counted and redacted JSON-aware (jsonl.ts, spec R6): its per-line hits come from the same walk as its whole-file hits, and a file whose JSON line could not be hidden without breaking it (or whose rewrite would leave a line that parsed before unparseable) is skipped as json-broken.
 // With "redact" the redaction runs HERE and the values never leave this process: not on stdout, not on stderr, not in a message.
@@ -20,7 +21,7 @@ import { basename, dirname, sep } from 'node:path'
 import { addHits, countOf, mapJsonLineStrings, type Hits } from '../core/patterns.ts'
 import { isPass, redactAll, type Pass } from '../core/pipeline.ts'
 import { BINARY_PROBE_BYTES } from './fileset.ts'
-import { finalText, finalTextAligned, HOME_KIND, HOME_ONLY, markerFreeHits, planRedaction, residualHits, restoreCheck, sweepPlan, vaultEntries, withoutHome, type Plan, type RedactJob, type RedactReply, type WriteSkipReason } from './redact.ts'
+import { dropReleased, finalText, finalTextAligned, HOME_KIND, HOME_ONLY, markerFreeHits, planRedaction, residualHits, restoreCheck, stretchHits, sweepPlan, vaultEntries, withoutHome, type Plan, type RedactJob, type RedactReply, type WriteSkipReason } from './redact.ts'
 import { brokenLines, isJsonlPath, jsonlHits, newNonce, parses, planJsonl, skipReasonOf, type JsonlStats, type LineHit } from './jsonl.ts'
 import type { Vault, VaultEntry } from './vault.ts'
 import { checkWriteTarget, gitOperation, writeAtomic } from './writeguard.ts'
@@ -101,7 +102,14 @@ async function redactFile(path: string, data: Buffer, before: BigIntStats, text:
     // WHY rounds: one run over the text can leave a copy that no rule matched in that call (two assignments on one line: the first hides, the second is left). Each round plans again on the final text of the round before (its markers are cut out like old markers), sweeps, assigns a uuid to each new value, builds the next final text and checks its restore against the text of the round before; the file is written once, after the last round. At most MAX_ROUNDS: what is still found after the last round is reported as residual.
     // WHY the uuids are planned here and the vault is not written (TRDD-JYZAL6HW): a value keeps one uuid across rounds (the row of an earlier run when the vault has one for this file and value, a fresh one otherwise), and the vault rows are committed once, after the last check of the file (below). The restore check of a round reads the planned values, not rows; no step looks a marker up in the vault between rounds, and a marker already in the file is only copied as text.
     let current = text
-    let round: Plan = plan
+    // The values an agent released for this file (release.ts) stay in it: see dropReleased. Asked only for a value a plan names, so a file whose only hits are home paths still never opens the vault.
+    const isReleased = (value: string): boolean => {
+      vault ??= openVault()
+      return vault.isReleased(real, value)
+    }
+    const kept = dropReleased(plan, isReleased)
+    let released = kept.dropped
+    let round: Plan = kept.plan
     let rounds = 0
     let final = text
     let residual: Hits = {}
@@ -141,21 +149,30 @@ async function redactFile(path: string, data: Buffer, before: BigIntStats, text:
       }
       // WHY the re-scan does not stop the write: the restore check passed, so the file loses nothing, and a residual hit is reported (kinds and counts) for the run to count and exit 1 on, never silently dropped.
       let next: Plan | null
+      let noPlan: WriteSkipReason = 'align-error'
       if (jsonl === null) {
         residual = residualHits(final, homes, markers)
-        if (countOf(residual) === 0 || rounds === MAX_ROUNDS) break
+        if (countOf(residual) === 0) break
         next = planRedaction(final, homes, markers).plan
-        if (next === null) return skipReply('align-error')
       } else {
         // WHY planJsonl is the re-scan and the next plan in one walk: its hits are the JSON-aware count of the final text (never residualHits, which reads a JSON line as plain text), and its plan is the next round.
         const planned = planJsonl(final, homes, markers, newNonce(final))
         residual = planned.hits
-        if (countOf(residual) === 0 || rounds === MAX_ROUNDS) break
+        if (countOf(residual) === 0) break
         next = planned.plan
-        if (next === null) return skipReply(skipReasonOf(planned.stats.causes))
+        noPlan = skipReasonOf(planned.stats.causes)
       }
+      // WHY the residual is counted again from the plan when a released value is in it: the re-scan finds every released value in the final text, and those are left there on purpose. Without this a file with a released value would run every round and report a residual (exit 1) on every run.
+      const left = next === null ? null : dropReleased(next, isReleased)
+      if (left !== null && left.dropped > 0) {
+        released = Math.max(released, left.dropped)
+        residual = stretchHits(left.plan)
+        if (countOf(residual) === 0) break
+      }
+      if (rounds === MAX_ROUNDS) break
+      if (left === null) return skipReply(noPlan)
       current = final
-      round = next
+      round = left.plan
     }
     // WHY the home pass runs here, last, on the final text, after the sweep, the re-scan and the restore check: its rewrites (/Users/x becomes ~) are neither vaulted nor restorable, and rewriting home paths in configs, scripts and virtualenvs changes what they point to, so it is opt-in (--passes home, spec R1). It runs before the vault commit, so a skip here leaves no row.
     let out = final
@@ -170,7 +187,8 @@ async function redactFile(path: string, data: Buffer, before: BigIntStats, text:
       if (broken !== 0) return skipReply(broken < 0 ? 'align-error' : 'json-broken')
     }
     // Nothing to vault and nothing to rewrite: the hits the walker counted cannot be explained, so the file is left alone.
-    if (planned.size === 0 && homeRewrites === 0) return skipReply('align-error')
+    // Released values explain them when there are any: the file is as it should be, so it is not a skip.
+    if (planned.size === 0 && homeRewrites === 0) return released > 0 ? { t: 'redact', outcome: 'released', released } : skipReply('align-error')
     // WHY the target is checked again here and not only when the walker listed the file, and after the home pass: see writeguard.ts.
     const target = checkWriteTarget(path, job.root)
     if (target !== 'ok') return skipReply(target)
@@ -184,7 +202,7 @@ async function redactFile(path: string, data: Buffer, before: BigIntStats, text:
       if (!vault.insertPlanned(real, rows, [...planned.values()].map((row) => row.uuid))) return skipReply('vault-conflict')
     }
     const written = writeAtomic(real, Buffer.from(out, 'utf8'), before)
-    return written === 'written' ? { t: 'redact', outcome: 'written', values: planned.size, residual, homeRewrites, rounds } : skipReply(written)
+    return written === 'written' ? { t: 'redact', outcome: 'written', values: planned.size, residual, homeRewrites, rounds, ...(released > 0 ? { released } : {}) } : skipReply(written)
   } catch (error) {
     if (error instanceof VaultError) return { t: 'redact', outcome: 'vault-error', message: error.message }
     throw error

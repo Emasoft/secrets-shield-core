@@ -20,7 +20,8 @@ export type WriteSkipReason = (typeof WRITE_SKIP_REASONS)[number]
 export type RedactJob = { minAgeMs: number; root: string }
 
 // The worker's last reply for a file with findings when the job asks for redact (the protocol is in worker.ts): written (with the kinds and counts of what the re-scan of the final text still found, never any text), left as it was and why, or a vault failure (fixed text) that ends the run.
-export type RedactReply = { t: 'redact'; outcome: 'written'; values: number; residual: Hits; homeRewrites: number; rounds: number } | { t: 'redact'; outcome: 'skip'; reason: WriteSkipReason } | { t: 'redact'; outcome: 'vault-error'; message: string }
+// `released` is how many places of the file were left as they are because an agent released their value for this file (release.ts); it is there only when it is above 0. The outcome released is a file with nothing else to hide: it was not written.
+export type RedactReply = { t: 'redact'; outcome: 'written'; values: number; residual: Hits; homeRewrites: number; rounds: number; released?: number } | { t: 'redact'; outcome: 'released'; released: number } | { t: 'redact'; outcome: 'skip'; reason: WriteSkipReason } | { t: 'redact'; outcome: 'vault-error'; message: string }
 
 
 /** One thing the alignment found in a text: text kept as it is, or the exact stretch that one core marker (or a run of touching ones) replaced, with the kind of the first marker. */
@@ -141,6 +142,36 @@ export function planRedaction(text: string, homes: readonly string[], passes: Re
     }
   }
   return { hits, plan: ok ? { parts, stretches } : null }
+}
+
+/**
+ * The plan without the stretches whose value was released for this file (release.ts, TRDD-Q1TE8HH4): each becomes literal text again, every other stretch stays. `dropped` is how many were left as they are. The same plan is returned when none is released.
+ * WHY here, on the plan and before the sweep: the plan is the one place both kinds of file (plain and JSONL) name each value they would hide, so a released value is then neither swept, nor given a uuid, nor vaulted, and the other findings of the file go on unchanged.
+ * WHY the whole value must match: a stretch that holds more than the released value (a run of touching markers) is another value and stays hidden. For the same reason the sweep may still hide a copy of ANOTHER value that lies inside a released one: when in doubt a text is hidden.
+ */
+export function dropReleased(plan: Plan, isReleased: (value: string) => boolean): { plan: Plan; dropped: number } {
+  const verdicts = new Map<string, boolean>()
+  const stretches: Stretch[] = []
+  // For each stretch of the plan its index in the new list, or -1 for a released one.
+  const slot = plan.stretches.map((stretch) => {
+    let released = verdicts.get(stretch.value)
+    if (released === undefined) {
+      released = isReleased(stretch.value)
+      verdicts.set(stretch.value, released)
+    }
+    return released ? -1 : stretches.push(stretch) - 1
+  })
+  const dropped = plan.stretches.length - stretches.length
+  if (dropped === 0) return { plan, dropped }
+  const parts = plan.parts.map((part): Part => (part.t !== 'new' ? part : slot[part.stretch] < 0 ? { t: 'lit', text: plan.stretches[part.stretch].value } : { t: 'new', stretch: slot[part.stretch] }))
+  return { plan: { parts, stretches }, dropped }
+}
+
+/** The hits of a plan by kind, one per stretch. Used for the residual of a file with released values: the hits of the passes count those too and cannot be told apart by value. */
+export function stretchHits(plan: Plan): Hits {
+  const hits: Hits = {}
+  for (const stretch of plan.stretches) addHits(hits, { [stretch.kind]: 1 })
+  return hits
 }
 
 /**

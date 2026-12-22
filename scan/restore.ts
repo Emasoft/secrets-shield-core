@@ -56,7 +56,7 @@ function parseArgs(argv: string[]): Options {
   return { anyOrigin, maxLargeMb, target }
 }
 
-interface Totals {
+export interface Totals {
   filesWithMarkers: number
   filesRestored: number
   markersRestored: number
@@ -68,11 +68,21 @@ interface Totals {
   skipped: Record<string, number>
 }
 
-interface Context {
+export const newTotals = (): Totals => ({ filesWithMarkers: 0, filesRestored: 0, markersRestored: 0, markersMovedRestored: 0, markersLeft: 0, typeMismatch: 0, skippedWithMarkers: 0, skipped: {} })
+
+export interface Context {
   vault: Vault
   root: string
   anyOrigin: boolean
   totals: Totals
+  /** Where a record goes: stdout for this command, nowhere for release.ts. */
+  emit: (record: Record<string, unknown>) => void
+  /** release.ts only: restore the markers of this id and leave every other marker. */
+  onlyUuid?: string
+  /** release.ts only: run every guard and count what would be restored, write nothing. */
+  dryRun?: boolean
+  /** release.ts only: gets the absolute path of each file that was written. */
+  restoredPaths?: string[]
 }
 
 function emit(record: Record<string, unknown>): void {
@@ -136,7 +146,7 @@ function readWithStat(abs: string): { state: 'binary' } | { state: 'changed'; da
 }
 
 function restoreFile(ctx: Context, abs: string, rel: string): void {
-  const { vault, totals } = ctx
+  const { vault, totals, emit } = ctx
   const skip = (reason: string, withMarkers: boolean): void => {
     totals.skipped[reason] = (totals.skipped[reason] ?? 0) + 1
     if (withMarkers) totals.skippedWithMarkers++
@@ -151,7 +161,7 @@ function restoreFile(ctx: Context, abs: string, rel: string): void {
     return
   }
   const { data, before } = read
-  if (!data.includes(MARKER_PREFIX)) return
+  if (!data.includes(MARKER_PREFIX) || (ctx.onlyUuid !== undefined && !data.includes(ctx.onlyUuid))) return
   let text: string
   try {
     text = decoder.decode(data)
@@ -169,8 +179,10 @@ function restoreFile(ctx: Context, abs: string, rel: string): void {
     emit({ type: 'left', path: rel, uuid, reason })
   }
   for (const m of text.matchAll(new RegExp(SHIELD_MARKER, 'g'))) {
-    found++
     const uuid = m[2]
+    // Another id is not the business of a release: its marker stays as text, not counted and not reported.
+    if (ctx.onlyUuid !== undefined && uuid !== ctx.onlyUuid) continue
+    found++
     const row = vault.byUuid(uuid)
     if (row === null) {
       left(uuid, 'unknown')
@@ -204,13 +216,45 @@ function restoreFile(ctx: Context, abs: string, rel: string): void {
   if (operation === 'failed') return skip('git-check-failed', true)
   const target = checkWriteTarget(abs, ctx.root)
   if (target !== 'ok') return skip(target, true)
+  if (ctx.dryRun === true) {
+    totals.filesRestored++
+    totals.markersRestored += restored
+    return
+  }
   const written = writeAtomic(abs, Buffer.from(out, 'utf8'), before)
   if (written !== 'written') return skip(written === 'changed-during-redact' ? 'changed-during-restore' : 'write-error', true)
+  ctx.restoredPaths?.push(abs)
   totals.filesRestored++
   totals.markersRestored += restored
   totals.markersMovedRestored += moved
   totals.typeMismatch += mismatches.length
   for (const uuid of mismatches) emit({ type: 'note', path: rel, uuid, reason: 'type-mismatch' })
+}
+
+/** Restores every file under `real` (or that one file), the shared part of this command and of release.ts. ctx.root is the folder itself, or the parent of a file. Returns what the walk did not read; ctx.totals holds the rest. */
+export async function restoreUnder(ctx: Context, real: string, isDir: boolean, maxBytes: number, vaultReal: string): Promise<SetStats> {
+  const { root, totals } = ctx
+  // WHY both limits are the same: a text file over --max-large-mb is lane too-large (not read, the run is incomplete) and a binary one a binary skip; there is no large lane in a restore.
+  const setOptions: SetOptions = { root, all: true, maxBytes, exclude: new Set<string>(), largeBytes: maxBytes }
+  const stats = newStats()
+  const source: AsyncIterable<FileItem> = isDir
+    ? walkFiles(setOptions, stats)
+    : (async function* () {
+        const item = singleFile(real, root, maxBytes, stats)
+        if (item !== null) yield item
+      })()
+  // WHY one file at a time: restore is rare and run by a person, and a whole-root restore reads the whole tree; the walker is lazy, so no file is held while the next is listed.
+  for await (const item of source) {
+    // Never read or written (spec R7): the content of a .git folder (and a .git pointer file) and the vault folder itself.
+    if (item.abs.split(sep).includes('.git') || item.abs === vaultReal || item.abs.startsWith(vaultReal + sep)) continue
+    if (item.lane === 'too-large') {
+      totals.skipped['too-large'] = (totals.skipped['too-large'] ?? 0) + 1
+      ctx.emit({ type: 'skip', path: item.rel, reason: 'too-large' })
+      continue
+    }
+    restoreFile(ctx, item.abs, item.rel)
+  }
+  return stats
 }
 
 async function run(opts: Options): Promise<void> {
@@ -242,28 +286,9 @@ async function run(opts: Options): Promise<void> {
   // A folder is its own root; for a file the root of the write guard is its parent folder, and only that file is restored.
   const root = isDir ? real : dirname(real)
   const maxBytes = Math.floor(opts.maxLargeMb * 1024 * 1024)
-  // WHY both limits are the same: a text file over --max-large-mb is lane too-large (not read, the run is incomplete) and a binary one a binary skip; there is no large lane in a restore.
-  const setOptions: SetOptions = { root, all: true, maxBytes, exclude: new Set<string>(), largeBytes: maxBytes }
-  const stats = newStats()
-  const source: AsyncIterable<FileItem> = isDir
-    ? walkFiles(setOptions, stats)
-    : (async function* () {
-        const item = singleFile(real, root, maxBytes, stats)
-        if (item !== null) yield item
-      })()
-  const totals: Totals = { filesWithMarkers: 0, filesRestored: 0, markersRestored: 0, markersMovedRestored: 0, markersLeft: 0, typeMismatch: 0, skippedWithMarkers: 0, skipped: {} }
-  const ctx: Context = { vault, root, anyOrigin: opts.anyOrigin, totals }
-  // WHY one file at a time: restore is rare and run by a person, and a whole-root restore reads the whole tree; the walker is lazy, so no file is held while the next is listed.
-  for await (const item of source) {
-    // Never read or written (spec R7): the content of a .git folder (and a .git pointer file) and the vault folder itself.
-    if (item.abs.split(sep).includes('.git') || item.abs === vaultReal || item.abs.startsWith(vaultReal + sep)) continue
-    if (item.lane === 'too-large') {
-      totals.skipped['too-large'] = (totals.skipped['too-large'] ?? 0) + 1
-      emit({ type: 'skip', path: item.rel, reason: 'too-large' })
-      continue
-    }
-    restoreFile(ctx, item.abs, item.rel)
-  }
+  const totals = newTotals()
+  const ctx: Context = { vault, root, anyOrigin: opts.anyOrigin, totals, emit }
+  const stats = await restoreUnder(ctx, real, isDir, maxBytes, vaultReal)
   vault.close()
   for (const record of stats.skipRecords) emit({ type: 'skip', path: record.path, reason: record.reason })
   const skipped: Record<string, number> = {}

@@ -1,12 +1,12 @@
 // secrets-shield vault, increment 3 step 3a-1 (TRDD-BAQB9SYO; vault design TRDD-QM8YRCZ5): every redacted value is kept in plain text in one SQLite file, keyed by the uuid that goes into the redaction marker.
 // Library: openVault() -> { lookupOrInsert(origin, entries), lookup(origin, entries), insertPlanned(origin, entries, uuids), byUuid(uuid), list(), remove(uuid), close() }. The caller (the redact step) plans the uuids with lookup(), runs every check of the file, then commits all rows of the file with insertPlanned() and only then replaces the file; a skipped file leaves no row (TRDD-JYZAL6HW).
 // CLI (human and agent safe, never prints a value): bun vault.ts list  (TAB-separated, one row per line: uuid, type, origin, first_seen, last_seen, count) · bun vault.ts delete <uuid>  (exit 0 deleted, 1 not found, 2 error such as a busy WAL checkpoint; after exit 0 the deleted row's value is in neither vault.db nor vault.db-wal; values removed by earlier versions may remain).
-// There is no restore command here: restore.ts (step 3a-4) is human-only and is the only reader of a value besides byUuid().
+// There is no restore command here: restore.ts (step 3a-4) is human-only, release.ts (TRDD-Q1TE8HH4) is for agents and undoes a false positive; both read a value through byUuid(). The table released holds the values that release.ts freed, as a file path and a hash: release(), isReleased(), listReleased(), forgetReleased().
 // A value never reaches argv, stdout, stderr or an error message: every error is fixed text (plus a SQLITE_* code, which is fixed text of SQLite itself).
 // Exit: 0 ok · 1 delete found no such row · 2 usage or fatal error.
 
 import { spawnSync } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, realpathSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path'
@@ -18,7 +18,7 @@ export const VAULT_FILE = 'vault.db'
 const BUSY_TIMEOUT_MS = 10_000
 // WHY a constant: CPV v5.23.1's skill audit flagged the template literal passed to db.exec() here as command injection (CRITICAL). The only variable part is the numeric constant BUSY_TIMEOUT_MS, so no input reaches the statement; building the text once outside the call satisfies the audit without suppressing it.
 const BUSY_TIMEOUT_PRAGMA = `PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
 export type Encoding = 'raw'
 
@@ -43,6 +43,13 @@ export interface VaultRow extends VaultMeta {
   value: string
 }
 
+// One release: this value (known by its hash only) is left as it is in this file.
+export interface ReleasedRow {
+  origin: string
+  value_sha256: string
+  released_at: string
+  reason: string
+}
 // A fixed-text error: its message is shown to the user and never holds a value or SQLite's own message.
 export class VaultError extends Error {
   override name = 'VaultError'
@@ -136,6 +143,14 @@ export interface Vault {
   byUuid(uuid: string): VaultRow | null
   list(): VaultMeta[]
   remove(uuid: string): boolean
+  // How many other rows hold the same value as this row (0 for an unknown uuid). The value never leaves the database.
+  othersWithSameValue(uuid: string): number
+  // Records, in one transaction, that this value is not a secret in each of these files. A repeat renews the date and the reason.
+  release(origins: readonly string[], value: string, reason: string): void
+  isReleased(origin: string, value: string): boolean
+  listReleased(): ReleasedRow[]
+  // Removes one release, named by its path and hash (as listReleased gives them); false when there is none.
+  forgetReleased(origin: string, sha256: string): boolean
   close(): void
 }
 
@@ -143,6 +158,7 @@ export function openVault(): Vault {
   const dir = resolveVaultDir()
   const file = join(dir, VAULT_FILE)
   let db: Database | undefined
+  let hasReleased = true
   try {
     // WHY no explicit mode: the owner dropped the restricted 0700 and 0600 modes on 2026-11-16 (card QM8YRCZ5). The vault must work unattended and local protection is impossible, so the folder takes the umask default (0777 minus the umask) and vault.db takes SQLite's default creation mode (0644 minus the umask).
     mkdirSync(dir, { recursive: true })
@@ -173,12 +189,28 @@ export function openVault(): Vault {
       UNIQUE (origin, value, encoding)
     )`),
     )
+    // WHY a table of its own (owner, 2026-12-22, TRDD-Q1TE8HH4) and not a column of secrets: a release must outlive the row it frees, and the secrets table is shared by several projects and stays as it is. It holds the file path and a hash, never the value.
+    // WHY a read-only failure is not fatal: a vault file that cannot be written could be opened before this table existed (a restore only reads it), and it must stay so. A missing table then reads as nothing released. An existing table makes this statement a no-op, so it does not fail.
+    try {
+      retryBusy(() =>
+        opened.exec(`CREATE TABLE IF NOT EXISTS released (
+      origin TEXT NOT NULL,
+      value_sha256 TEXT NOT NULL,
+      released_at TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      UNIQUE (origin, value_sha256)
+    )`),
+      )
+    } catch (error) {
+      if (!String((error as { code?: unknown } | null)?.code).startsWith('SQLITE_READONLY')) throw error
+      hasReleased = false
+    }
   } catch (error) {
     db?.close()
     if (error instanceof VaultError) throw error
     throw new VaultError(`the vault could not be opened${sqliteCode(error)}`)
   }
-  return wrap(db)
+  return wrap(db, hasReleased)
 }
 
 // WHY a class of its own and not a VaultError: insertPlanned turns it into `false` (the worker skips the file), while every other failure of the transaction is a VaultError that ends the run. It carries no text, so no value can travel in it.
@@ -194,7 +226,12 @@ function checkEntries(origin: string, entries: readonly VaultEntry[]): void {
   }
 }
 
-function wrap(db: Database): Vault {
+// The form a released value is stored and compared in: the released table never holds the value itself.
+function valueSha256(value: string): string {
+  return createHash('sha256').update(value, 'utf8').digest('hex')
+}
+
+function wrap(db: Database, hasReleased: boolean): Vault {
   // WHY ON CONFLICT DO UPDATE ... RETURNING and not INSERT OR IGNORE then SELECT: one statement per entry that is atomic against another worker and returns the uuid of the row that exists, new or old. The uuid given for a repeat is discarded. type is not updated on a repeat: the row keeps the kind it was first vaulted with.
   const upsert = db.prepare(
     `INSERT INTO secrets (uuid, type, origin, value, encoding, first_seen, last_seen, count) VALUES (?, ?, ?, ?, ?, ?, ?, 1)
@@ -208,6 +245,17 @@ function wrap(db: Database): Vault {
   const selectAll = db.prepare(`SELECT ${meta} FROM secrets ORDER BY first_seen, uuid`)
   const deleteOne = db.prepare('DELETE FROM secrets WHERE uuid = ?')
   const checkpointWal = db.prepare('PRAGMA wal_checkpoint(TRUNCATE)')
+  // WHY a join on the uuid and not a query by value: the caller gets the number without holding or passing the value.
+  const countSame = db.prepare('SELECT count(*) AS n FROM secrets AS a JOIN secrets AS b ON b.value = a.value AND b.uuid <> a.uuid WHERE a.uuid = ?')
+  // null when the vault is read-only and has no released table (see openVault): nothing is released then.
+  const released = hasReleased
+    ? {
+        put: db.prepare('INSERT INTO released (origin, value_sha256, released_at, reason) VALUES (?, ?, ?, ?) ON CONFLICT (origin, value_sha256) DO UPDATE SET released_at = excluded.released_at, reason = excluded.reason'),
+        has: db.prepare('SELECT 1 FROM released WHERE origin = ? AND value_sha256 = ?'),
+        all: db.prepare('SELECT origin, value_sha256, released_at, reason FROM released ORDER BY released_at, origin, value_sha256'),
+        drop: db.prepare('DELETE FROM released WHERE origin = ? AND value_sha256 = ?'),
+      }
+    : null
 
   return {
     lookupOrInsert(origin, entries) {
@@ -276,9 +324,56 @@ function wrap(db: Database): Vault {
         throw new VaultError(`the vault write failed${sqliteCode(error)}`)
       }
     },
+    othersWithSameValue(uuid) {
+      try {
+        return (countSame.get(uuid) as { n: number }).n
+      } catch (error) {
+        throw new VaultError(`the vault read failed${sqliteCode(error)}`)
+      }
+    },
+    release(origins, value, reason) {
+      if (!origins.every((origin) => isAbsolute(origin))) throw new VaultError('the origin of a vault entry must be an absolute path')
+      if (value === '') throw new VaultError('a vault entry has an empty value')
+      if (released === null) throw new VaultError('the vault is read-only: a release cannot be recorded')
+      const { put } = released
+      const sha256 = valueSha256(value)
+      const now = new Date().toISOString()
+      // WHY the value is cut out of the reason: the reason is free text of the caller and list output shows it, so a caller that quotes the value there would put it back in plain text.
+      const safeReason = reason.replaceAll(value, () => '[value]')
+      const run = db.transaction(() => origins.forEach((origin) => put.run(origin, sha256, now, safeReason)))
+      try {
+        run.immediate()
+      } catch (error) {
+        throw new VaultError(`the vault write failed${sqliteCode(error)}`)
+      }
+    },
+    isReleased(origin, value) {
+      if (released === null) return false
+      try {
+        return released.has.get(origin, valueSha256(value)) !== null
+      } catch (error) {
+        throw new VaultError(`the vault read failed${sqliteCode(error)}`)
+      }
+    },
+    listReleased() {
+      if (released === null) return []
+      try {
+        return released.all.all() as ReleasedRow[]
+      } catch (error) {
+        throw new VaultError(`the vault read failed${sqliteCode(error)}`)
+      }
+    },
+    forgetReleased(origin, sha256) {
+      if (released === null) return false
+      try {
+        return released.drop.run(origin, sha256).changes > 0
+      } catch (error) {
+        throw new VaultError(`the vault write failed${sqliteCode(error)}`)
+      }
+    },
     close() {
       // WHY the statements are finalized first: an open prepared statement keeps the connection open, so SQLite never runs its last-connection checkpoint and the rows stay in vault.db-wal instead of vault.db. Measured 2026-11-18 with a probe: a connection closed after prepared statements left the value in the WAL; the same connection closed after query-only use checkpointed it into vault.db.
-      for (const statement of [upsert, selectOne, selectKey, selectAll, deleteOne, checkpointWal]) statement.finalize()
+      for (const statement of [upsert, selectOne, selectKey, selectAll, deleteOne, checkpointWal, countSame, ...(released === null ? [] : Object.values(released))]) statement.finalize()
       db.close()
     },
   }

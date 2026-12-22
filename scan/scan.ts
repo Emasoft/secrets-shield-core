@@ -6,6 +6,7 @@
 // A .jsonl or .ndjson file is read JSON-aware in both modes (jsonl.ts, spec R6). The summary holds jsonl_lines_not_json, the number of non-blank lines of those files that are not JSON (they are read as text). A finding of kind json-unredactable is a JSON line the shield could not hide without breaking it; with --redact the file is then skipped as json-broken, as it is when the rewrite would leave a line that parsed before unparseable.
 // With --redact the worker sweeps the plan for copies of each redacted value that no pass matched, and runs the passes again over the text between the markers of the new file (redact.ts: sweepPlan, residualHits); while that re-scan finds something it runs another round (at most 3, summary rounds_used_max) and writes once after the last one. The summary then says residual_check "run" and holds the residual total of what is still found after the last round. A residual hit does not stop the write (the restore check passed); it makes the run exit 1.
 // With --redact a text file over --max-file-mb and up to --max-large-mb goes to the large lane (one such file at a time, one dedicated worker; summary large_lane_files); a text file over --max-large-mb is neither scanned nor redacted: a skip record not-scanned-too-large, counted in files_not_scanned, and the run is incomplete (exit 3). A binary file over --max-file-mb stays an ordinary binary skip. The home pass with --redact runs last on the final text and its rewrites are neither vaulted nor restorable (summary home_rewrites); home hits are findings of kind home and never count as findings_not_redacted.
+// With --redact a value released for a file (release.ts) is left in that file and not vaulted; the summary then holds findings_released, the number of places left for that reason.
 // stdout: the summary line and the findings file path, nothing else. stderr: fixed text only. The pass order is the core's (core/pipeline.ts); this file carries none of its own.
 
 import { spawn, spawnSync, type ChildProcessByStdio } from 'node:child_process'
@@ -350,6 +351,7 @@ async function main(): Promise<{ code: number; stdout: string }> {
   let filesRedacted = 0
   let valuesVaulted = 0
   let findingsNotRedacted = 0
+  let findingsReleased = 0
   const writeSkipped = {} as Record<WriteSkipReason, number>
   for (const reason of WRITE_SKIP_REASONS) writeSkipped[reason] = 0
   const writeSkipRecords: Array<{ path: string; reason: WriteSkipReason }> = []
@@ -387,6 +389,9 @@ async function main(): Promise<{ code: number; stdout: string }> {
     if (sumOf(outcome.whole) === 0) return
     const found = sumOf(outcome.whole) - (outcome.whole[HOME_KIND] ?? 0)
     const reply = outcome.kind === 'scanned' ? outcome.redact : null
+    // WHY a released value (release.ts) is counted on its own: the rules still find it, so its finding record and the total stay (nothing is hidden from the report), but it was left on purpose, so it is in findings_released and never in findings_not_redacted, and it does not make the run exit 1. A file skipped before its values are looked up (recent, hardlinked, a git operation and the like) counts all its findings as not redacted, released ones too. A scan without --redact never opens the vault and reports a released value as any other finding.
+    if (reply?.outcome === 'written' || reply?.outcome === 'released') findingsReleased += reply.released ?? 0
+    if (reply?.outcome === 'released') return
     if (reply?.outcome === 'written') {
       filesRedacted++
       valuesVaulted += reply.values
@@ -504,6 +509,8 @@ async function main(): Promise<{ code: number; stdout: string }> {
     jobs: opts.jobs,
     // WHY residual is the total the re-scan found in the files that were written; residual_check says the re-scan ran (it never runs without --redact).
     ...(opts.redact ? { redact: true, min_age_minutes: opts.minAgeMinutes, files_redacted: filesRedacted, values_vaulted: valuesVaulted, findings_not_redacted: findingsNotRedacted, residual: residualTotal, residual_check: 'run', rounds_used_max: roundsUsedMax, files_not_scanned: filesNotScanned, large_lane_files: largeLaneFiles, home_rewrites: homeRewrites } : {}),
+    // Only when above 0, so the summary of a run without a release is the same as before releases existed.
+    ...(findingsReleased > 0 ? { findings_released: findingsReleased } : {}),
   })
   // The findings file is private to its owner (it says where the secrets are) and is renamed into place, so a reader never sees a half-written one.
   writeFileSync(`${realOut}.tmp`, [...rows.map((row) => row.json), summary].join('\n') + '\n', { mode: 0o600 })
