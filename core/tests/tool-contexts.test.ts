@@ -209,14 +209,14 @@ describe("the bounds named in KNOWN-MISSES tool-argument-list", () => {
   })
 
   test("a line end closes the command, real or written in a string, and a password never goes on over lines", () => {
-    for (const text of ["mysql started\nssh -p2222 host", "curl x\nps -u root:adm\nfoo"]) {
+    for (const text of ["mysql started\nssh -p2222 host", "curl x\nps -u root:adm\nfoo", "curl https://h.example/\nps -u root:adm"]) {
       const line = JSON.stringify({ t: text })
       expect(redactJsonLine(line)).toEqual({ text: line, hits: {} })
       stays(line)
     }
     expect(redact(`docker login -p \x27${pw}\nline two stays\nit\x27s fine`).text).toBe(`docker login -p \x27${M}\nline two stays\nit\x27s fine`)
-    // The two characters after a drive letter are a part of a path.
-    hides(v => `run("curl -o C:\\new\\a.txt -u admin:${v}")`)
+    // In a Windows path the same two characters are no line end.
+    for (const file of ["C:\\new\\a.txt", ".\\new\\a.txt", "..\\new", "%TEMP%\\new", "$env:TEMP\\new", "\\\\host\\new\\a", "out\\new\\a.txt", "out\\notes.txt", "\\new\\a.txt"]) hides(v => `run("curl -o ${file} -u admin:${v}")`)
   })
 
   test("a quote that opens the password and never closes hides the rest of the line, up to the end of the string around it", () => {
@@ -282,6 +282,8 @@ describe("the tool-context pass is linear", () => {
     ["nested groups", "$(curl $(a) "],
     ["pieces of one password", "\x27b\x27\x22c\x22"],
     ["escaped blanks", "a\\ b"],
+    ["written line ends in a path", "C:\\nb"],
+    ["quotes that open a password", "\x22a -p \x27b "],
   ]
   for (const [name, unit] of shapes) {
     test(`${name} repeated`, { timeoutMs: 60000 }, () => {

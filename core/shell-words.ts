@@ -78,6 +78,19 @@ function groupEnd(text: string, at: number, to: number): number {
   return -1
 }
 
+// A Windows path before the backslash: it starts with a drive, a dot folder, the home folder or a network name, or ends in a variable or a further folder.
+const PATH_START = /^(?:[^A-Za-z]*[A-Za-z]:|\.{1,2}$|~|\\\\)/
+const PATH_BEFORE = /%$|\$[A-Za-z0-9_:{}]*$|\\\.{0,2}$/
+// A path after it: a further folder or a file extension before the word ends.
+const PATH_REST = /[^\s\x22\x27\x60\x5c]*(?:\.[A-Za-z0-9]{1,5}(?![A-Za-z0-9_])|\\[^nrt\s\x22\x27\x60\x5c])/y
+// How much of the word is read for a path. A bound, because a long word can hold many written line ends.
+const PATH_REACH = 64
+/** Whether the backslash and the n before `next` stand in a Windows path of the word at `start`. WHY unsure means yes: reading on can only hide more, and ending the command there left the password after it visible. */
+function inPath(text: string, start: number, at: number, next: number): boolean {
+  if (PATH_START.test(text.slice(start, Math.min(at, start + PATH_REACH))) || PATH_BEFORE.test(text.slice(Math.max(start, at - PATH_REACH), at))) return true
+  return runEnd(PATH_REST, text, next) > next
+}
+
 /** The shell word that starts at `at`, with the inside of each quoted piece and each group. It ends at whitespace, at the end of the command or at `outer`, the quote the command stands in. With `quotes` false a quote groups nothing; with `serialized` false (the command stands in no string) a quote behind a backslash is an ordinary sign. */
 export function readWord(text: string, at: number, to: number, outer: string, quotes = true, serialized = true): Word {
   const bodies: Array<[number, number]> = []
@@ -103,8 +116,8 @@ export function readWord(text: string, at: number, to: number, outer: string, qu
       if (close !== -1) bodies.push([after + 1, close])
       i = close === -1 ? after + 1 : close + delim.length
     } else if (after > i) {
-      // A written line end of the string around the command ends it. WHY not after a drive letter: in `C:\new\a.txt` the same two characters are a part of a path.
-      if (serialized && (after - i) % 2 === 1 && text.charAt(after) === "n" && !/[A-Za-z]:\\/.test(text.slice(at, i + 1))) break
+      // A written line end of the string around the command ends it, but the same two characters also stand in a Windows path (`C:\new\a.txt`, `.\notes.txt`).
+      if (serialized && (after - i) % 2 === 1 && text.charAt(after) === "n" && !inPath(text, at, i, after + 1)) break
       // An escaped sign or blank belongs to the word, also with the backslash doubled in serialized text. WHY not a blank before a hyphen: in `C:\tmp\ -u a:<v>` the backslash ends a Windows folder and an option follows.
       const escapes = /\s/.test(text.charAt(after)) ? (serialized || (after - i) % 2 === 1) && /^[ \t][^\s-]/.test(text.slice(after, after + 2)) : true
       i = after + (escapes ? 1 : 0)

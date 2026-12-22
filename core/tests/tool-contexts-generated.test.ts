@@ -14,7 +14,7 @@ const shown = (seed: number, count: number, run: (command: string) => string): s
   return words.some((word) => out.includes(word))
 }).map(({ command }) => command).slice(0, 5)
 
-describe("a tool password is hidden however the shell quotes it", () => {
+describe("a tool password is hidden in every quoting style shell-quoting.ts writes", () => {
   for (const seed of [1, 2, 3]) {
     test(`redact, sequence ${seed}`, { timeoutMs: 60000 }, () => {
       expect(shown(seed, 1500, (command) => redact(command).text)).toEqual([])
