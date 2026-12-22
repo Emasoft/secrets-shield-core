@@ -774,31 +774,56 @@ function inlineHides(name: string, value: string, quoted: boolean, next: string,
   return !(isStrongName(name) && !strongValue(value))
 }
 
-/** The position of the first opening bracket in text[from, to), or -1. */
-function nextBracket(text: string, from: number, to: number): number {
-  for (let i = from; i < to; i++) if (text.charAt(i) === "{" || text.charAt(i) === "[") return i
+/** Where the bracket at `at` closes (the position behind it), or -1. A bracket inside a JSON string does not count. */
+function closingBracket(text: string, at: number): number {
+  let depth = 0
+  for (let i = at; i < text.length; i++) {
+    const char = text.charAt(i)
+    if (char === "{" || char === "[") depth++
+    else if (char === "}" || char === "]") {
+      if (--depth === 0) return i + 1
+    } else if (Object.is(char, "\x22")) {
+      for (i++; i < text.length && text.charAt(i) !== "\x22"; i++) if (text.charAt(i) === "\\") i++
+    }
+  }
   return -1
 }
 
-/** Whether `line` is a JSON object or array, or a line of a longer JSON text: a member or an element of a pretty-printed document, or a document with text around it that holds no quote (`12:`, `[INFO] `, a comma after it). */
-function isJsonLine(line: string): boolean {
+/**
+ * The parts of `line` that are JSON: the whole line when it is a document or a member or an element of a pretty-printed one, else each object or array that stands in it, whatever text is around it.
+ * WHY the end is found by matching brackets and not guessed from the line: a prefix (`[INFO] `) and a suffix (` [200]`) can hold brackets too, and each guess missed one. WHY at most 8 brackets that open no document: each
+ * costs a scan of the line, and a line of code can hold thousands.
+ */
+function jsonParts(line: string): Array<[number, number]> {
   const body = line.replace(/,?\s*$/, "")
-  if (isJsonDocument(body) || isJsonDocument(`{${body}}`) || isJsonDocument(`[${body}]`)) return true
-  const first = line.search(/["\x27]/)
-  const last = Math.max(line.lastIndexOf("}"), line.lastIndexOf("]"))
-  if (first === -1 || /["\x27]/.test(line.slice(last))) return false
-  // WHY every bracket before the first quote is tried, and at most 8: the first one can belong to the prefix (`[2026-12-22] {...}`), and a bound keeps the cost of a line with many brackets linear.
-  let at = -1
-  for (let i = 0; i < 8; i++) {
-    at = nextBracket(line, at + 1, first)
-    if (at === -1) return false
-    if (isJsonDocument(line.slice(at, last + 1))) return true
+  if (isJsonDocument(body) || isJsonDocument(`{${body}}`) || isJsonDocument(`[${body}]`)) return [[0, line.length]]
+  const parts: Array<[number, number]> = []
+  let failed = 0
+  const brackets = /[{[]/g
+  for (let match = brackets.exec(line); match !== null && failed < 8; match = brackets.exec(line)) {
+    const end = closingBracket(line, match.index)
+    if (end !== -1 && isJsonDocument(line.slice(match.index, end))) {
+      parts.push([match.index, end])
+      brackets.lastIndex = end
+    } else failed++
   }
-  return false
+  return parts
+}
+
+/** The last of `intervals` (in order) that starts at or before `at`. */
+function lastBefore(intervals: ReadonlyArray<[number, number]>, at: number): [number, number] | undefined {
+  let low = 0
+  let high = intervals.length
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if (intervals[middle]![0] <= at) low = middle + 1
+    else high = middle
+  }
+  return intervals[low - 1]
 }
 
 /**
- * For a value found at [start, end) in `text`: the part of it to hide. On a line that is a JSON document (with `isWhole`, when the whole text is one) a value never goes past the end of the string it starts in, and
+ * For a value found at [start, end) in `text`: the part of it to hide. In a part of a line that is JSON (with `isWhole`, when the whole text is one document) a value never goes past the end of the string it starts in, and
  * between two strings only a number can be one; undefined when nothing is left. In any other text the value comes back as it is.
  * WHY: a string that ends in `API_KEY=` or in an unfinished command closes with a quote that reads as the opening one of a value. The value then took the brackets, or the next string, and the JSON broke: redactJsonLine
  * refused the line, and redactText skipped the pass that reads its decoded strings.
@@ -806,27 +831,25 @@ function isJsonLine(line: string): boolean {
 function withinString(text: string, isWhole: boolean): (start: number, end: number) => [number, number] | undefined {
   let from = 0
   let to = -1
-  let strings: Array<[number, number]> | undefined
+  let parts: Array<[number, number]> = []
+  let strings: Array<[number, number]> = []
   return (start, end) => {
     if (start < from || start > to) {
       from = isWhole ? 0 : text.lastIndexOf("\n", start - 1) + 1
       const next = isWhole ? -1 : text.indexOf("\n", start)
       to = next === -1 ? text.length : next
       const line = text.slice(from, to)
-      strings = isJsonLine(line) ? stringSpans(line) : undefined
+      parts = jsonParts(line)
+      strings = parts.flatMap(([open, close]) => stringSpans(line.slice(open, close)).map(([a, b]): [number, number] => [open + a, open + b]))
     }
-    if (strings === undefined) return [start, end]
-    let low = 0
-    let high = strings.length
-    while (low < high) {
-      const middle = (low + high) >> 1
-      if (from + strings[middle]![0] < start) low = middle + 1
-      else high = middle
-    }
-    // The last string that opens before the value.
-    const inside = strings[low - 1]
-    const close = inside === undefined ? -1 : from + inside[1] - 1
-    if (start <= close) return start < close ? [start, Math.min(end, close)] : undefined
+    const at = start - from
+    const part = lastBefore(parts, at)
+    if (part === undefined || at >= part[1]) return [start, end]
+    // The last string that opens before the value; its closing quote is the bound. WHY without one the value stays whole: only a closing quote misleads the reader, and a password can itself start with JSON (`-p "[]x9..."`).
+    const inside = lastBefore(strings, at - 1)
+    if (inside === undefined || inside[0] < part[0]) return [start, end]
+    const close = inside[1] - 1
+    if (at <= close) return at < close ? [start, Math.min(end, from + close)] : undefined
     return /^-?\d[\d.eE+-]*$/.test(text.slice(start, end)) ? [start, end] : undefined
   }
 }
@@ -1047,7 +1070,9 @@ function toolContextHides(text: string, value: ToolValue): boolean {
   // Prose about a command (`docker login -p with a literal credential`): every false hit among the places read on 247 MB of real files.
   if (value.prose === true && value.quote === '' && /^(?:the|and|but|with|without|for|from|into|are|was|when|then|which|that|this|not|option|options|argument|arguments|flag|flags|parameter|switch|value|reads|takes|asks|prompts)$/i.test(rest)) return false
   // A value of several quoted pieces starts with its quote.
-  return rest.length >= 3 && !/^\\*["'`]?(?:[\s{%<]|\$(?!\\*["']))|\s$/.test(rest) && !CMD_VARIABLE.test(rest) && !PLACEHOLDER.test(rest) && !alreadyMasked(rest)
+  // In single quotes `!NAME!` is no variable: cmd.exe does not group with them, and in a shell it is plain text.
+  const isVariable = value.quote !== "\x27" && CMD_VARIABLE.test(rest)
+  return rest.length >= 3 && !/^\\*["'`]?(?:[\s{%<]|\$(?!\\*["']))|\s$/.test(rest) && !isVariable && !PLACEHOLDER.test(rest) && !alreadyMasked(rest)
 }
 
 /** The passwords given to command-line tools, in netrc entries, to `config set` and in URL queries (TRDD-ZY42VOQ1, secrets-shield-core#7). */
@@ -1124,7 +1149,8 @@ const X_RUNS = [/(?:x{8,}|X{8,})(?!ox[a-z][.-]|app-)/g, /(?:x{3,}|X{3,})(?!ox[a-
 const FIXED_END = /(?:\\b|\(\?!\[[^\]]+\]\))$/
 const FIXED_LENGTH: readonly Rule[] = TOKENS.filter(rule => FIXED_END.test(rule.pattern.source)).map(rule => ({
   ...rule,
-  pattern: new RegExp(rule.pattern.source.replace(/^\\b/, "(?:\\b|(?<=xxx|XXX))").replace(FIXED_END, end => `(?:${end}|(?=xxx|XXX))`), rule.pattern.flags),
+  // WHY the lookahead: a placeholder such as `npm_XXXXXXXX...` is longer than a key and was taken for one with a run behind it.
+  pattern: new RegExp(rule.pattern.source.replace(/^\\b/, "(?:\\b|(?<=xxx|XXX))(?![A-Za-z0-9_.-]{0,12}(?:x{12}|X{12}))").replace(FIXED_END, end => `(?:${end}|(?=xxx|XXX))`), rule.pattern.flags),
 }))
 
 /** Hides a key of a provider rule that touches a run of x or X, before or after it. Like applyAfterEscapes it runs on what every other pass left, so it can only hide more. */
@@ -1482,7 +1508,7 @@ const JSON_NESTING_DEPTH = 3
 function redactMemberValue(key: string, value: string, hits: Hits, found: Map<string, string>): string {
   // WHY only the name of a key that stops in an assignment (`password=`, `export TOKEN: "`): such a key closes with a quote that reads as the opening one of a value, and the pair came back broken. A key that goes on
   // behind the sign (`Jwt:ClientSecret`, `token: last used`) is a name or a label of its own and stays.
-  const name = /(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]+)\s*[=:]\s*(?:[\x22\x27][^=:]*|[\s\x5c[{]*)$/.exec(key)?.[1]
+  const name = /(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]+)\s*[=:]\s*(?:[\x22\x27][^\x22\x27=:]*|[\s\x5c[{]*)$/.exec(key)?.[1]
   const pair = JSON.stringify(name ?? key) + ":" + JSON.stringify(value)
   const hidden = redactInto(pair, hits, found, true)
   if (hidden === pair) return value

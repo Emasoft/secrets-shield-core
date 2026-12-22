@@ -3,6 +3,7 @@
 import { describe, expect, test } from "claude-code/testing"
 
 import { redact, redactDeep, redactJsonLine, redactText } from "../patterns"
+import { measureLinear } from "./load/timing"
 import { sequence } from "./shell-quoting"
 
 // Assembled at run time, so no line of this file reads as a secret.
@@ -65,10 +66,11 @@ describe("a line of JSON stays a line of JSON and hides its secrets", () => {
   test("also on a line with text around the JSON, and pretty-printed: the JSON stays and a secret beside it is hidden", () => {
     const doc = { files: [{ lines: ["API" + "KEY=", "sshpass -p \\"] }], token: ["mysql -p="], note: `use\n${TOKEN}`, more: `x\npassword=${PASSWORD}`, branch: "" }
     const harmless = JSON.stringify({ files: [{ lines: ["API" + "KEY="] }], branch: "" })
-    for (const [before, after] of [["", ","], ["12:", ""], ["    12\t", ""], ["INFO got ", ""], ["[INFO] ", ""], ["[2026-12-22 10:00] [main] {a} ", ""], ["", " took 5 ms"]] as const) {
+    for (const [before, after] of [["", ","], ["12:", ""], ["    12\t", ""], ["INFO got ", ""], ["[INFO] ", ""], ["[2026-12-22 10:00] [main] {a} ", ""], ["", " took 5 ms"], ["", " [200]"], ["", " {ok} [\x22a\x22]"], ["msg=\x22x y\x22 ", " by=\x27me\x27"], ["it\x27s ", ""]] as const) {
       const out = redactText(before + JSON.stringify(doc) + after).text
       expect(out.startsWith(before) && out.endsWith(after)).toBe(true)
       expect(Object.keys(JSON.parse(out.slice(before.length, out.length - after.length)) as object)).toEqual(Object.keys(doc))
+      // Not PASSWORD: behind an escape on a line with a prefix it stays visible, as in v0.4.0 (docs/API.md, "A line with text before the JSON").
       expect(out).not.toContain(TOKEN)
       expect(redactText(before + harmless + after)).toEqual({ text: before + harmless + after, hits: {} })
     }
@@ -86,9 +88,20 @@ describe("a line of JSON stays a line of JSON and hides its secrets", () => {
     const line = JSON.stringify({ "Token?": "yes1", "export TOKEN": "yes1", "password ": "yes1", "token: last used": "2026-12-22", "Jwt:ClientId": "yes1" })
     expect(redactJsonLine(line)).toEqual({ text: line, hits: {} })
   })
-  test("in text that is no JSON a password can start with a bracket", () => {
+  test("a password can hold brackets and start with JSON", () => {
     for (const value of ["}1234567", "]12345", ",1234567"]) expect(redact(`cd app; password="${value}" npm start`).text).not.toContain(value)
+    for (const value of ["[]Qz7Lm2Kd", "Qz7{}Lm2Kd", "Qz7[]Lm2Kd", "[1]Qz7Lm2Kd"]) for (const quote of ["\x22", "\x27"]) {
+      expect(redact(`sshpass -p ${quote}${value}${quote} ssh host`).text).not.toContain("Lm2Kd")
+      expect(redactJsonLine(JSON.stringify({ command: `sshpass -p ${quote}${value}${quote} ssh host` })).text).not.toContain("Lm2Kd")
+    }
   })
+
+  for (const [name, start, unit] of [["brackets that open no document", "", "{[ token=a1b2c3d4 "], ["many documents on one line", "", "{\x22a\x22:\x22token=a1b2c3d4 \x22} "], ["one long broken document", "{", "\x22x token=a1b2c3d4\x22, "], ["brackets that never close", "", "[\x22token=a1b2c3d4 \x22,"]] as const) {
+    test(`${name}: the search for JSON is linear`, { timeoutMs: 120000 }, () => {
+      const make = (n: number): string => (start + unit.repeat(Math.ceil(n / unit.length))).slice(0, n)
+      expect(measureLinear((text) => redact(text).text.length, make, 8 * 1024, 64 * 1024).verdict).toBe("linear")
+    })
+  }
 
   test("a line end in JSON inside JSON ends a command", () => {
     const line = JSON.stringify({ a: JSON.stringify({ command: "curl -s done\nmytool -u admin:adm1" }) })

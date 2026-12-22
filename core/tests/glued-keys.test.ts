@@ -30,7 +30,7 @@ describe("a provider key that touches a run of x is hidden", () => {
   })
 
   test("a run of x alone, and a word that holds one, stay", () => {
-    for (const text of ["xxxxxxxxxxxx", "see XXXX-XXXX and xxx.example", "np" + "m_xxxxxxxx", "maxxxximum"]) expect(redact(text)).toEqual({ text, hits: {} })
+    for (const text of ["xxxxxxxxxxxx", "see XXXX-XXXX and xxx.example", "np" + "m_xxxxxxxx", "np" + "m_" + "X".repeat(40), "AI" + "za" + "x".repeat(60), "maxxxximum"]) expect(redact(text)).toEqual({ text, hits: {} })
   })
 })
 

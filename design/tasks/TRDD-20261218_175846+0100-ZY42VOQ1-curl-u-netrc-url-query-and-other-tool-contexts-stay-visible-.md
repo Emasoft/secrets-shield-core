@@ -4,7 +4,7 @@ title: curl -u, netrc, URL query and other tool contexts stay visible (issue 7 s
 column: testing
 status: tasked
 created: 2026-12-18T17:58:46+0100
-updated: 2026-12-22T21:09:02+0100
+updated: 2026-12-22T21:34:30+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -47,6 +47,7 @@ The janitor session decided these on issue 7 and they are not written: URL query
 - 2026-12-22, corrections to the entry above: the lines with odd keys were 4284, not 2856. 7b27330 bounded values only on a line that is one whole JSON document; with a comma or a prefix, or pretty-printed, it still broke up to 737 of 3000 generated texts (v0.4.0 up to 185, pretty-printed 0). isJsonLine covers these forms now, 0 of 3000 each. A key that stops in an assignment now gives its value the context of the name, so of the 4284 lines none is visible that v0.4.0 refused or hid. The same runs also showed: redact, which reads JSON as plain text, leaves the planted value visible in 1216 of 4743 lines (v0.4.0 about 65 percent), in 41 of them rc3 or v0.4.0 hid it by reading across two strings.
 - 2026-12-22, corrections: a prefix with a bracket ([INFO], a date) still switched the bound of c9a2859 off; every bracket before the first quote is tried now, and text after the JSON is allowed (9 forms, 0 of 3000 broken each). The key rule took any text behind the sign, so token: last used counted as token; only a key that stops there counts now, and a blank at the end no longer does. The v0.4.0 share of about 65 percent for redact comes from the 4685-line run, not the 4743-line one.
 - OWNER ANSWER 2026-12-22 (AskUserQuestion): 'Accept (Recommended)'. A JSON key that stops in an assignment (token:, password=) gives its value the context of the name, so the value is hidden instead of refused or shown, from 0.5.0.
+- 2026-12-22: the bound of 3bea7e2 guessed where the JSON of a line ends and missed a bracket after it ([200]). jsonParts finds each object or array by matching brackets, so the text around it does not matter (14 forms, 0 of 3000 broken each). Before release a longer generated run found two leaks of this day: a password that holds [] was read as JSON and dropped (7 of 48410 commands), and a password written !NAME! in single quotes was read as a variable of cmd.exe (1). Both fixed, 0 of 60000. Real folders, 3bea7e2 against v0.4.0, 335 MB, all complete: 14 new places, 13 read before (12 correct, 1 written example), 1 false hit of the glued-key rule (npm_ and 40 X), fixed. Behind a prefix a password after an escaped newline stays visible, as in v0.4.0.
 
 ## Probe
 
