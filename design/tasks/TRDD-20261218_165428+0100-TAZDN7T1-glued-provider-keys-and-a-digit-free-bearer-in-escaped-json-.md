@@ -4,7 +4,7 @@ title: Glued provider keys and a digit-free bearer in escaped JSON stay visible
 column: todo
 status: tasked
 created: 2026-12-18T16:54:28+0100
-updated: 2026-12-22T20:18:01+0100
+updated: 2026-12-22T20:19:18+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -26,6 +26,7 @@ Probed 2026-12-18 with fake values on v030-release. An sk- or hf_ key glued to a
 - 2026-12-18T16:54:28+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 - 2026-12-22: the part of a provider key that touches a run of 3 or more x or X is fixed (applyBesideMasks in core/patterns.ts, core/tests/glued-keys.test.ts), on the janitor's rc3 finding. Keys glued to other letters or an underscore, the digit-free bearer and two glued github tokens stay open.
 - 2026-12-22: f1aad87 still left a fixed-length key (AWS, Google, npm, SendGrid) visible when it ends in an x of its own and an x run follows. Copies of those rules now end before a run too; 3024 combinations of key, ending, run and side are hidden.
+- OWNER ANSWER 2026-12-22 (AskUserQuestion): 'Accept the rule (Recommended)'. A complete provider key that touches a run of 3 or more x or X is hidden without a name, from 0.5.0.
 
 ## Probed shapes
 

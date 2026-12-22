@@ -4,7 +4,7 @@ title: curl -u, netrc, URL query and other tool contexts stay visible (issue 7 s
 column: testing
 status: tasked
 created: 2026-12-18T17:58:46+0100
-updated: 2026-12-22T20:17:59+0100
+updated: 2026-12-22T20:19:20+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -42,6 +42,7 @@ The janitor session decided these on issue 7 and they are not written: URL query
 - 2026-12-22: a written carriage return, tab or colour code right before the written line end made every word look like a path, so Windows logs over-hid on each next line (rc3 did not). They are taken off before the word is judged; pinned by a test. A Windows folder named exactly r or t after a plain word is a miss that follows from it.
 - 2026-12-22, janitor findings on rc3 fixed: lost opening quote in the second round of the file redactor (the assignment pass took the quote of an unclosed value into the value), options of find and port mappings in JSON lines, line continuation with a caret or a backtick, !NAME! variables. Documented and not built: a password piped into --password-stdin, quoted values that close on another line, prose about sshpass -p, a later -p after mysql used as a name, JSON inside JSON.
 - 2026-12-22: redactJsonLine refused a real transcript line, with v0.4.0 too: a JSON string that ends in an assignment name and an equals sign made the closing quote read as an opening one, and the brackets after it as the value. A generated test then showed that the tool reader of v0.5.0 refused more such lines than v0.4.0 (283 of 14441 against 157). Fixed: the raw pass over a JSON document whose strings were walked skips the tool reader, and a value of JSON brackets and literals only is none. Now 4 of 20000 against 19; the 4 have a single quote opened in one string and closed in another and stay refused on purpose. In 26763 lines with a planted value none shows it that v0.4.0 or f1aad87 hid.
+- OWNER ANSWER 2026-12-22 (AskUserQuestion): 'Keep the quote (Recommended)'. The opening quote of a value that never closes stays in the output of the library, from 0.5.0.
 
 ## Probe
 
