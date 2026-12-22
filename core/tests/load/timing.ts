@@ -52,6 +52,14 @@ export const replay = (trajectory: Round[], step: number, factor: number): { ver
   return { verdict: exhausted(trajectory, step, factor), round: trajectory.length }
 }
 
+// The milliseconds of CPU this process has used. WHY not the wall clock (2026-12-22): at a load average near 200 on 14 cores a run is descheduled for longer than it computes, more often the longer it
+// is, so linear code read as superlinear (ratio 39 at an 8x step, wall clock) while its CPU time grew 7.3 times. Time spent waiting for a core is not a cost of the code. A runner without cpuUsage falls back to the wall clock.
+const clock = (): number => {
+  if (typeof process === "undefined" || typeof process.cpuUsage !== "function") return performance.now()
+  const used = process.cpuUsage()
+  return (used.user + used.system) / 1000
+}
+
 // `run` returns a number (a length, a count) so the work cannot be discarded as unused; the sum of the results is returned as `sink`.
 export const measureLinear = (
   run: (text: string) => number,
@@ -64,9 +72,9 @@ export const measureLinear = (
   const factor = options.factor ?? LIMIT_FACTOR
   let sink = 0
   const once = (text: string): number => {
-    const started = performance.now()
+    const started = clock()
     sink = (sink + run(text)) % 1e15
-    return performance.now() - started
+    return clock() - started
   }
   let smallText = make(smallSize)
   let bigText = make(bigSize)
@@ -111,9 +119,9 @@ export const minMs = (run: () => number, n: number): { ms: number; sink: number 
   let sink = run() % 1e15
   let ms = Infinity
   for (let i = 0; i < n; i++) {
-    const started = performance.now()
+    const started = clock()
     sink = (sink + run()) % 1e15
-    ms = Math.min(ms, performance.now() - started)
+    ms = Math.min(ms, clock() - started)
   }
   return { ms, sink }
 }
