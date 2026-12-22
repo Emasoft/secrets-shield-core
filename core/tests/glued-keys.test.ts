@@ -20,6 +20,15 @@ describe("a provider key that touches a run of x is hidden", () => {
     }
   })
 
+  test("a key of a fixed length that ends in x of its own", () => {
+    for (const end of ["x", "xx", "xxx"]) {
+      const fixed = [["AWS", "AK" + "IA" + upper.slice(end.length) + end.toUpperCase()], ["Google", "AI" + "za" + body(35 - end.length) + end], ["npm", "np" + "m_" + body(36 - end.length) + end], ["SendGrid", "S" + "G." + body(22) + "." + body(43 - end.length) + end]] as const
+      for (const [name, key] of fixed) for (const run of ["xxx", "XXXXXXXX"]) {
+        for (const text of [`see ${key}${run} end`, `see ${run}${key} end`, `see ${run}${key}${run} end`]) expect(`${name} ${end} ${redact(text).text.includes(key)}`).toBe(`${name} ${end} false`)
+      }
+    }
+  })
+
   test("a run of x alone, and a word that holds one, stay", () => {
     for (const text of ["xxxxxxxxxxxx", "see XXXX-XXXX and xxx.example", "np" + "m_xxxxxxxx", "maxxxximum"]) expect(redact(text)).toEqual({ text, hits: {} })
   })

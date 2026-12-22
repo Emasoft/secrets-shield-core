@@ -763,6 +763,8 @@ function inlineHides(name: string, value: string, quoted: boolean, next: string,
   if (value.replace(MARKS, '') !== value) return false
   if (flag && (/[_-]stdin$/.test(name) || name.startsWith('no-'))) return false
   if (/^[=>~:]/.test(value)) return false
+  // WHY: a JSON string that ends in `API_KEY=` closes with a quote that reads as the opening one, and the brackets up to the next string were hidden as its value. redact broke the JSON and redactJsonLine refused the line.
+  if (quoted && /^[\]},][\]}[{,:;]*$/.test(value.replace(/\b(?:true|false|null|\d{1,7})\b/g, ""))) return false
   // An unquoted value that stops at `{` right after a `$` is the start of a `${...}` interpolation (`access_token=${secret}`), not a value: hiding the `$` would leave `{secret}` visible and prove nothing.
   if (!quoted && next === '{' && value.endsWith('$')) return false
   if (!quoted) {
@@ -992,8 +994,8 @@ function redactToolContexts(text: string, hits: Hits, found: Map<string, string>
   return hideSpans(text, mergeSpans(spans), hits, found)
 }
 
-/** Every rule and pass over `text`, counting into `hits` and recording each hidden value that propagates() accepts in `found`. */
-function redactInto(text: string, hits: Hits, found: Map<string, string>): string {
+/** Every rule and pass over `text`, counting into `hits` and recording each hidden value that propagates() accepts in `found`. `isWalked`: the text is a JSON document whose strings went through this function one by one. */
+function redactInto(text: string, hits: Hits, found: Map<string, string>, isWalked = false): string {
   let out = text
   for (const rule of TOKENS) out = applyRule(out, rule, hits, found)
   // Right after the provider tokens, so every provider rule wins first and its own kind stays; before the URL passwords, which never see a session value.
@@ -1005,7 +1007,9 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>): strin
   out = redactCookieHeaders(out, hits, found)
   out = redactCurlCookies(out, hits, found)
   // WHY before the mid-line pass: that pass cuts an unquoted value at `&`, `,` or `#`, and a value that then holds a marker is not read again, so the rest of a tool password stayed visible.
-  out = redactToolContexts(out, hits, found)
+  // WHY not over a JSON document whose strings were walked: each string was read on its own before, so here it could only find a command that runs from one string into the next, which is none. It took the
+  // quote and the brackets between two strings for a password (`"sshpass -p \\\\"}`), and the broken JSON made redactJsonLine refuse the line.
+  if (!isWalked) out = redactToolContexts(out, hits, found)
   // WHY here (TRDD-0UVFDPQP, core issue 7): the mid-line assignments (`cd app; DB_PASSWORD=...`, `--password ...`) run after every pass that reads a whole line or a URL, so those keep their kinds, and before jwtWide, which must stay the last `out =` statement.
   out = redactInlineAssignments(out, hits, found)
   // WHY jwtWide is the LAST pass and not a TOKENS entry (TRDD-6A3XW3VO): measured over 39072 contextual inputs (22 contexts x 8 tails x 222 tokens), jwtWide in
@@ -1048,9 +1052,18 @@ function applyAfterEscapes(text: string, hits: Hits, found: Map<string, string>)
 // WHY the lookahead: a Slack token starts with an x of its own (`xoxb-`, `xapp-`), which the run would take.
 const X_RUNS = [/(?:x{8,}|X{8,})(?!ox[a-z][.-]|app-)/g, /(?:x{3,}|X{3,})(?!ox[a-z][.-]|app-)/g]
 
+// The rules with a fixed length end in a boundary. WHY a copy of each that ends before a run instead: a key can end in an x of its own, and then nothing in the text says where the key stops and the run starts; the length does.
+const FIXED_END = /(?:\\b|\(\?!\[[^\]]+\]\))$/
+const FIXED_LENGTH: readonly Rule[] = TOKENS.filter(rule => FIXED_END.test(rule.pattern.source)).map(rule => ({
+  ...rule,
+  pattern: new RegExp(rule.pattern.source.replace(/^\\b/, "(?:\\b|(?<=xxx|XXX))").replace(FIXED_END, end => `(?:${end}|(?=xxx|XXX))`), rule.pattern.flags),
+}))
+
 /** Hides a key of a provider rule that touches a run of x or X, before or after it. Like applyAfterEscapes it runs on what every other pass left, so it can only hide more. */
 function applyBesideMasks(text: string, hits: Hits, found: Map<string, string>): string {
+  if (!/xxx|XXX/.test(text)) return text
   let out = text
+  for (const rule of FIXED_LENGTH) out = applyRule(out, rule, hits, found)
   for (const runs of X_RUNS) {
     if (out.search(runs) === -1) continue
     const sentinel = unusedCharacter(out)
@@ -1400,7 +1413,7 @@ const JSON_NESTING_DEPTH = 3
 /** A member value judged with its key, `"key":"value"` as the rules read a plain JSON pair (the raw line shows the pair only with its escapes); the value, hidden or as it was. */
 function redactMemberValue(key: string, value: string, hits: Hits, found: Map<string, string>): string {
   const pair = JSON.stringify(key) + ':' + JSON.stringify(value)
-  const hidden = redactInto(pair, hits, found)
+  const hidden = redactInto(pair, hits, found, true)
   if (hidden === pair) return value
   const member: unknown = JSON.parse(parseable('{' + hidden + '}'))
   // WHY the one value of the pair and not member[key]: a rule can rewrite the key itself (a key that is a secret token, or a copy of a value already found), so the lookup by the original key gave undefined and String(undefined) was written back as the text "undefined". The pair holds one member, so its one value is the hidden value whatever the key became; anything else fails closed.
@@ -1414,7 +1427,7 @@ function redactMemberValue(key: string, value: string, hits: Hits, found: Map<st
 /** Walk 1 over `doc`: every string token goes through the rules on its own, a member value with its key first; a token that is itself a JSON document is walked the same way, then given the whole-document pass, for key and value context. */
 function redactTokens(doc: string, depth: number, hits: Hits, found: Map<string, string>): string {
   return mapStringTokens(doc, (decoded, key) => {
-    if (depth < JSON_NESTING_DEPTH && isJsonDocument(decoded)) return redactInto(redactTokens(decoded, depth + 1, hits, found), hits, found)
+    if (depth < JSON_NESTING_DEPTH && isJsonDocument(decoded)) return redactInto(redactTokens(decoded, depth + 1, hits, found), hits, found, true)
     const hidden = redactInto(decoded, hits, found)
     // WHY the member pass runs on the already hidden text: judged on the raw decoded text, a value such as `_authToken=<value>"` is cut at the escaped quote and leaves a bare quote that breaks the line (TRDD-BAQB9SYO).
     return key === undefined ? hidden : redactMemberValue(key, hidden, hits, found)
@@ -1457,7 +1470,7 @@ export function redactJsonLine(line: string): { text: string; hits: Hits } {
   const hits: Hits = {}
   const found = new Map<string, string>()
   let out = redactTokens(line, 0, hits, found)
-  out = redactInto(parseable(out), hits, found)
+  out = redactInto(parseable(out), hits, found, true)
   out = mapJsonStrings(parseable(out), 0, s => hideKnown(s, found))
   // WHY a last walk with the code-aware pass (TRDD-Z5T7IXAW): a colour or link code in a JSON line is written as a backslash-u escape, so the pass of redact() runs on each decoded string, where the code is a real ESC; a string with no code comes back as it is.
   out = mapJsonStrings(parseable(out), 0, s => hideAcrossCodes(s, hits, found))
