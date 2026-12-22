@@ -1,0 +1,41 @@
+import { describe, expect, test } from "claude-code/testing"
+
+import { redact, redactDeep, redactJsonLine } from "../patterns"
+import { makeCase, sequence, type Case } from "./shell-quoting"
+
+// WHY this file exists: see shell-quoting.ts. The first run of this generator found an escaped blank, an escaped quote and a command after a written line end, which eight rounds of review had not.
+const cases = (seed: number, count: number): Case[] => {
+  const random = sequence(seed)
+  return Array.from({ length: count }, () => makeCase(random))
+}
+/** The commands that show a part of their password in the output of `run`, a few of them for the failure message. The values are random, so printing them shows no secret. */
+const shown = (seed: number, count: number, run: (command: string) => string): string[] => cases(seed, count).filter(({ command, words }) => {
+  const out = run(command)
+  return words.some((word) => out.includes(word))
+}).map(({ command }) => command).slice(0, 5)
+
+describe("a tool password is hidden however the shell quotes it", () => {
+  for (const seed of [1, 2, 3]) {
+    test(`redact, sequence ${seed}`, { timeoutMs: 60000 }, () => {
+      expect(shown(seed, 1500, (command) => redact(command).text)).toEqual([])
+    })
+  }
+
+  test("redactJsonLine keeps the line valid, and redactDeep", { timeoutMs: 60000 }, () => {
+    const line = (command: string): string => {
+      const out = redactJsonLine(JSON.stringify({ command, next: "x:y" })).text
+      expect(JSON.parse(out).next).toBe("x:y")
+      return out
+    }
+    expect(shown(4, 1000, line)).toEqual([])
+    expect(shown(5, 1000, (command) => JSON.stringify(redactDeep({ command }).value))).toEqual([])
+  })
+
+  test("the text around the argument does not change", { timeoutMs: 60000 }, () => {
+    const changed = cases(6, 1500).filter(({ command, before, after }) => {
+      const out = redact(command).text
+      return !out.startsWith(before) || !out.endsWith(after)
+    })
+    expect(changed.map(({ command }) => command).slice(0, 5)).toEqual([])
+  })
+})

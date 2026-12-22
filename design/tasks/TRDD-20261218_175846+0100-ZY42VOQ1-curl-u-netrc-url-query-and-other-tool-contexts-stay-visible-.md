@@ -4,7 +4,7 @@ title: curl -u, netrc, URL query and other tool contexts stay visible (issue 7 s
 column: testing
 status: tasked
 created: 2026-12-18T17:58:46+0100
-updated: 2026-12-22T16:13:25+0100
+updated: 2026-12-22T16:32:26+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -31,6 +31,7 @@ The janitor session decided these on issue 7 and they are not written: URL query
 - 2026-12-22: false-hit comparison against v0.4.0 on commit cbe34d9, two projects, 19497 files, 270 MB, complete. llm-externalizer 354 and 357 (3 correct). Janitor folder with 6 checkouts of one project, 1898 and 1963: 13 distinct new places, 12 read, of which 7 correct and 4 prose about docker login -p, now left (6611aa0); one transcript corpus line and one design card line were not read; 2 places that were hidden are visible (nosql test fixtures), cause not looked into.
 - Correction to the line above: 11 of the 13 new places were read, not 12 (7 correct, 4 prose).
 - 2026-12-22 (commit b325b2b): a password quoted on its own (curl -u admin:'v') or in pieces is read through all its pieces. Rescan of one janitor checkout on this commit against v0.4.0 (3033 files, 42 MB, complete): 8 new places in code and tests, of which the 7 read are correct and one is the transcript corpus line; one design card line was not read either; the 4 prose hits are gone. The 2 freed lines hold a value that is more than half mask characters, so they follow the owner's ruling on issue 17.
+- 2026-12-22, after b325b2b: whether a quote ends the string around the command is decided by the quotes opened before the command on its line, no longer by the text after the quote. A generator (core/tests/shell-quoting.ts) writes passwords in every way a shell quotes them; its first run found 96 of 6000 visible (escaped blank, escaped quote outside a string, a command after a written line end), now 0 of 446000 over many sequences; in 2 of the last 216000 a closing parenthesis was hidden with the password.
 
 ## Probe
 

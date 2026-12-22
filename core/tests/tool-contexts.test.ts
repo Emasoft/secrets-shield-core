@@ -127,6 +127,13 @@ describe("a password given to a command-line tool is hidden", () => {
     hides(v => `sshpass -p ${v} ssh host`, "with")
   })
 
+  test("a quote in the user name, a quoted option, a piece that starts with a sign and a password between dots", () => {
+    hides(v => `curl -u "o\x27brien:${v}" https://h.example`)
+    hides(v => `curl "-u" admin:${v} https://h.example`)
+    hides(v => `sshpass -p ${v} ssh host`, j(".", pw, "."))
+    expect(redact("sshpass -p secret\x27(9)\x27tail ssh host").text).toBe(`sshpass -p ${M} ssh host`)
+  })
+
   test("a password quoted on its own, after the user or in pieces", () => {
     for (const q of ["\x27", "\x22"]) {
       hides(v => `curl -u admin:${q}${v}${q} https://h.example`)
@@ -237,10 +244,12 @@ describe("the tool-context pass is linear", () => {
     ["backslashes", "curl \\\\\\\\"],
     ["open groups", "curl a$(b "],
     ["nested groups", "$(curl $(a) "],
+    ["pieces of one password", "\x27b\x27\x22c\x22"],
+    ["escaped blanks", "a\\ b"],
   ]
   for (const [name, unit] of shapes) {
     test(`${name} repeated`, { timeoutMs: 60000 }, () => {
-      const make = (n: number): string => unit.repeat(Math.ceil(n / unit.length)).slice(0, n)
+      const make = (n: number): string => ("sshpass -p " + unit.repeat(Math.ceil(n / unit.length))).slice(0, n)
       expect(measureLinear(text => redact(text).text.length, make, 4 * 1024, 32 * 1024).verdict).toBe("linear")
     })
   }

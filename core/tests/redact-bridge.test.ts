@@ -51,7 +51,7 @@ describe('redact_bridge: the same bytes under bun and, built, under node', () =>
     expect(bad.code).toBe(2)
     expect(bad.out.trimEnd().split('\n').pop()).toBe('{"error":"request line is not valid JSON"}')
   })
-  test('the file built with --target=node gives the same bytes under node', async () => {
+  test('the file built with --target=node gives the same bytes under node', { timeoutMs: 60000 }, async () => {
     // WHY a failure and not an early return: a machine with no node would report this leg as passed without running it.
     expect(Bun.which('node') !== null).toBe(true)
     try {

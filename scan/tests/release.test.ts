@@ -1,7 +1,9 @@
 // Real-bun tests of the release of a false positive (TRDD-Q1TE8HH4, issue 19): real files, the real scan --redact and the real CLI in child processes, a real SQLite vault, no mock.
 // Every secret below is an obviously fake string assembled from fragments at run time. Everything lives in one fresh folder under the system temp folder, and every vault is named by SECRETS_SHIELD_VAULT_DIR inside it: the real vault is never opened.
 
+import { createHash } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { buildKnownIndex, redactKnown } from '../../core/known.ts'
 import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -199,6 +201,17 @@ describe('what keeps the row', () => {
     writeFileSync(at('a.env'), 'nothing here\n')
     expect(await release({ id, roots: [root], dryRun: false })).toMatchObject({ filesRestored: 0, deleted: false, rowKept: 'no-marker-found' })
     expect(hasRow(id)).toBe(true)
+  })
+
+  test('a recorded release answers isReleased of buildKnownIndex, for its file only', async () => {
+    writeFileSync(at('a.txt'), `id=${FALSE_POSITIVE}\n`)
+    withVault((vault) => vault.release([at('a.txt')], FALSE_POSITIVE, 'a build id'))
+    const releases = await listReleases()
+    const indexFor = (file: string) => buildKnownIndex([{ uuid: UNKNOWN_ID, kind: 'assignment', value: FALSE_POSITIVE }], {
+      isReleased: (secret) => releases.some((row) => row.origin === file && row.value_sha256 === createHash('sha256').update(secret.value, 'utf8').digest('hex')),
+    }).index
+    expect(redactKnown(FALSE_POSITIVE, indexFor(at('a.txt'))).text).toBe(FALSE_POSITIVE)
+    expect(redactKnown(FALSE_POSITIVE, indexFor(at('b.txt'))).text).not.toContain(FALSE_POSITIVE)
   })
 
   test('a malformed id, an unknown id, a bad root and a missing vault are refused with fixed text', async () => {

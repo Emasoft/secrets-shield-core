@@ -12,8 +12,8 @@ const BLANKS = /[ \t]+/y
 
 export const isQuote = (char: string): boolean => char === "\x22" || char === "\x27" || char === "\x60"
 
-/** Whether no letter, digit, underscore or hyphen stands right before `at`, so a name found there is not the end of a longer one. */
-export const startsWord = (text: string, at: number): boolean => at === 0 || !/[A-Za-z0-9_-]/.test(text.charAt(at - 1))
+/** Whether no letter, digit, underscore or hyphen stands right before `at`, so a name found there is not the end of a longer one. A written backslash-n, r or t is a blank, not a letter. */
+export const startsWord = (text: string, at: number): boolean => at === 0 || !/[A-Za-z0-9_-]/.test(text.charAt(at - 1)) || /^\\[nrt]$/.test(text.slice(Math.max(0, at - 2), at))
 
 export function runEnd(re: RegExp, text: string, at: number): number {
   re.lastIndex = at
@@ -21,19 +21,20 @@ export function runEnd(re: RegExp, text: string, at: number): number {
 }
 
 /**
- * Where the quote written as `delim` (a quote, with the backslashes in front of it in serialized text) closes, or -1.
+ * Where the quote written as `delim` closes, or -1. In serialized text a quote carries the backslashes of its level, and the closing one has the same number. Elsewhere a shell decides: the next single quote
+ * closes, and the next other quote that no backslash escapes.
  * WHY a quote inside a word must close on its line: an apostrophe in prose never closes, and would take the lines after it into the word.
  */
-function closingQuote(text: string, delim: string, from: number, to: number, multiline: boolean): number {
+function closingQuote(text: string, delim: string, from: number, to: number, multiline: boolean, serialized: boolean): number {
   const quote = delim.charAt(delim.length - 1)
   for (let at = text.indexOf(quote, from); at !== -1 && at < to; at = text.indexOf(quote, at + 1)) {
     let first = at
     while (first > from && text.charAt(first - 1) === "\\") first--
-    if (at - first === delim.length - 1) return multiline || !text.slice(from, first).includes("\n") ? first : -1
+    const closes = serialized ? at - first === delim.length - 1 : quote === "\x27" || (at - first) % 2 === 0
+    if (closes) return multiline || !text.slice(from, first).includes("\n") ? (serialized ? first : at) : -1
   }
   return -1
 }
-
 /**
  * Whether the command ends at `at`. WHY a separator in the middle of a word does not end it: `curl https://h/a?x=1&y=2 -u a:<v>` is written without quotes in docs and logs, and ending there left the password visible.
  * Reading too far can only hide more; ending too soon leaks.
@@ -76,8 +77,8 @@ function groupEnd(text: string, at: number, to: number): number {
   return -1
 }
 
-/** The shell word that starts at `at`, with the inside of each quoted piece and each group. It ends at whitespace, at the end of the command or at `outer`, the quote the command stands in. With `quotes` false a quote groups nothing. */
-export function readWord(text: string, at: number, to: number, outer: string, quotes = true): Word {
+/** The shell word that starts at `at`, with the inside of each quoted piece and each group. It ends at whitespace, at the end of the command or at `outer`, the quote the command stands in. With `quotes` false a quote groups nothing; with `serialized` false (the command stands in no string) a quote behind a backslash is an ordinary sign. */
+export function readWord(text: string, at: number, to: number, outer: string, quotes = true, serialized = true): Word {
   const bodies: Array<[number, number]> = []
   let i = at
   while (i < to) {
@@ -92,12 +93,18 @@ export function readWord(text: string, at: number, to: number, outer: string, qu
     if (after < to && isQuote(text.charAt(after))) {
       const delim = text.slice(i, after + 1)
       if (delim === outer) break
-      const close = quotes ? closingQuote(text, delim, after + 1, to, i === at || text.charAt(i - 1) === "=") : -1
+      if (after > i && !serialized) {
+        // Outside any string a backslash makes a quote an ordinary sign; two backslashes are one sign, and the quote after them opens.
+        i = (after - i) % 2 === 1 ? after + 1 : after
+        continue
+      }
+      const close = quotes ? closingQuote(text, delim, after + 1, to, i === at || text.charAt(i - 1) === "=", serialized) : -1
       if (close !== -1) bodies.push([after + 1, close])
       i = close === -1 ? after + 1 : close + delim.length
     } else if (after > i) {
-      // An odd run escapes the character after it.
-      i = after + ((after - i) % 2 === 1 && !/\s/.test(text.charAt(after)) ? 1 : 0)
+      // An escaped sign or blank belongs to the word, also with the backslash doubled in serialized text. WHY not a blank before a hyphen: in `C:\tmp\ -u a:<v>` the backslash ends a Windows folder and an option follows.
+      const escapes = !/\s/.test(text.charAt(after)) || /^[ \t][^\s-]/.test(text.slice(after, after + 2))
+      i = after + (escapes ? 1 : 0)
     } else {
       i = Math.max(runEnd(PLAIN_RUN, text, i), i + 1)
     }
@@ -105,6 +112,17 @@ export function readWord(text: string, at: number, to: number, outer: string, qu
   return { start: at, end: Math.min(i, to), bodies }
 }
 
+/** The end of the unquoted run that starts at `at`. A backslash that escapes a sign or a blank (`pa\$word`, `pass\ word`) is a part of it; one before n, r, t or u reads as an escape of serialized text, and one before a quote is left to the caller. */
+function plainEnd(text: string, at: number, to: number): number {
+  let end = runEnd(VALUE_RUN, text, at)
+  while (end < to && text.charAt(end) === "\\") {
+    const after = runEnd(BACKSLASHES, text, end)
+    if (after >= to || /[\nnrtu\x22\x27\x60]/.test(text.charAt(after))) break
+    // A blank inside the word is an escaped one: readWord ends the word at any other.
+    end = runEnd(VALUE_RUN, text, /\s/.test(text.charAt(after)) ? after + 1 : after)
+  }
+  return Math.min(end, to)
+}
 /** The value written at `at` inside `word`: the inside of a quoted piece, or the run up to a quote, whitespace or the end of the word. */
 export function valueAt(text: string, word: Word, at: number): Span {
   const after = runEnd(BACKSLASHES, text, at)
@@ -115,46 +133,55 @@ export function valueAt(text: string, word: Word, at: number): Span {
     if (body !== undefined) return { start: body[0], end: body[1], quote }
     start = after + 1
   }
-  let end = runEnd(VALUE_RUN, text, start)
-  // `pa\$word`: the backslash escapes a sign of the password. Before a letter or a digit it is an escape of serialized text (backslash-n), which ends the value.
-  while (end + 1 < word.end && text.charAt(end) === "\\" && !/[\sA-Za-z0-9\x22\x27\x60\x5c]/.test(text.charAt(end + 1))) end = runEnd(VALUE_RUN, text, end + 1)
-  return { start, end: Math.min(end, word.end), quote: "" }
+  return { start, end: plainEnd(text, start, word.end), quote: "" }
 }
 
-// A quoted piece in the middle of a word that starts like this is the end of the string around the command (`"... -p pw","next":"x"`), not a part of the password.
-const NOT_JOINED = /^[\s,:;{}()[\]+.]/
+// What follows the string around a command: `"... -p pw","next":"x"`, `"... -p pw"); f("x")`, `"... -p" + pw + "..."`.
+const AFTER_STRING = /[\s,:;{}()[\]+.]/
+const SENTENCE_END = /[,.;:!?)}\]]*/y
+
 /**
- * The password that starts at `at` and runs to the end of `word`, through every piece a shell joins: `admin:\x27<v>\x27`, `pa\x27ss\x27word`, `"admin":"<v>"`. One piece is given without its quotes.
+ * The password that starts at `at` and runs to the end of `word`, through every piece a shell joins: admin:"<v>" with the quotes around the password only, pa"ss"word in pieces, pass\ word with an escaped blank.
+ * One piece is given without its quotes, more pieces with them.
  * WHY not valueAt: that ends at the first quote, so a password quoted on its own, the usual way to protect its special characters, stayed visible.
+ * WHY `open` (the quotes opened on the line before the command and not closed): only such a quote can end the string around the command, so only there is the text after it read as code. Guessing from the
+ * text after the quote alone took a password piece like \x27(9)\x27 for code and left it visible.
  */
-export function joinedValueAt(text: string, word: Word, at: number): Span | undefined {
+export function joinedValueAt(text: string, word: Word, at: number, open: ReadonlySet<string>): Span | undefined {
   const pieces: Array<{ inner: Span; start: number; end: number }> = []
-  const delimAt = (from: number): number => runEnd(BACKSLASHES, text, from) + 1 - from
   let pos = at
-  const around = word.bodies.find(([start, end]) => start <= at && at <= end)
+  let next = 0
+  const around = word.bodies.find(([start, end]) => start <= at && at <= end && isQuote(text.charAt(start - 1)))
   if (around !== undefined) {
-    pos = around[1] + delimAt(around[1])
+    pos = runEnd(BACKSLASHES, text, around[1]) + 1
     if (around[1] > at) pieces.push({ inner: { start: at, end: around[1], quote: text.charAt(pos - 1) }, start: at, end: pos })
   }
   while (pos < word.end) {
-    const open = pos + delimAt(pos)
-    if (isQuote(text.charAt(open - 1))) {
-      const body = word.bodies.find(([start]) => start === open)
-      if (body === undefined || (pieces.length > 0 && NOT_JOINED.test(text.slice(body[0], body[1])))) break
-      const end = body[1] + (open - pos)
-      if (body[1] > body[0]) pieces.push({ inner: { start: body[0], end: body[1], quote: text.charAt(open - 1) }, start: pos, end })
+    const inside = runEnd(BACKSLASHES, text, pos) + 1
+    if (isQuote(text.charAt(inside - 1))) {
+      const delim = text.slice(pos, inside)
+      // The bodies stand in order, so each is passed once.
+      while (next < word.bodies.length && word.bodies[next]![0] < inside) next++
+      const body = word.bodies[next]?.[0] === inside ? word.bodies[next] : undefined
+      if (open.has(delim) && (body === undefined || AFTER_STRING.test(text.charAt(body[0])))) break
+      if (body === undefined) {
+        // A quote that never closes, in a cut line: the text behind it still belongs to the password.
+        pos = inside
+        continue
+      }
+      const end = runEnd(BACKSLASHES, text, body[1]) + 1
+      if (body[1] > body[0]) pieces.push({ inner: { start: body[0], end: body[1], quote: text.charAt(inside - 1) }, start: pos, end })
       pos = end
       continue
     }
-    if (pieces.length > 0 && NOT_JOINED.test(text.charAt(pos))) break
-    const plain = valueAt(text, { ...word, bodies: [] }, pos)
-    if (plain.end <= pos) break
-    pieces.push({ inner: plain, start: pos, end: plain.end })
-    pos = plain.end
+    if (pieces.length > 0 && runEnd(SENTENCE_END, text, pos) >= word.end) break
+    const end = plainEnd(text, pos, word.end)
+    if (end <= pos) break
+    pieces.push({ inner: { start: pos, end, quote: "" }, start: pos, end })
+    pos = end
   }
   const first = pieces[0]
   const last = pieces.at(-1)
-  // An opening quote that never closes: the value behind it.
-  if (first === undefined || last === undefined) return at < word.end ? valueAt(text, word, at) : undefined
+  if (first === undefined || last === undefined) return undefined
   return pieces.length === 1 ? first.inner : { start: first.start, end: last.end, quote: "" }
 }
