@@ -4,7 +4,7 @@ title: curl -u, netrc, URL query and other tool contexts stay visible (issue 7 s
 column: testing
 status: tasked
 created: 2026-12-18T17:58:46+0100
-updated: 2026-12-23T00:45:51+0100
+updated: 2026-12-23T00:59:28+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -52,6 +52,7 @@ The janitor session decided these on issue 7 and they are not written: URL query
 - 2026-12-22, correction and decisions: the random generator still cannot find the !Summer24! form after its change (0 of 85884 commands on 9a433e2, which has the leak). The evidence is a systematic run: 8 ordinary words, 28 signs before, after and on both sides (without the quotes, the backtick, the backslash and the blank), 20 tool forms, 3 quotings, 41760 commands: 224 visible outputs of that form on 9a433e2, none on ad4df9d. DECISION (agent): the source for rc4 is frozen at ad4df9d, only tests and docs change after it unless a leak turns up. DECISION (agent): the limit of 8 brackets stays for 0.5.0; behind it redact and redactText can break JSON as v0.4.0 does (pinned, docs/API.md).
 - 2026-12-22: the source freeze at ad4df9d is lifted for one reason, speed: the glued-key search kept a 16 MB file from being scanned (TRDD-TAZDN7T1). The candidate is the commit that follows this entry.
 - 2026-12-23: v0.5.0-rc4 is published on 942f363 (redact_bridge.mjs sha256 3f7ef887c503465c3a79b60fafef81ac3fe0e8ab662f70e140a3bfba7af89989); Latest stays v0.4.0 until the janitor and jev-auto-allow both answer yes. The last folder scan of the final run was incomplete: one transcript of 33 MB ran into the limit of about 467 s. It is no slowdown of the code: over every line of that file the scanner path takes 34.6 s of CPU with v0.4.0 and 35.9 s now (single run, same 946 findings), and both versions scanned side by side with the same limit complete it (434 s and 449 s, the same 320 places in the folder). In the generated JSON lines the 33 values that redact shows now and an older version hid were all hidden by rc3 only, on lines whose JSON it broke.
+- 2026-12-23, correction to the rc4 entry: the 34.6 s and 35.9 s came from the file cut into 8 parts. The whole file in one process per version takes 39.0 s of CPU with v0.4.0 and 40.1 s with rc4 (single run, wall 348 s and 356 s, 946 findings each), so no slowdown shows there either. The CPU of the run that timed out was not recorded, and what it waited for was not measured.
 
 ## Probe
 
