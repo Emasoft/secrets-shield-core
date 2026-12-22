@@ -79,6 +79,16 @@ describe("a password given to a command-line tool is hidden", () => {
     stays("mysql -h db -P3306 app")
   })
 
+  test("a URL, a file or an image that ends in a tool name does not end the command it stands in", () => {
+    hides(v => `curl -s https://example.com/docker -u admin:${v}`)
+    hides(v => `curl -o /tmp/mysql -u admin:${v} https://example.com`)
+    hides(v => `docker login registry.example.com/mysql -u me -p ${v}`)
+    hides(v => `mysql -h db mysql -uroot -p${v}`)
+    hides(v => `X=/usr/bin/docker curl -u admin:${v} https://example.com`)
+    hides(v => `docker exec -it db1 /usr/bin/mysql -uroot -p${v} app`)
+    hides(v => `sshpass -f pw.txt ssh host mysql -uroot -p${v}`)
+  })
+
   test("in quotes, in serialized JSON and in every entry point", () => {
     hides(v => `sh -c "sshpass -p \x27${v}\x27 ssh host"`)
     hides(v => `ssh host "mysql -uroot -p${v} app" > out.txt`)

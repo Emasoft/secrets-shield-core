@@ -2,9 +2,10 @@
 // and the glued -p of the mysql family. WHY a reader of its own: such a value has no secret name beside it, so only the place it stands in tells what it is.
 // Every position of a tool name is listed once and a command walk never reads a word twice, so the cost is linear.
 
-import { isQuote, readWord, skipBlanks, valueAt, type Span } from "./shell-words"
+import { isQuote, readWord, skipBlanks, startsWord, valueAt, type Span } from "./shell-words"
 
-const TOOL = /(?<![A-Za-z0-9_-])(?:sshpass|docker|curl|openssl|mysql|mysqldump|mysqladmin|mysqlcheck|mysqlimport|mysqlshow|mariadb|mariadb-dump|mariadb-admin)(?:\.exe)?(?=[ \t]|\\\r?\n)/g
+// WHY the character before the name is checked by startsWord and not by a lookbehind here: a lookbehind is tried at every position of the text and made this scan the main cost of the pass.
+const TOOL = /(?:sshpass|docker|curl|openssl|mysql|mysqldump|mysqladmin|mysqlcheck|mysqlimport|mysqlshow|mariadb|mariadb-dump|mariadb-admin)(?:\.exe)?(?=[ \t]|\\\r?\n)/g
 const TOOL_WORD = /(?:^|\/)(sshpass|docker|curl|openssl|mysql|mysqldump|mysqladmin|mysqlcheck|mysqlimport|mysqlshow|mariadb|mariadb-dump|mariadb-admin)(?:\.exe)?$/
 // Every name TOOL accepts holds one of these.
 const TOOL_LITERALS = ["sshpass", "docker", "curl", "openssl", "mysql", "mariadb"]
@@ -83,7 +84,9 @@ function readCommand(text: string, tools: readonly number[], from: number, to: n
         continue
       }
     }
-    const named = TOOL_WORD.exec(raw.slice(-64))?.[1]
+    // WHY only here: a word that ends in a tool name is a command only where one can start. `curl https://host/docker -u a:<v>` took the URL for docker and left the password of curl visible.
+    const startsTool = tool === "" || tool === "sshpass" || (tool === "docker" && sub !== "login")
+    const named = startsTool ? TOOL_WORD.exec(raw.slice(-64))?.[1] : undefined
     if (named !== undefined) {
       tool = named
       sub = ""
@@ -131,8 +134,9 @@ function readCommands(text: string, tools: readonly number[], from: number, to: 
 /** Every password argument of the tools above in `text`, in no fixed order. */
 export function toolPasswords(text: string): Span[] {
   const out: Span[] = []
-  // WHY the includes() checks: TOOL tries its lookbehind at every position; a text that names no tool takes no scan by it.
+  // WHY the includes() checks: a text that names no tool takes no scan by TOOL.
   if (!TOOL_LITERALS.some((name) => text.includes(name))) return out
-  readCommands(text, [...text.matchAll(TOOL)].map((match) => match.index), 0, text.length, 0, out)
+  const tools = [...text.matchAll(TOOL)].map((match) => match.index).filter((at) => startsWord(text, at))
+  readCommands(text, tools, 0, text.length, 0, out)
   return out
 }

@@ -2,17 +2,18 @@
 // WHY it only says where a candidate stands and patterns.ts (toolContextHides) decides: the name and value gates live there, so this file does not import them and there is no cycle.
 // Each scan reads one character class and never goes back, so the cost is linear.
 
-import { readWord, runEnd, skipBlanks, valueAt } from "./shell-words"
+import { readWord, runEnd, skipBlanks, startsWord, valueAt } from "./shell-words"
 import { toolPasswords } from "./tool-commands"
 
 /** One value: text[start, end), with the quote around it. `name`: the option or parameter it belongs to, when it has one. `sure`: the context alone says it is a password, so its shape is not judged. */
 export type ToolValue = { start: number; end: number; quote: string; name?: string; sure: boolean }
 
-const CONFIG_SET = /(?<![A-Za-z0-9_-])config(?:ure)?[ \t]+set(?=[ \t])/g
+const CONFIG_SET = /config(?:ure)?[ \t]+set(?=[ \t])/g
 /** `aws configure set aws_secret_access_key <v>`, `npm config set //host/:_authToken <v>`, `npm config set name=<v>`. */
 function configValues(text: string, out: ToolValue[]): void {
   CONFIG_SET.lastIndex = 0
   for (let match = CONFIG_SET.exec(text); match !== null; match = CONFIG_SET.exec(text)) {
+    if (!startsWord(text, match.index)) continue
     let at = CONFIG_SET.lastIndex
     let name: string | undefined
     let afterFlag = false
@@ -45,7 +46,7 @@ function configValues(text: string, out: ToolValue[]): void {
   }
 }
 
-const NETRC_ENTRY = /(?<![A-Za-z0-9_.-])(?:machine|default)(?=[\s\x5c])/g
+const NETRC_ENTRY = /(?:machine|default)(?=[\s\x5c])/g
 const NETRC_GAP = /\s+/y
 const NETRC_TOKEN = /[^\s\x22\x27\x60\x5c]+/y
 /** The netrc token after the whitespace at `from`; whitespace can also be written as backslash-n in serialized text. */
@@ -63,6 +64,7 @@ function netrcToken(text: string, from: number): [number, number] {
 function netrcValues(text: string, out: ToolValue[]): void {
   NETRC_ENTRY.lastIndex = 0
   for (let match = NETRC_ENTRY.exec(text); match !== null; match = NETRC_ENTRY.exec(text)) {
+    if (!startsWord(text, match.index) || text.charAt(match.index - 1) === ".") continue
     let at = NETRC_ENTRY.lastIndex
     if (match[0] === "machine") at = netrcToken(text, at)[1]
     let login = false

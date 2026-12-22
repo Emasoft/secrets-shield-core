@@ -11,6 +11,9 @@ const BLANKS = /[ \t]+/y
 
 export const isQuote = (char: string): boolean => char === "\x22" || char === "\x27" || char === "\x60"
 
+/** Whether no letter, digit, underscore or hyphen stands right before `at`, so a name found there is not the end of a longer one. */
+export const startsWord = (text: string, at: number): boolean => at === 0 || !/[A-Za-z0-9_-]/.test(text.charAt(at - 1))
+
 export function runEnd(re: RegExp, text: string, at: number): number {
   re.lastIndex = at
   return re.test(text) ? re.lastIndex : at
