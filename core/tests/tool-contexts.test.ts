@@ -217,6 +217,7 @@ describe("the bounds named in KNOWN-MISSES tool-argument-list", () => {
     expect(redact(`docker login -p \x27${pw}\nline two stays\nit\x27s fine`).text).toBe(`docker login -p \x27${M}\nline two stays\nit\x27s fine`)
     // In a Windows path the same two characters are no line end.
     for (const file of ["C:\\new\\a.txt", ".\\new\\a.txt", "..\\new", "%TEMP%\\new", "$env:TEMP\\new", "\\\\host\\new\\a", "out\\new\\a.txt", "out\\notes.txt", "\\new\\a.txt"]) hides(v => `run("curl -o ${file} -u admin:${v}")`)
+    for (const option of ["--output=C:\\new", "-oC:\\new", "--output=.\\new\\a"]) hides(v => `run("curl ${option} -u admin:${v}")`)
   })
 
   test("a quote that opens the password and never closes hides the rest of the line, up to the end of the string around it", () => {

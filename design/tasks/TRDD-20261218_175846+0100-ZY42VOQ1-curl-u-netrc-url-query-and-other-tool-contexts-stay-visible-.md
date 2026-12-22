@@ -4,7 +4,7 @@ title: curl -u, netrc, URL query and other tool contexts stay visible (issue 7 s
 column: testing
 status: tasked
 created: 2026-12-18T17:58:46+0100
-updated: 2026-12-22T16:32:26+0100
+updated: 2026-12-22T17:44:17+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -32,6 +32,7 @@ The janitor session decided these on issue 7 and they are not written: URL query
 - Correction to the line above: 11 of the 13 new places were read, not 12 (7 correct, 4 prose).
 - 2026-12-22 (commit b325b2b): a password quoted on its own (curl -u admin:'v') or in pieces is read through all its pieces. Rescan of one janitor checkout on this commit against v0.4.0 (3033 files, 42 MB, complete): 8 new places in code and tests, of which the 7 read are correct and one is the transcript corpus line; one design card line was not read either; the 4 prose hits are gone. The 2 freed lines hold a value that is more than half mask characters, so they follow the owner's ruling on issue 17.
 - 2026-12-22, after b325b2b: whether a quote ends the string around the command is decided by the quotes opened before the command on its line, no longer by the text after the quote. A generator (core/tests/shell-quoting.ts) writes passwords in every way a shell quotes them; its first run found 96 of 6000 visible (escaped blank, escaped quote outside a string, a command after a written line end), now 0 of 446000 over many sequences; in 2 of the last 216000 a closing parenthesis was hidden with the password.
+- 2026-12-22 (commits cc65b7a and 939771f, v0.5.0-rc3): commands inside strings are decoded and read on their own, a line end closes the command, and the over-hides the janitor found in rc2 (ports after ssh, find options, plain long options, later lines) are gone. Correction to the entry on the generator: it did not write every way a shell quotes; extended with the dollar quote forms, quotes before the command and nested strings it found 4415 of 12000 and 3128 of 8000 on 228a5f6, and 0 of 102000 on 939771f. rc3 still leaves a password visible after a drive path behind an option inside a string (--output=C:, then a folder that starts with n); fixed after rc3.
 
 ## Probe
 
