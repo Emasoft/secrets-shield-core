@@ -24,6 +24,8 @@ describe("a provider key that touches a run of x is hidden", () => {
   test("a run that touches the name of an AWS secret, and keys far from each other in one text", () => {
     const secret = body(40)
     for (const join of [" = ", "=", ": \x27", "\x22: \x22"]) expect(redact(`XXXXaws_secret_access_key${join}${secret} end`).text).not.toContain(secret)
+    const basic = "dXNlcjpw" + "YXNzd29yZDEy"
+    for (const name of ["Authorization", "Proxy-Authorization"]) for (const scheme of ["Basic", "Bearer", "token"]) expect(redact(`xxxx${name}: ${scheme} ${basic} end`).text).not.toContain(basic)
     const google = "AI" + "za" + body(35)
     const text = `xxx ${"word ".repeat(200)}xxxxxxxx${google} ${"word ".repeat(200)}${google}XXXX maxxximum`
     expect(redact(text).text).not.toContain(google)
@@ -45,7 +47,7 @@ describe("a provider key that touches a run of x is hidden", () => {
 })
 
 describe("the search beside runs of x is linear", () => {
-  for (const [name, unit] of [["one run", "x"], ["many short runs", "xxxa"], ["prefixes before runs", "np" + "m_xxxx "]] as const) {
+  for (const [name, unit] of [["one run", "x"], ["many short runs", "xxxa"], ["prefixes before runs", "np" + "m_xxxx "], ["many long words with a run", "placeholder_xxxx_value\n"], ["names with a run and a value", "xxxx_long_setting_name = some_value "]] as const) {
     test(name, { timeoutMs: 120000 }, () => {
       const make = (n: number): string => unit.repeat(Math.ceil(n / unit.length)).slice(0, n)
       expect(measureLinear((text) => redact(text).text.length, make, 16 * 1024, 128 * 1024).verdict).toBe("linear")

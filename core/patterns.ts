@@ -1170,7 +1170,7 @@ function hideBesideRuns(text: string, hits: Hits, found: Map<string, string>): s
 const KEY_CHARACTER = /[A-Za-z0-9_.+\/=~-]/
 // The name of an AWS secret stands before its value.
 const NAME_REACH = 64
-const SECRET_VALUE = /^["\x27]?\s*[=:]\s*["\x27]?[A-Za-z0-9\/+=]+/
+const SECRET_VALUE = /^["\x27]?\s*[=:]\s*["\x27]?(?:(?:Bearer|Basic|token|Token)\s+)?[A-Za-z0-9\/+=._~-]+/
 // No provider key with a run of 3 beside it is shorter.
 const SHORTEST_BESIDE = 16
 
@@ -1190,8 +1190,8 @@ function applyBesideMasks(text: string, hits: Hits, found: Map<string, string>):
       while (end < text.length && KEY_CHARACTER.test(text.charAt(end))) end++
     }
     goOn()
-    // A run can touch the name of an AWS secret too (`XXXXaws_secret_access_key = "<v>"`): the value behind it belongs to the piece.
-    const value = /key$/i.test(text.slice(end - 3, end)) ? SECRET_VALUE.exec(text.slice(end, end + NAME_REACH))?.[0] : undefined
+    // A run can touch the name of a secret too (`XXXXaws_secret_access_key = "<v>"`, `xxxxAuthorization: Basic <v>`): the value behind any name belongs to the piece.
+    const value = SECRET_VALUE.exec(text.slice(end, end + NAME_REACH))?.[0]
     if (value !== undefined) {
       end += value.length
       goOn()

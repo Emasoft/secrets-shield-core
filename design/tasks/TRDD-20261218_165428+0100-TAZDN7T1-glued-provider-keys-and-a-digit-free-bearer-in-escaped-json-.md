@@ -4,7 +4,7 @@ title: Glued provider keys and a digit-free bearer in escaped JSON stay visible
 column: todo
 status: tasked
 created: 2026-12-18T16:54:28+0100
-updated: 2026-12-22T23:29:00+0100
+updated: 2026-12-22T23:41:01+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -29,6 +29,7 @@ Probed 2026-12-18 with fake values on v030-release. An sk- or hf_ key glued to a
 - OWNER ANSWER 2026-12-22 (AskUserQuestion): 'Accept the rule (Recommended)'. A complete provider key that touches a run of 3 or more x or X is hidden without a name, from 0.5.0.
 - 2026-12-22: the copies of the fixed-length rules took a placeholder (npm_ and 40 X) for a key with a run behind it, the one false hit on 335 MB of real files. A body that starts with 12 or more x or X is left by them now; the older rules keep their decisions on such tokens.
 - 2026-12-22: the search beside runs of x went over the whole text about three times more as soon as it held one xxx; a 16 MB file of code took 49.6 s of CPU against 19.6 s with v0.4.0 and ran into the time limit of the scanner, so it was not scanned. Only the piece around each run is read now: 21.6 s. Compared with ad4df9d on random texts the output is the same (37871 texts after one lost form, a run glued to the name aws_secret_access_key, was found by that comparison and fixed).
+- 2026-12-22: c3b2c5a lost one more form that ad4df9d hides, a run glued to Authorization: Basic <v>. The piece around a run now takes the value behind any name. 97485 random texts with three new seeds, these forms included, give the same output as ad4df9d. The cost of text full of x stays: 1 MB of x 9 times v0.4.0, of words such as placeholder_xxxx_value 5 times.
 
 ## Probed shapes
 
