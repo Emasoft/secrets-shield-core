@@ -7,6 +7,7 @@
 //   {"op": "jsonl", "t": s, "homes": [...], "passes": [...]} -> redactJsonLine(s) first, always (a secret behind a JSON escape too; a line that is not JSON goes through redact), then on each decoded string of its output: redactHome when "passes" is absent, else only the passes it names among "cards", "email", "home" (redactHome runs only when "home" is named), on the whole text when it is not JSON; the line stays valid JSON when it was
 //   {"op": "all", "t": s, "homes": [...], "passes": [...]} -> redactAll(s, homes, passes): every pass of the pipeline (pipeline.ts) in its own order; "passes" is optional (absent = all four) and, when present, a non-empty array of "secrets", "cards", "email", "home"
 //   {"op": "ansi", "t": s}                     -> redactAnsi(s): terminal output with escape codes; each on-screen character of a secret becomes "*" and nothing moves
+// "unlabeled": true, in a request with no op and in "both", "jsonl" and "all", also hides long tokens that have no name (unlabeled.ts), checksums and commit ids included. Absent or false = off; "home" and "ansi" refuse it.
 // Response {"t": <redacted text>, "h": {<kind>: <count>}}; for "both", "jsonl" and "all" the counts of the passes are merged.
 // Any failure: ONE line {"error": "<fixed text>"}, exit 2. Nothing else is ever written to stdout.
 //
@@ -17,6 +18,7 @@ import { redactAnsi } from "./ansi.ts"
 import { redactHome } from "./home.ts"
 import { addHits, mapJsonLineStrings, redact, redactJsonLine, redactText, type Hits } from "./patterns.ts"
 import { ALL_PASSES, isPass, redactAll, type Pass } from "./pipeline.ts"
+import { redactUnlabeled } from "./unlabeled.ts"
 
 const decoder = new TextDecoder("utf-8")
 
@@ -44,7 +46,7 @@ const handle = async (line: string): Promise<void> => {
   } catch {
     return fail("request line is not valid JSON")
   }
-  const fields = request as { t?: unknown; op?: unknown; homes?: unknown; passes?: unknown } | null
+  const fields = request as { t?: unknown; op?: unknown; homes?: unknown; passes?: unknown; unlabeled?: unknown } | null
   const text = fields?.t
   if (typeof text !== "string") return fail("request has no string field t")
   const op = fields?.op
@@ -55,6 +57,10 @@ const handle = async (line: string): Promise<void> => {
   // passes belongs to ops "all" and "jsonl" only: the other ops take no pass set and ignore the field, as they always ignored unknown fields. An empty array is refused: it would return the text unredacted.
   const rawPasses = fields?.passes
   if ((op === "all" || op === "jsonl") && rawPasses !== undefined && !(Array.isArray(rawPasses) && rawPasses.length > 0 && rawPasses.every(isPass))) return fail("passes is not a non-empty array of passes")
+  // WHY a wrong use is refused and not ignored: a caller that asks for the opt-in set and does not get it would send out what it meant to hide.
+  const unlabeled = fields?.unlabeled
+  if (unlabeled !== undefined && typeof unlabeled !== "boolean") return fail("unlabeled is not a boolean")
+  if (unlabeled === true && (op === "ansi" || op === "home")) return fail("unlabeled is not supported by this op")
   let out: string
   const hits: Hits = {}
   try {
@@ -114,6 +120,15 @@ const handle = async (line: string): Promise<void> => {
         out = home.text
         addHits(hits, home.hits)
       }
+    }
+    if (unlabeled === true) {
+      // WHY last: it sees only what every other pass left, and a caller that names no "secrets" pass still gets it. In a JSON line it reads each decoded string, as the other passes do.
+      const hide = (value: string): string => {
+        const r = redactUnlabeled(value)
+        addHits(hits, r.hits)
+        return r.text
+      }
+      out = op === "jsonl" && isJson(text) ? mapJsonLineStrings(out, hide) : hide(out)
     }
   } catch (e) {
     return fail("redaction threw " + (e instanceof Error ? e.name : "a non-error"))

@@ -8,6 +8,7 @@ import type { EmailOptions } from './email'
 import { redactHome } from './home'
 import { addHits, redact } from './patterns'
 import type { Hits } from './patterns'
+import { redactUnlabeled } from './unlabeled'
 
 // WHY this order, each step fed the previous step's output text:
 //   cards after secrets: a digit run inside a token is already a marker, so the card pass cannot split a token.
@@ -22,10 +23,17 @@ export function isPass(value: unknown): value is Pass {
 }
 
 // WHY the options are one record keyed by pass and passed only to the runner that reads them: the report sanitizer must turn the email clone-address rule off (TRDD-L1I0FP5T), and the other passes have no setting; an absent entry means that pass default, so every existing caller is unchanged.
-export type PassOptions = { email?: EmailOptions }
+// `secrets.unlabeled` turns on the opt-in rule set of unlabeled.ts (TRDD-J6ONINF8). It runs right after redact, so the named rules keep their kinds and it sees only what they left.
+export type PassOptions = { email?: EmailOptions; secrets?: { unlabeled?: boolean } }
 
 const RUNNERS: Record<Pass, (text: string, homes: readonly string[], options: PassOptions) => { text: string; hits: Hits }> = {
-  secrets: (text) => redact(text),
+  secrets: (text, _homes, options) => {
+    const named = redact(text)
+    if (options.secrets?.unlabeled !== true) return named
+    const rest = redactUnlabeled(named.text)
+    addHits(named.hits, rest.hits)
+    return { text: rest.text, hits: named.hits }
+  },
   cards: (text) => redactCards(text),
   email: (text, _homes, options) => redactEmails(text, options.email),
   home: (text, homes) => redactHome(text, homes),

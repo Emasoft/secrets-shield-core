@@ -740,3 +740,17 @@ describe("known miss: tool passwords outside a command line", () => {
     check("the command is hidden", hidden(list.join(" "), v))
   })
 })
+
+describe("known miss: a long token with no name", () => {
+  test("KNOWN MISS unlabeled-long-token: a long token with no name stays visible unless the option unlabeled is on, the same token under a secret name is hidden", () => {
+    const tokens = [fake("5b8d0f3a".repeat(4)), fake("5b8d0f3a".repeat(8)), fake("Hy6Nw3Pt".repeat(6).slice(0, 43)), fake("h7t2r5".repeat(6))]
+    for (const token of tokens) {
+      for (const text of [`deploy-tool ${token}`, `X=${token} ./run.sh`]) {
+        check("redact shows it", shown(text, token))
+        check("redactAll shows it", redactAll(text, []).text.includes(token))
+        check("the option hides it", !redactAll(text, [], undefined, { secrets: { unlabeled: true } }).text.includes(token))
+      }
+      check("a secret name hides it", hidden(`API_TOKEN=${token}`, token))
+    }
+  })
+})

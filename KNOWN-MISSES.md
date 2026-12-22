@@ -584,11 +584,19 @@ Hidden instead: The same command as one string.
 Card: TRDD-ZY42VOQ1
 Test: KNOWN MISS tool-argument-list: a password in an argument list of separate strings stays visible, the same command as one string is hidden
 
+## unlabeled-long-token
+
+Reason: (c) a bound kept for a reason named in the entry: a long random-looking string with no name and no known prefix cannot be told from a checksum or a content hash, so redact leaves it (secrets-shield-core#7 request 4; owner ruling of 2026-12-22: hide it only when a consumer asks).
+Shape: 32 or 64 hex digits, 44 base64 characters or 36 lowercase letters and digits, alone or as the value of a neutral name, through redact, redactAll and the bridge without the option.
+Hidden instead: The same strings with the option unlabeled (core/unlabeled.ts), and under a secret name without it.
+Card: TRDD-J6ONINF8
+Test: KNOWN MISS unlabeled-long-token: a long token with no name stays visible unless the option unlabeled is on, the same token under a secret name is hidden
+
 ## over-half-masked-value
 
 Reason: (c) a bound kept for a reason named in the entry: the owner ruling of 2026-12-19 on secrets-shield-core#17 (version A1, alreadyMasked in core/patterns.ts): an assignment-like value whose mask runs are more than half of its length counts as already redacted.
 Shape: The value of a secret-named assignment (a line, a JSON or escaped-JSON pair, a mid-line assignment) whose runs of one or more ellipsis characters, 3 or more dots, stars or bullets, or 4 or more x or X are more than half of it, and whose visible pieces are not a complete provider token. A generic password padded with a mask run longer than itself is left visible, because only provider shapes can be recognised as complete.
-Hidden instead: The same secret alone; the secret cut with an ellipsis or three dots after a visible prefix (one or three characters are never more than half; telling a cut prefix from a whole value needs a table of provider lengths, option B, not built); the secret padded with other mask characters (U+25CF, U+00B7, #); a complete provider key padded with a longer run; and a provider token whose body is x or X runs, hidden by the owner decisions of 2026-11-05 because the rule is not applied to provider rules.
+Hidden instead: The same secret alone; the secret cut with an ellipsis or three dots after a visible prefix (one or three characters are never more than half, and the text does not say how long the whole value was; owner ruling of 2026-12-22: keep hiding it, no table of provider lengths); the secret padded with other mask characters (U+25CF, U+00B7, #); a complete provider key padded with a longer run; and a provider token whose body is x or X runs, hidden by the owner decisions of 2026-11-05 because the rule is not applied to provider rules.
 Card: TRDD-L3MWJYOE
 Test: KNOWN MISS over-half-masked-value: a secret padded with a mask run longer than itself is left visible, the same secret alone, cut with an ellipsis or three dots, or padded with other mask characters is hidden
 
