@@ -1,10 +1,10 @@
 ---
 trdd-id: Q1TE8HH4
 title: Context-based judgement of hex strings and stored secrets, vault removal API (issue 19)
-column: backburner
+column: dev
 status: tasked
 created: 2026-12-19T12:16:21+0100
-updated: 2026-12-19T14:57:18+0100
+updated: 2026-12-22T13:10:12+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: feature
@@ -34,3 +34,4 @@ JEV-AUTO-ALLOW CORRECTION 2026-12-19 (peer): its earlier ctx answer is UNVERIFIE
 BRIDGE TOLERANCE CHECK 2026-12-19 (main agent, read core/redact_bridge.ts lines 40-60, not run): handle() JSON.parses the line and reads only t, op, homes, passes by name; any other field, ctx included, is never examined, so an extra field is ignored today. A comment there says unknown fields were always ignored. Not run against a live request. The Jev-path caller and PostToolUse tool-input questions stay with the mod.
 OWNER ANSWER 2026-12-19 (real user input via AskUserQuestion, after the question stated agent-release options): rule for releasing a falsely redacted secret = 'Agent, any rule': an agent may release any value through the library function, whatever rule matched it. The janitor's human-only-for-strong-rule option was offered and NOT chosen. Open points still for the design: how a context input stays non-forgeable (janitor requirement), the vault schema change (owner decides, other consumers jss and jev-auto-allow not yet asked), and that restore.ts stays human-only unless this card changes it. Nothing built.
 CORRECTION 2026-12-19 by the main agent: the draft condition that output without a context argument is unchanged is false against the janitor bridge. The janitor worker reported, not rerun by me, that 3 of 200 fixed inputs differ, all in the stricter direction, from terminal-code handling in v0.4.0-rc1. The condition must read: unchanged except for terminal-code handling, pinned by a differential test over fixed inputs. The owner sentence in issue 17 comes from the issue body filed by the janitor, which quotes the owner; the main agent has no other owner source.
+- OWNER ANSWER 2026-12-22 (AskUserQuestion): 'Add the table (Recommended)'. One new table in the vault that holds only the file path and a hash of the released value; existing tables stay unchanged; released values stay released in that file only; entries can be listed and removed; tested on a copy of an old vault first.

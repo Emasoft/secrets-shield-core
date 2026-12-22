@@ -1,10 +1,10 @@
 ---
 trdd-id: ZY42VOQ1
 title: curl -u, netrc, URL query and other tool contexts stay visible (issue 7 step 3)
-column: design_human_review
+column: dev
 status: tasked
 created: 2026-12-18T17:58:46+0100
-updated: 2026-12-19T16:23:17+0100
+updated: 2026-12-22T13:10:04+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -24,6 +24,7 @@ The janitor session decided these on issue 7 and they are not written: URL query
 ## Approval log
 
 - 2026-12-18T17:58:46+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- OWNER ANSWER 2026-12-22 (AskUserQuestion): 'All eight (Recommended)'. Build URL query parameters, netrc password lines, config set of a secret name, sshpass -p, docker login -p, curl -u user:value, openssl -k/-K/-pass and glued mysql -p. Each rule applies only to the named tool and hides only the value; tests per rule and a false-hit measurement on real source files before release.
 
 ## Probe
 
