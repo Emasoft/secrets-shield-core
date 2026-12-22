@@ -1,10 +1,10 @@
 ---
 trdd-id: Q1TE8HH4
 title: Context-based judgement of hex strings and stored secrets, vault removal API (issue 19)
-column: dev
+column: testing
 status: tasked
 created: 2026-12-19T12:16:21+0100
-updated: 2026-12-22T13:10:12+0100
+updated: 2026-12-22T14:08:04+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: feature
@@ -35,3 +35,4 @@ BRIDGE TOLERANCE CHECK 2026-12-19 (main agent, read core/redact_bridge.ts lines 
 OWNER ANSWER 2026-12-19 (real user input via AskUserQuestion, after the question stated agent-release options): rule for releasing a falsely redacted secret = 'Agent, any rule': an agent may release any value through the library function, whatever rule matched it. The janitor's human-only-for-strong-rule option was offered and NOT chosen. Open points still for the design: how a context input stays non-forgeable (janitor requirement), the vault schema change (owner decides, other consumers jss and jev-auto-allow not yet asked), and that restore.ts stays human-only unless this card changes it. Nothing built.
 CORRECTION 2026-12-19 by the main agent: the draft condition that output without a context argument is unchanged is false against the janitor bridge. The janitor worker reported, not rerun by me, that 3 of 200 fixed inputs differ, all in the stricter direction, from terminal-code handling in v0.4.0-rc1. The condition must read: unchanged except for terminal-code handling, pinned by a differential test over fixed inputs. The owner sentence in issue 17 comes from the issue body filed by the janitor, which quotes the owner; the main agent has no other owner source.
 - OWNER ANSWER 2026-12-22 (AskUserQuestion): 'Add the table (Recommended)'. One new table in the vault that holds only the file path and a hash of the released value; existing tables stay unchanged; released values stay released in that file only; entries can be listed and removed; tested on a copy of an old vault first.
+- BUILT 2026-12-22 (commits d662fe3, 8e25596). Requirement 1: isGitHash in core/git-hash.ts, used by the opt-in pass; it never undoes a named rule, so a forged context word can only free a string that redact leaves visible anyway. Requirement 2: no function reads the vault to decide whether a string is a secret: scan.ts looks a value up only to reuse its id after a rule found it, and known.ts is called by no code of this library. Requirement 3 and 4: scan/release.ts with the table released. Not built: the optional context argument of redact, because no named rule hides a bare hex run outside the GitLab session window.

@@ -1,10 +1,10 @@
 ---
 trdd-id: FO0UKV4Y
 title: Issue 16 bounded exemption for numeric constants and block-glyph bars
-column: design
+column: testing
 status: tasked
 created: 2026-12-19T15:44:53+0100
-updated: 2026-12-19T15:46:55+0100
+updated: 2026-12-22T14:08:10+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: feature

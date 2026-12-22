@@ -1,10 +1,10 @@
 ---
 trdd-id: L3MWJYOE
 title: Issue 17 leave a token already masked by more than half alone
-column: design
+column: testing
 status: tasked
 created: 2026-12-19T15:08:39+0100
-updated: 2026-12-22T13:09:58+0100
+updated: 2026-12-22T14:08:08+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: feature

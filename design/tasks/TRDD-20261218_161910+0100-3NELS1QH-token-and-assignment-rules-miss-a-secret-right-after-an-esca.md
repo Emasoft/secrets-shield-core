@@ -4,7 +4,7 @@ title: Token and assignment rules miss a secret right after an escape such as ba
 column: testing
 status: tasked
 created: 2026-12-18T16:19:10+0100
-updated: 2026-12-19T13:27:06+0100
+updated: 2026-12-22T14:07:55+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -45,6 +45,7 @@ Correction to the line above: load does not explain the failures. The 256 KB tes
 
 After the erase-code change: the x password= growth test failed 2 of 5 runs (absolute time once, ratio 13.27 once) and the pipeline growth test 1 of 4 (ratio 31.92, superlinear). Load was high. No run of the pre-change commit was compared. Cause unknown.
 Also: the a repeated 256 KB timing test failed once after the first colour-code change (five-file run, 922 pass 1 fail), so three timing tests have failed since the escape changes.
+2026-12-22: cause found for the random failures. The helper measured wall-clock time; at load 200 to 250 on 14 cores a run waits longer than it computes. CPU time of one input (tokens and plain lines) at 32, 64, 128, 256 and 512 KB: v0.3.0 7.5 to 113.0 ms, v0.4.0 7.2 to 111.3 ms, v050 7.9 to 107.7 ms, so linear and equal. The helper now counts CPU time (commit 17d6954) and still reports a quadratic scan as superlinear (ratio 60). patterns, pipeline, cards, home and email tests: 1001 pass, 0 fail at load 247. Text full of colour codes costs 2.7 times v0.3.0 (464 against 172 ms for 1 MB) and grows linearly: the price of the terminal-code pass. The C-shape input of the 2026-12-19 note was not repeated.
 
 ## Notes
 

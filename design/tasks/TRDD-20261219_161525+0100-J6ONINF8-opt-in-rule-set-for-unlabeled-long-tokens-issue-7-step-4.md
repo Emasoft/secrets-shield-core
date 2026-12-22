@@ -1,10 +1,10 @@
 ---
 trdd-id: J6ONINF8
 title: opt-in rule set for unlabeled long tokens (issue 7 step 4)
-column: dev
+column: testing
 status: tasked
 created: 2026-12-19T16:15:25+0100
-updated: 2026-12-22T13:10:08+0100
+updated: 2026-12-22T14:08:01+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: feature
@@ -25,3 +25,4 @@ Issue 7 request 4: an opt-in rule set that hides long unlabeled tokens (no name,
 
 - 2026-12-19T16:15:25+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 - OWNER ANSWER 2026-12-22 (AskUserQuestion): 'Build, off by default (Recommended)'. Use the three tests written in issue 7. No output changes unless a project turns the switch on.
+- BUILT 2026-12-22 (commit 8e25596): core/unlabeled.ts, PassOptions secrets.unlabeled, bridge field unlabeled. Off by default; core/tests/unlabeled.test.ts (11 pass) checks that redact and redactAll without the option return the text unchanged. A git object id is left by context (core/git-hash.ts).
