@@ -2,6 +2,7 @@
 import { describe, expect, test } from "claude-code/testing"
 
 import { mark, redact } from "../patterns"
+import { measureLinear } from "./load/timing"
 
 // Every fake is assembled at run time, so no line of this file reads as a secret.
 const body = (n: number): string => "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW2yZ4".repeat(4).slice(0, n)
@@ -32,6 +33,15 @@ describe("a provider key that touches a run of x is hidden", () => {
   test("a run of x alone, and a word that holds one, stay", () => {
     for (const text of ["xxxxxxxxxxxx", "see XXXX-XXXX and xxx.example", "np" + "m_xxxxxxxx", "np" + "m_" + "X".repeat(40), "AI" + "za" + "x".repeat(60), "maxxxximum"]) expect(redact(text)).toEqual({ text, hits: {} })
   })
+})
+
+describe("the search beside runs of x is linear", () => {
+  for (const [name, unit] of [["one run", "x"], ["many short runs", "xxxa"], ["prefixes before runs", "np" + "m_xxxx "]] as const) {
+    test(name, { timeoutMs: 120000 }, () => {
+      const make = (n: number): string => unit.repeat(Math.ceil(n / unit.length)).slice(0, n)
+      expect(measureLinear((text) => redact(text).text.length, make, 16 * 1024, 128 * 1024).verdict).toBe("linear")
+    })
+  }
 })
 
 describe("the quote of a value that never closes stays in the text", () => {

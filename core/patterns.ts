@@ -137,8 +137,6 @@ const PLACEHOLDER = /^(\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|\$\(.*\)|\{\{.*\}\}|<[^>]*
 // tests/patterns.test.ts (`hidden by decision: 20 upper-case X` and `20 lower-case x` for glpat-, `16 lower-case x` for the GitLab session cookie) and by the pypi fake of `finds each kind of token`.
 // An ellipsis or three dots after a visible prefix is never over half, so it stays hidden (KNOWN-MISSES.md over-half-masked-value).
 const MASK_RUN = /\u2026+|\.{3,}|\*{3,}|x{8,}|X{8,}|(?<![A-Za-z0-9])(?:x{4,}|X{4,})(?![A-Za-z0-9])|\u2022{3,}/g
-// A variable of cmd.exe with delayed expansion, read by toolContextHides. WHY letters with at most two digits at the end: a password can stand between exclamation marks too, and digits inside the word tell it apart.
-const CMD_VARIABLE = /^![A-Za-z_]+\d{0,2}!$/
 // A piece without a digit that holds one of these words says itself that it is no secret (`_test_onlyKEYS`).
 const FAKE_WORD = /test|fake|example|dummy|sample|redacted|placeholder|mask|hidden/i
 
@@ -1070,9 +1068,8 @@ function toolContextHides(text: string, value: ToolValue): boolean {
   // Prose about a command (`docker login -p with a literal credential`): every false hit among the places read on 247 MB of real files.
   if (value.prose === true && value.quote === '' && /^(?:the|and|but|with|without|for|from|into|are|was|when|then|which|that|this|not|option|options|argument|arguments|flag|flags|parameter|switch|value|reads|takes|asks|prompts)$/i.test(rest)) return false
   // A value of several quoted pieces starts with its quote.
-  // In single quotes `!NAME!` is no variable: cmd.exe does not group with them, and in a shell it is plain text.
-  const isVariable = value.quote !== "\x27" && CMD_VARIABLE.test(rest)
-  return rest.length >= 3 && !/^\\*["'`]?(?:[\s{%<]|\$(?!\\*["']))|\s$/.test(rest) && !isVariable && !PLACEHOLDER.test(rest) && !alreadyMasked(rest)
+  // WHY `!NAME!`, a variable of cmd.exe, is no reference here: `!Summer24!` is an ordinary password, and nothing tells the two apart.
+  return rest.length >= 3 && !/^\\*["'`]?(?:[\s{%<]|\$(?!\\*["']))|\s$/.test(rest) && !PLACEHOLDER.test(rest) && !alreadyMasked(rest)
 }
 
 /** The passwords given to command-line tools, in netrc entries, to `config set` and in URL queries (TRDD-ZY42VOQ1, secrets-shield-core#7). */

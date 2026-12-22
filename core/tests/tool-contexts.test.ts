@@ -269,12 +269,11 @@ describe("the bounds named in KNOWN-MISSES tool-argument-list", () => {
     }
   })
 
-  test("a variable of cmd.exe stays, the same text in single quotes or with digits inside is a password", () => {
-    hides(v => `curl --user "admin:${v}" https://h.example`, "!Mq9VDq9L!")
-    hides(v => `sshpass -p \x27${v}\x27 ssh host`, "!SSH_PASS1!")
-    hides(v => `sshpass -p \x27${v}\x27 ssh host`, "!Qz7Lm2KdXc9R!")
-    stays("sshpass -p !SSH_PASS1! ssh host")
-    stays("curl -u admin:!API_PASS1! https://h.example")
+  test("a password between exclamation marks is hidden, although a variable of cmd.exe is written that way", () => {
+    for (const value of ["!Summer24!", "!letmein!", "!Mq9VDq9L!", "!SSH_PASS1!"]) {
+      hides(v => `sshpass -p ${v} ssh host`, value)
+      hides(v => `curl --user "admin:${v}" https://h.example`, value)
+    }
   })
 
   test("a Windows line end, a tab or a colour code before the line end changes nothing", () => {

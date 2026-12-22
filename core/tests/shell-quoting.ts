@@ -41,7 +41,12 @@ const FRAMES = [
 /** One command line. `words` are the parts of the password that must not be left visible: each is found nowhere else in the line. */
 export function makeCase(random: () => number): Case {
   const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!
-  const letters = (): string => pick([...LETTERS]) + "q" + Math.floor(random() * 10) + pick([...LETTERS])
+  // Half of the words are letters only or end in digits, as ordinary passwords do (`Summer24`): a rule that looks for a digit in the middle must not be what hides them.
+  const word = (): string => Array.from({ length: 4 }, () => pick([...LETTERS])).join("")
+  const letters = (): string => {
+    const kind = random()
+    return kind < 0.25 ? word() : kind < 0.5 ? word() + Math.floor(random() * 90 + 10) : pick([...LETTERS]) + "q" + Math.floor(random() * 10) + pick([...LETTERS])
+  }
   const words = Array.from({ length: 2 + Math.floor(random() * 3) }, letters)
   // Signs stand between the words and at both ends. Not first: $, {, % and <, and not at an end: a blank; those are bounds of the pass (KNOWN-MISSES tool-argument-list).
   const signs = (from: string): string => Array.from({ length: Math.floor(random() * 3) }, () => pick([...from])).join("")

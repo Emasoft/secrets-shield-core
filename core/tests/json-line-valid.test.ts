@@ -66,7 +66,7 @@ describe("a line of JSON stays a line of JSON and hides its secrets", () => {
   test("also on a line with text around the JSON, and pretty-printed: the JSON stays and a secret beside it is hidden", () => {
     const doc = { files: [{ lines: ["API" + "KEY=", "sshpass -p \\"] }], token: ["mysql -p="], note: `use\n${TOKEN}`, more: `x\npassword=${PASSWORD}`, branch: "" }
     const harmless = JSON.stringify({ files: [{ lines: ["API" + "KEY="] }], branch: "" })
-    for (const [before, after] of [["", ","], ["12:", ""], ["    12\t", ""], ["INFO got ", ""], ["[INFO] ", ""], ["[2026-12-22 10:00] [main] {a} ", ""], ["", " took 5 ms"], ["", " [200]"], ["", " {ok} [\x22a\x22]"], ["msg=\x22x y\x22 ", " by=\x27me\x27"], ["it\x27s ", ""]] as const) {
+    for (const [before, after] of [["", ","], ["12:", ""], ["    12\t", ""], ["INFO got ", ""], ["[INFO] ", ""], ["[2026-12-22 10:00] [main] {a} ", ""], ["[a] [b] [c] [d] [e] [f] [g] ", ""], ["", " took 5 ms"], ["", " [200]"], ["", " {ok} [\x22a\x22]"], ["msg=\x22x y\x22 ", " by=\x27me\x27"], ["it\x27s ", ""], ["", " next="]] as const) {
       const out = redactText(before + JSON.stringify(doc) + after).text
       expect(out.startsWith(before) && out.endsWith(after)).toBe(true)
       expect(Object.keys(JSON.parse(out.slice(before.length, out.length - after.length)) as object)).toEqual(Object.keys(doc))
@@ -85,7 +85,7 @@ describe("a line of JSON stays a line of JSON and hides its secrets", () => {
     for (const key of ["token:", "token= ", "export TOKEN=", "export TOKEN=\x22", "x password=\x27"]) {
       for (const [name, run] of OUTPUTS) expect(`${name} ${key} ${run(JSON.stringify({ [key]: PASSWORD })).includes(PASSWORD)}`).toBe(`${name} ${key} false`)
     }
-    const line = JSON.stringify({ "Token?": "yes1", "export TOKEN": "yes1", "password ": "yes1", "token: last used": "2026-12-22", "Jwt:ClientId": "yes1" })
+    const line = JSON.stringify({ "Token?": "yes1", "export TOKEN": "yes1", "password ": "yes1", "token: last used": "2026-12-22", "token: \x22last used\x22": "2026-12-22", "Jwt:ClientId": "yes1" })
     expect(redactJsonLine(line)).toEqual({ text: line, hits: {} })
   })
   test("a password can hold brackets and start with JSON", () => {
