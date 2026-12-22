@@ -26,7 +26,7 @@ const ansi = (piece: string): string => `$\x27${piece.replace(/[\\\x27]/g, "\\$&
 const translated = (piece: string): string => "$" + double(piece)
 
 /** Every option that takes a password, with W for the written password and U for the written user and password. */
-const TEMPLATES = [
+export const TEMPLATES = [
   "sshpass -p W ssh host", "sshpass -pW ssh host", "sshpass -v -p W scp a b", "docker login -u me -p W reg.example", "docker login -u me --password W reg.example", "docker login --password=W -u me", "docker login -u me -pW",
   // @ is the user and its colon, added below: written out here, the line looks like a real login to a secrets scanner.
   "curl -u @W https://h.example", "curl -u@W https://h.example", "curl -sS --user @W https://h.example", "curl --user=@W https://h.example", "curl https://h.example -x p:80 --proxy-user @W", "curl \x22-u\x22 @W https://h.example",

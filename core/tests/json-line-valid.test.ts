@@ -66,7 +66,7 @@ describe("a line of JSON stays a line of JSON and hides its secrets", () => {
   test("also on a line with text around the JSON, and pretty-printed: the JSON stays and a secret beside it is hidden", () => {
     const doc = { files: [{ lines: ["API" + "KEY=", "sshpass -p \\"] }], token: ["mysql -p="], note: `use\n${TOKEN}`, more: `x\npassword=${PASSWORD}`, branch: "" }
     const harmless = JSON.stringify({ files: [{ lines: ["API" + "KEY="] }], branch: "" })
-    for (const [before, after] of [["", ","], ["12:", ""], ["    12\t", ""], ["INFO got ", ""], ["[INFO] ", ""], ["[2026-12-22 10:00] [main] {a} ", ""], ["[a] [b] [c] [d] [e] [f] [g] ", ""], ["", " took 5 ms"], ["", " [200]"], ["", " {ok} [\x22a\x22]"], ["msg=\x22x y\x22 ", " by=\x27me\x27"], ["it\x27s ", ""], ["", " next="]] as const) {
+    for (const [before, after] of [["", ","], ["12:", ""], ["    12\t", ""], ["INFO got ", ""], ["[INFO] ", ""], ["[2026-12-22 10:00] [main] {a} ", ""], ["[a] [b] [c] [d] [e] [f] [g] ", ""], ["", " took 5 ms"], ["", " [200]"], ["", " {ok} [\x22a\x22]"], ["msg=\x22x y\x22 ", " by=\x27me\x27"], ["it\x27s ", ""], ["", " token="], ["password= ", ""]] as const) {
       const out = redactText(before + JSON.stringify(doc) + after).text
       expect(out.startsWith(before) && out.endsWith(after)).toBe(true)
       expect(Object.keys(JSON.parse(out.slice(before.length, out.length - after.length)) as object)).toEqual(Object.keys(doc))
@@ -88,6 +88,12 @@ describe("a line of JSON stays a line of JSON and hides its secrets", () => {
     const line = JSON.stringify({ "Token?": "yes1", "export TOKEN": "yes1", "password ": "yes1", "token: last used": "2026-12-22", "token: \x22last used\x22": "2026-12-22", "Jwt:ClientId": "yes1" })
     expect(redactJsonLine(line)).toEqual({ text: line, hits: {} })
   })
+  test("KNOWN LIMIT: after 8 brackets that open no document the JSON of a line is no longer found, and redact can break it as v0.4.0 does", () => {
+    const line = JSON.stringify({ files: [{ lines: ["API" + "KEY="] }], branch: "" })
+    expect(redact("[a] ".repeat(7) + line).hits).toEqual({})
+    expect(redact("[a] ".repeat(8) + line).hits).toEqual({ assignment: 1 })
+  })
+
   test("a password can hold brackets and start with JSON", () => {
     for (const value of ["}1234567", "]12345", ",1234567"]) expect(redact(`cd app; password="${value}" npm start`).text).not.toContain(value)
     for (const value of ["[]Qz7Lm2Kd", "Qz7{}Lm2Kd", "Qz7[]Lm2Kd", "[1]Qz7Lm2Kd"]) for (const quote of ["\x22", "\x27"]) {
