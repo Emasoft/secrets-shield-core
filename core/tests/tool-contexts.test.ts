@@ -240,8 +240,10 @@ describe("the bounds named in KNOWN-MISSES tool-argument-list", () => {
     for (const quote of ["\x27", "\\\x22"]) for (const path of ["C:\\my dir", "%TEMP%", "my files/out", "."]) hides(v => `run("curl -o ${quote}${path}${quote}\\new -u admin:${v}")`)
   })
 
-  test("a written line end after a quoted header ends the command, also when the header holds a slash", () => {
+  test("a written line end after a quoted header, quoted plain text or JSON data ends the command, also when a slash stands in it", () => {
     for (const header of ["Accept: x", "Accept: application/json"]) stays(JSON.stringify({ command: `curl -H "${header}"\nmytool -u admin:adm1` }))
+    stays(JSON.stringify({ command: "curl --data \x22two words\x22\nmytool -u admin:adm1" }))
+    stays(JSON.stringify({ command: `curl --json \x27${JSON.stringify({ "a/b": 1 })}\x27\nmytool -u admin:adm1` }))
   })
 
   test("a written line end after a URL, a redirection or a plain word ends the command", () => {
