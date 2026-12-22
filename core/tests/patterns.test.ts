@@ -760,7 +760,7 @@ describe('a port-skip query scan is linear up to 256 KB and still tells a port f
     expect(hits['url-password']).toBe(1)
     expect(text.endsWith('https://admin:' + marker + '@db.example')).toBe(true)
   })
-      // WHY the minimum of 3 timed runs after a warm-up (minMs): load only adds time, so one slow run must not fail the 1000 ms bound, which stays (TRDD-5J3ITQXY); the hit count is asserted on a separate untimed call. The bound is CPU time; timeoutMs is wall time, and at a load near 200 five runs took 39 s, so it is far above the 5 s they take on a free machine.
+  // WHY the minimum of 3 timed runs after a warm-up (minMs): load only adds time, so one slow run must not fail the 1000 ms bound, which stays (TRDD-5J3ITQXY). timeoutMs 30000: 1 warm-up + 3 timed runs at the bound is 4 s, close to the 5 s runner default.
   test('100 KB of x followed by :// 10000 times finishes in under 1 s (pinned: linear today)', { timeoutMs: 30000 }, () => {
     const input = 'x'.repeat(100 * 1024) + '://'.repeat(10000)
     expect(minMs(() => redact(input).text.length, 3).ms).toBeLessThan(1000)
@@ -2672,8 +2672,8 @@ describe('jwt tokens with shorter segments or a non-eyJ payload segment are hidd
   ]
   for (const [name, build] of slowShapes) {
     for (const [size, label] of [[KB256, '256 KB'], [MB, '1 MB']] as const) {
-      // WHY the minimum of 3 timed runs after a warm-up (minMs): load only adds time, so one slow run must not fail the 1000 ms bound, which stays (TRDD-5J3ITQXY); the hit count is asserted on a separate untimed call. timeoutMs 30000: 1 warm-up + 3 timed + 1 correctness call at the bound is 5 s, the runner default.
-      test(`${label} of ${name} is redacted in under a second`, { timeoutMs: 30000 }, () => {
+      // WHY the minimum of 3 timed runs after a warm-up (minMs): load only adds time, so one slow run must not fail the 1000 ms bound, which stays (TRDD-5J3ITQXY); the hit count is asserted on a separate untimed call. The bound is CPU time and timeoutMs is wall time: at a load near 200 the five runs took 39 s, so it stands far above the 5 s they may take on a free machine.
+      test(`${label} of ${name} is redacted in under a second`, { timeoutMs: 120000 }, () => {
         const text = build(size)
         expect(minMs(() => redact(text).text.length, 3).ms).toBeLessThan(1000)
         const { hits } = redact(text)
@@ -2869,7 +2869,7 @@ describe('the escaped JSON pair pass runs in linear time with the same matches (
 
   // A quadratic pattern takes about 16x its 256 KB time at 1 MB, so on any hardware this case separates the old pattern from the linear one.
   for (const [name, shape] of shapes) {
-      test(`${label} of ${name} is redacted in under a second`, { timeoutMs: 120000 }, () => {
+    test(`1 MB of ${name} is redacted in under a second`, { timeoutMs: 120000 }, () => {
       const input = shape(MB)
       expect(minMs(() => redact(input).text.length, 3).ms).toBeLessThan(1000)
       const { text, hits } = redact(input)
