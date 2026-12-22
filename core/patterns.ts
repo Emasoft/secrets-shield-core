@@ -763,8 +763,6 @@ function inlineHides(name: string, value: string, quoted: boolean, next: string,
   if (value.replace(MARKS, '') !== value) return false
   if (flag && (/[_-]stdin$/.test(name) || name.startsWith('no-'))) return false
   if (/^[=>~:]/.test(value)) return false
-  // WHY: a JSON string that ends in `API_KEY=` closes with a quote that reads as the opening one, and the brackets up to the next string were hidden as its value. redact broke the JSON and redactJsonLine refused the line.
-  if (quoted && /^[\]},][\]}[{,:;]*$/.test(value.replace(/\b(?:true|false|null|\d{1,7})\b/g, ""))) return false
   // An unquoted value that stops at `{` right after a `$` is the start of a `${...}` interpolation (`access_token=${secret}`), not a value: hiding the `$` would leave `{secret}` visible and prove nothing.
   if (!quoted && next === '{' && value.endsWith('$')) return false
   if (!quoted) {
@@ -777,13 +775,48 @@ function inlineHides(name: string, value: string, quoted: boolean, next: string,
 }
 
 /**
+ * For a value found at [start, end) in `text`: the part of it to hide. On a line that is a JSON document (with `isWhole`, when the whole text is one) a value never goes past the end of the string it starts in, and
+ * between two strings only a number can be one; undefined when nothing is left. In any other text the value comes back as it is.
+ * WHY: a string that ends in `API_KEY=` or in an unfinished command closes with a quote that reads as the opening one of a value. The value then took the brackets, or the next string, and the JSON broke: redactJsonLine
+ * refused the line, and redactText skipped the pass that reads its decoded strings.
+ */
+function withinString(text: string, isWhole: boolean): (start: number, end: number) => [number, number] | undefined {
+  let from = 0
+  let to = -1
+  let strings: Array<[number, number]> | undefined
+  return (start, end) => {
+    if (start < from || start > to) {
+      from = isWhole ? 0 : text.lastIndexOf("\n", start - 1) + 1
+      const next = isWhole ? -1 : text.indexOf("\n", start)
+      to = next === -1 ? text.length : next
+      const line = text.slice(from, to)
+      strings = isJsonDocument(line) ? stringSpans(line) : undefined
+    }
+    if (strings === undefined) return [start, end]
+    let low = 0
+    let high = strings.length
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (from + strings[middle]![0] < start) low = middle + 1
+      else high = middle
+    }
+    // The last string that opens before the value.
+    const inside = strings[low - 1]
+    const close = inside === undefined ? -1 : from + inside[1] - 1
+    if (start <= close) return start < close ? [start, Math.min(end, close)] : undefined
+    return /^-?\d[\d.eE+-]*$/.test(text.slice(start, end)) ? [start, end] : undefined
+  }
+}
+
+/**
  * Hides the value of every match of `re` that inlineHides accepts (kind assignment). WHY an exec loop and not one replace (TRDD-0UVFDPQP): a match that is not hidden has already read
  * its value, and that value can hold the assignment to hide (`config: api_key=<v>`, `run: "API_KEY=<v> npm start"`), so a rejected match resumes right after its name and separator, where the
  * lookbehind of the next match still reads the original text. Every resume point is past the previous match start, so the loop ends.
  * WHY an identifier-shaped value is hidden but never recorded in `found` (spec amendment 1): propagation would hide every copy of a code identifier such as `item2Token` across the whole text.
  */
-function hideInline(text: string, re: RegExp, hits: Hits, found: Map<string, string>, flag: boolean): string {
+function hideInline(text: string, re: RegExp, hits: Hits, found: Map<string, string>, flag: boolean, isWalked: boolean): string {
   re.lastIndex = 0
+  const within = withinString(text, isWalked)
   let out = ''
   let last = 0
   for (let m = re.exec(text); m !== null; m = re.exec(text)) {
@@ -792,11 +825,17 @@ function hideInline(text: string, re: RegExp, hits: Hits, found: Map<string, str
     const value = m[3] ?? m[4] ?? m[5] ?? m[6] ?? ''
     const end = m.index + m[0].length
     const valueStart = m.index + prefix.length
-    if (!isCodeShape(prefix, m[2] ?? '', value, quote) && inlineHides(m[2] ?? '', value, !Object.is(quote, ''), text.charAt(end), flag)) {
+    const start = valueStart + quote.length
+    const hides = (shown: string): boolean => !isCodeShape(prefix, m[2] ?? '', shown, quote) && inlineHides(m[2] ?? '', shown, !Object.is(quote, ''), text.charAt(end), flag)
+    const span = hides(value) ? within(start, start + value.length) : undefined
+    const isWhole = span !== undefined && Object.is(span[1], start + value.length)
+    const shown = span === undefined ? '' : text.slice(span[0], span[1])
+    if (span !== undefined && (isWhole || hides(shown))) {
       hits.assignment = (hits.assignment ?? 0) + 1
-      if (propagates(value) && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) found.set(value, 'assignment')
-      out += text.slice(last, valueStart) + quote + mark('assignment') + quote
-      last = end
+      if (propagates(shown) && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(shown)) found.set(shown, 'assignment')
+      out += text.slice(last, valueStart) + quote + mark('assignment') + (isWhole ? quote : '')
+      last = isWhole ? end : span[1]
+      re.lastIndex = last
     } else {
       re.lastIndex = valueStart
     }
@@ -805,11 +844,11 @@ function hideInline(text: string, re: RegExp, hits: Hits, found: Map<string, str
 }
 
 /** Mid-line secret-name assignments and long flags, and a quoted bearer value (TRDD-0UVFDPQP, janitor issue 383, core issue 7). The bearer class holds no `[`, so its value never holds a marker. */
-function redactInlineAssignments(text: string, hits: Hits, found: Map<string, string>): string {
+function redactInlineAssignments(text: string, hits: Hits, found: Map<string, string>, isWalked: boolean): string {
   // WHY these three includes() checks: each pattern below cannot match without a literal it requires (BEARER_QUOTED the word Bearer, INLINE_NAME_VALUE an equals sign or a colon, INLINE_LONG_FLAG two hyphens), so a text without it takes no scan at all. The output is the same as without the checks; on 256 KB of one repeated letter the pass cost about half again as much as the code before it existed, and this brings that back.
   const bearer = text.includes('Bearer') ? applyRule(text, BEARER_QUOTED, hits, found) : text
-  const named = bearer.includes('=') || bearer.includes(':') ? hideInline(bearer, INLINE_NAME_VALUE, hits, found, false) : bearer
-  return named.includes('--') ? hideInline(named, INLINE_LONG_FLAG, hits, found, true) : named
+  const named = bearer.includes('=') || bearer.includes(':') ? hideInline(bearer, INLINE_NAME_VALUE, hits, found, false, isWalked) : bearer
+  return named.includes('--') ? hideInline(named, INLINE_LONG_FLAG, hits, found, true, isWalked) : named
 }
 
 // WHY a pass of its own for cookies: a cookie value is a credential by where it stands, so `session=<32 hex>`, which the assignment passes leave (a strong name wants a long key), is hidden in a
@@ -990,7 +1029,13 @@ function toolContextHides(text: string, value: ToolValue): boolean {
 
 /** The passwords given to command-line tools, in netrc entries, to `config set` and in URL queries (TRDD-ZY42VOQ1, secrets-shield-core#7). */
 function redactToolContexts(text: string, hits: Hits, found: Map<string, string>): string {
-  const spans = toolValues(text).filter(value => toolContextHides(text, value)).map((value): [number, number] => [value.start, value.end])
+  const within = withinString(text, false)
+  const spans: Array<[number, number]> = []
+  for (const value of toolValues(text)) {
+    if (!toolContextHides(text, value)) continue
+    const span = within(value.start, value.end)
+    if (span !== undefined && (Object.is(span[1], value.end) || toolContextHides(text, { ...value, start: span[0], end: span[1] }))) spans.push(span)
+  }
   return hideSpans(text, mergeSpans(spans), hits, found)
 }
 
@@ -1011,7 +1056,7 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>, isWalk
   // quote and the brackets between two strings for a password (`"sshpass -p \\\\"}`), and the broken JSON made redactJsonLine refuse the line.
   if (!isWalked) out = redactToolContexts(out, hits, found)
   // WHY here (TRDD-0UVFDPQP, core issue 7): the mid-line assignments (`cd app; DB_PASSWORD=...`, `--password ...`) run after every pass that reads a whole line or a URL, so those keep their kinds, and before jwtWide, which must stay the last `out =` statement.
-  out = redactInlineAssignments(out, hits, found)
+  out = redactInlineAssignments(out, hits, found, isWalked)
   // WHY jwtWide is the LAST pass and not a TOKENS entry (TRDD-6A3XW3VO): measured over 39072 contextual inputs (22 contexts x 8 tails x 222 tokens), jwtWide in
   // TOKENS regressed 10962 of them. It pre-empts the bearer-token rule and the assignment and connection-string passes (cookies and URL userinfo were unaffected): they then see a marker, not the
   // whole value, and leave the value's tail visible (an Authorization header holding `Bearer <jr-shape token>+/=xyz` became `Bearer [mark]+/=xyz`). As the last pass it only hides what
@@ -1412,18 +1457,18 @@ const JSON_NESTING_DEPTH = 3
 
 /** A member value judged with its key, `"key":"value"` as the rules read a plain JSON pair (the raw line shows the pair only with its escapes); the value, hidden or as it was. */
 function redactMemberValue(key: string, value: string, hits: Hits, found: Map<string, string>): string {
-  const pair = JSON.stringify(key) + ':' + JSON.stringify(value)
+  // WHY the signs at the end of the key are dropped: a key such as `password=` closes with a quote that reads as the opening one of a value, and the pair came back broken.
+  const pair = JSON.stringify(key.replace(/[^A-Za-z0-9_]+$/, "") || key) + ":" + JSON.stringify(value)
   const hidden = redactInto(pair, hits, found, true)
   if (hidden === pair) return value
-  const member: unknown = JSON.parse(parseable('{' + hidden + '}'))
-  // WHY the one value of the pair and not member[key]: a rule can rewrite the key itself (a key that is a secret token, or a copy of a value already found), so the lookup by the original key gave undefined and String(undefined) was written back as the text "undefined". The pair holds one member, so its one value is the hidden value whatever the key became; anything else fails closed.
-  const values = Object.values(member as Record<string, unknown>)
-  if (!Object.is(values.length, 1)) throw new Error(JSON_LINE_BROKEN)
-  const only = values[0]
-  if (typeof only !== 'string') throw new Error(JSON_LINE_BROKEN)
-  return only
+  // WHY the one value of the pair and not member[key]: a rule can rewrite the key itself (a key that is a secret token, or a copy of a value already found), so the lookup by the original key gave undefined and String(undefined) was written back as the text "undefined". The pair holds one member, so its one value is the hidden value whatever the key became.
+  // WHY a pair that a rule broke hides the whole value and does not throw: something in it was a secret, and an error here made redactText leave every other string of the line unread.
+  try {
+    const values = Object.values(JSON.parse(`{${hidden}}`) as Record<string, unknown>)
+    if (Object.is(values.length, 1) && typeof values[0] === "string") return values[0]
+  } catch {}
+  return mark("assignment")
 }
-
 /** Walk 1 over `doc`: every string token goes through the rules on its own, a member value with its key first; a token that is itself a JSON document is walked the same way, then given the whole-document pass, for key and value context. */
 function redactTokens(doc: string, depth: number, hits: Hits, found: Map<string, string>): string {
   return mapStringTokens(doc, (decoded, key) => {

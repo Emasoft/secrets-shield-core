@@ -4,7 +4,7 @@ title: curl -u, netrc, URL query and other tool contexts stay visible (issue 7 s
 column: testing
 status: tasked
 created: 2026-12-18T17:58:46+0100
-updated: 2026-12-22T20:19:20+0100
+updated: 2026-12-22T20:36:33+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -43,6 +43,7 @@ The janitor session decided these on issue 7 and they are not written: URL query
 - 2026-12-22, janitor findings on rc3 fixed: lost opening quote in the second round of the file redactor (the assignment pass took the quote of an unclosed value into the value), options of find and port mappings in JSON lines, line continuation with a caret or a backtick, !NAME! variables. Documented and not built: a password piped into --password-stdin, quoted values that close on another line, prose about sshpass -p, a later -p after mysql used as a name, JSON inside JSON.
 - 2026-12-22: redactJsonLine refused a real transcript line, with v0.4.0 too: a JSON string that ends in an assignment name and an equals sign made the closing quote read as an opening one, and the brackets after it as the value. A generated test then showed that the tool reader of v0.5.0 refused more such lines than v0.4.0 (283 of 14441 against 157). Fixed: the raw pass over a JSON document whose strings were walked skips the tool reader, and a value of JSON brackets and literals only is none. Now 4 of 20000 against 19; the 4 have a single quote opened in one string and closed in another and stay refused on purpose. In 26763 lines with a planted value none shows it that v0.4.0 or f1aad87 hid.
 - OWNER ANSWER 2026-12-22 (AskUserQuestion): 'Keep the quote (Recommended)'. The opening quote of a value that never closes stays in the output of the library, from 0.5.0.
+- 2026-12-22, correction to the entry on refused lines: only redactJsonLine was fixed in 94da6bd. redactText broke 435 of 3472 generated JSON lines (v0.4.0 63) and then showed a value in 58 lines an older version hid, and the exemption for brackets and literals left a password such as }1234567 visible. The janitor found the same class through a JSON key that ends in NAME=. One rule replaces both patches: on a JSON line a value never goes past the end of the string it starts in (withinString in core/patterns.ts), and a member pair that a rule breaks hides the whole value. Now 0 broken lines and 0 visible values in 4685 lines for redactText and redactJsonLine, 0 broken in 10080 lines with such keys. In 33 of 2856 lines that v0.4.0 refused the value is visible now, all under keys that are no name (export TOKEN= and a quote).
 
 ## Probe
 
