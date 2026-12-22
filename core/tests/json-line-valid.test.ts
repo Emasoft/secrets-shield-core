@@ -62,22 +62,30 @@ describe("a line of JSON stays a line of JSON and hides its secrets", () => {
     }
   })
 
-  test("also on a line of a longer JSON text: a comma after it, a line number or a log prefix before it, or pretty-printed", () => {
-    const doc = { files: [{ lines: ["API" + "KEY=", "sshpass -p \\"] }], token: ["mysql -p="], branch: "" }
-    const line = JSON.stringify(doc)
-    for (const text of [`${line},`, `12:${line}`, `    12\t${line}`, `INFO got ${line}`]) {
-      const out = redactText(text).text
-      expect(() => JSON.parse(out.slice(out.indexOf("{")).replace(/,$/, ""))).not.toThrow()
+  test("also on a line with text around the JSON, and pretty-printed: the JSON stays and a secret beside it is hidden", () => {
+    const doc = { files: [{ lines: ["API" + "KEY=", "sshpass -p \\"] }], token: ["mysql -p="], note: `use\n${TOKEN}`, more: `x\npassword=${PASSWORD}`, branch: "" }
+    const harmless = JSON.stringify({ files: [{ lines: ["API" + "KEY="] }], branch: "" })
+    for (const [before, after] of [["", ","], ["12:", ""], ["    12\t", ""], ["INFO got ", ""], ["[INFO] ", ""], ["[2026-12-22 10:00] [main] {a} ", ""], ["", " took 5 ms"]] as const) {
+      const out = redactText(before + JSON.stringify(doc) + after).text
+      expect(out.startsWith(before) && out.endsWith(after)).toBe(true)
+      expect(Object.keys(JSON.parse(out.slice(before.length, out.length - after.length)) as object)).toEqual(Object.keys(doc))
+      expect(out).not.toContain(TOKEN)
+      expect(redactText(before + harmless + after)).toEqual({ text: before + harmless + after, hits: {} })
     }
-    expect(() => JSON.parse(redactText(JSON.stringify(doc, null, 2)).text)).not.toThrow()
-    expect(() => JSON.parse(redact(JSON.stringify(doc, null, 2)).text)).not.toThrow()
+    for (const run of [redact, redactText]) {
+      const out = run(JSON.stringify(doc, null, 2)).text
+      expect(() => JSON.parse(out)).not.toThrow()
+      expect(out).not.toContain(TOKEN)
+    }
   })
 
-  test("a key that only looks like a question about a secret gives no context", () => {
-    const line = JSON.stringify({ "Token?": "yes1", "export TOKEN": "yes1" })
+  test("a key that stops in an assignment gives its value the context of the name, any other key does not", () => {
+    for (const key of ["token:", "token= ", "export TOKEN=", "export TOKEN=\x22", "x password=\x27"]) {
+      for (const [name, run] of OUTPUTS) expect(`${name} ${key} ${run(JSON.stringify({ [key]: PASSWORD })).includes(PASSWORD)}`).toBe(`${name} ${key} false`)
+    }
+    const line = JSON.stringify({ "Token?": "yes1", "export TOKEN": "yes1", "password ": "yes1", "token: last used": "2026-12-22", "Jwt:ClientId": "yes1" })
     expect(redactJsonLine(line)).toEqual({ text: line, hits: {} })
   })
-
   test("in text that is no JSON a password can start with a bracket", () => {
     for (const value of ["}1234567", "]12345", ",1234567"]) expect(redact(`cd app; password="${value}" npm start`).text).not.toContain(value)
   })

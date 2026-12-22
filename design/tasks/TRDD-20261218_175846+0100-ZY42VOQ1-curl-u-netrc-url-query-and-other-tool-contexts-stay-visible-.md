@@ -4,7 +4,7 @@ title: curl -u, netrc, URL query and other tool contexts stay visible (issue 7 s
 column: testing
 status: tasked
 created: 2026-12-18T17:58:46+0100
-updated: 2026-12-22T20:49:42+0100
+updated: 2026-12-22T20:59:05+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -45,6 +45,7 @@ The janitor session decided these on issue 7 and they are not written: URL query
 - OWNER ANSWER 2026-12-22 (AskUserQuestion): 'Keep the quote (Recommended)'. The opening quote of a value that never closes stays in the output of the library, from 0.5.0.
 - 2026-12-22, correction to the entry on refused lines: only redactJsonLine was fixed in 94da6bd. redactText broke 435 of 3472 generated JSON lines (v0.4.0 63) and then showed a value in 58 lines an older version hid, and the exemption for brackets and literals left a password such as }1234567 visible. The janitor found the same class through a JSON key that ends in NAME=. One rule replaces both patches: on a JSON line a value never goes past the end of the string it starts in (withinString in core/patterns.ts), and a member pair that a rule breaks hides the whole value. Now 0 broken lines and 0 visible values in 4685 lines for redactText and redactJsonLine, 0 broken in 10080 lines with such keys. In 33 of 2856 lines that v0.4.0 refused the value is visible now, all under keys that are no name (export TOKEN= and a quote).
 - 2026-12-22, corrections to the entry above: the lines with odd keys were 4284, not 2856. 7b27330 bounded values only on a line that is one whole JSON document; with a comma or a prefix, or pretty-printed, it still broke up to 737 of 3000 generated texts (v0.4.0 up to 185, pretty-printed 0). isJsonLine covers these forms now, 0 of 3000 each. A key that stops in an assignment now gives its value the context of the name, so of the 4284 lines none is visible that v0.4.0 refused or hid. The same runs also showed: redact, which reads JSON as plain text, leaves the planted value visible in 1216 of 4743 lines (v0.4.0 about 65 percent), in 41 of them rc3 or v0.4.0 hid it by reading across two strings.
+- 2026-12-22, corrections: a prefix with a bracket ([INFO], a date) still switched the bound of c9a2859 off; every bracket before the first quote is tried now, and text after the JSON is allowed (9 forms, 0 of 3000 broken each). The key rule took any text behind the sign, so token: last used counted as token; only a key that stops there counts now, and a blank at the end no longer does. The v0.4.0 share of about 65 percent for redact comes from the 4685-line run, not the 4743-line one.
 
 ## Probe
 

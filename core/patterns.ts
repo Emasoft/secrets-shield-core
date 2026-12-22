@@ -774,12 +774,27 @@ function inlineHides(name: string, value: string, quoted: boolean, next: string,
   return !(isStrongName(name) && !strongValue(value))
 }
 
-/** Whether `line` is a JSON object or array, or a line of a longer JSON text: with a comma after it, with a short text before it (`12:`, a log prefix without a quote), or a member or an element of a pretty-printed document. */
+/** The position of the first opening bracket in text[from, to), or -1. */
+function nextBracket(text: string, from: number, to: number): number {
+  for (let i = from; i < to; i++) if (text.charAt(i) === "{" || text.charAt(i) === "[") return i
+  return -1
+}
+
+/** Whether `line` is a JSON object or array, or a line of a longer JSON text: a member or an element of a pretty-printed document, or a document with text around it that holds no quote (`12:`, `[INFO] `, a comma after it). */
 function isJsonLine(line: string): boolean {
   const body = line.replace(/,?\s*$/, "")
   if (isJsonDocument(body) || isJsonDocument(`{${body}}`) || isJsonDocument(`[${body}]`)) return true
-  const open = body.search(/[{[]/)
-  return open > 0 && !/["\x27]/.test(body.slice(0, open)) && isJsonDocument(body.slice(open))
+  const first = line.search(/["\x27]/)
+  const last = Math.max(line.lastIndexOf("}"), line.lastIndexOf("]"))
+  if (first === -1 || /["\x27]/.test(line.slice(last))) return false
+  // WHY every bracket before the first quote is tried, and at most 8: the first one can belong to the prefix (`[2026-12-22] {...}`), and a bound keeps the cost of a line with many brackets linear.
+  let at = -1
+  for (let i = 0; i < 8; i++) {
+    at = nextBracket(line, at + 1, first)
+    if (at === -1) return false
+    if (isJsonDocument(line.slice(at, last + 1))) return true
+  }
+  return false
 }
 
 /**
@@ -1465,8 +1480,9 @@ const JSON_NESTING_DEPTH = 3
 
 /** A member value judged with its key, `"key":"value"` as the rules read a plain JSON pair (the raw line shows the pair only with its escapes); the value, hidden or as it was. */
 function redactMemberValue(key: string, value: string, hits: Hits, found: Map<string, string>): string {
-  // WHY only the name of a key that stops in an assignment (`password=`, `export TOKEN=`): such a key closes with a quote that reads as the opening one of a value, and the pair came back broken. Other signs (`Token?`) stay.
-  const name = /(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]+)\s*(?:=[^=]*|:\s*[\x22\x27]?[^:]*|[\s\x5c]+)$/.exec(key)?.[1]
+  // WHY only the name of a key that stops in an assignment (`password=`, `export TOKEN: "`): such a key closes with a quote that reads as the opening one of a value, and the pair came back broken. A key that goes on
+  // behind the sign (`Jwt:ClientSecret`, `token: last used`) is a name or a label of its own and stays.
+  const name = /(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]+)\s*[=:]\s*(?:[\x22\x27][^=:]*|[\s\x5c[{]*)$/.exec(key)?.[1]
   const pair = JSON.stringify(name ?? key) + ":" + JSON.stringify(value)
   const hidden = redactInto(pair, hits, found, true)
   if (hidden === pair) return value
