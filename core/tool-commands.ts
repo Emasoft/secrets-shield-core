@@ -66,11 +66,15 @@ const takesValue = (tool: string, raw: string): boolean => (tool === "sshpass" ?
 /** What one tool named in a command has read so far. */
 type Reading = { sub: string; afterFlag: boolean; pending: Read | undefined; ended: boolean }
 
+/** One pass over a text: the positions of the tool names, whether a quote groups words, and the values found. */
+type Scan = { text: string; tools: readonly number[]; quotes: boolean; out: Span[] }
+
 /** The password `word` gives to `tool`, if any, and the next step of its reading. */
 function readArgument(text: string, tool: string, reading: Reading, word: Word, raw: string): Span | undefined {
   const { pending } = reading
   reading.pending = undefined
-  if (pending !== undefined && !raw.startsWith("-")) return pending(text, valueAt(text, word, word.start))
+  // WHY also a word that starts with a hyphen: the tools take the next word whatever it is, so `sshpass -p -x9...` is a password.
+  if (pending !== undefined) return pending(text, valueAt(text, word, word.start))
   const take = takes(tool, reading.sub, raw)
   if (take === undefined) {
     if (!raw.startsWith("-") && reading.sub === "" && !reading.afterFlag) {
@@ -92,14 +96,15 @@ function readArgument(text: string, tool: string, reading: Reading, word: Word, 
  * WHY every tool named in it reads every later word, and no word ends the reading of another tool: a name can be a command (`docker exec db mysql -py`), but also a user, a host, a file or the end of a URL
  * (`sudo -u mysql curl -u a:<v>`, `curl https://host/docker -u a:<v>`), and the text does not say which. Picking one left the password of the other visible, twice. There are at most as many readings as tool names.
  */
-function readCommand(text: string, tools: readonly number[], from: number, to: number, outer: string, depth: number, out: Span[]): number {
+function readCommand(scan: Scan, from: number, to: number, outer: string, depth: number): number {
+  const { text, out } = scan
   let at = from
   const readings = new Map<string, Reading>()
   while (at < to) {
-    const word = readWord(text, skipBlanks(text, at), to, outer)
+    const word = readWord(text, skipBlanks(text, at), to, outer, scan.quotes)
     if (word.end <= word.start) break
     at = word.end
-    if (depth < MAX_DEPTH) for (const [start, end] of word.bodies) readCommands(text, tools, start, end, depth + 1, out)
+    if (depth < MAX_DEPTH) for (const [start, end] of word.bodies) readCommands(scan, start, end, depth + 1)
     const raw = text.slice(word.start, word.end)
     for (const [tool, reading] of readings) {
       const value = reading.ended ? undefined : readArgument(text, tool, reading, word, raw)
@@ -116,7 +121,8 @@ function readCommand(text: string, tools: readonly number[], from: number, to: n
 }
 
 /** Reads each command that starts at a tool name inside text[from, to). */
-function readCommands(text: string, tools: readonly number[], from: number, to: number, depth: number, out: Span[]): void {
+function readCommands(scan: Scan, from: number, to: number, depth: number): void {
+  const { text, tools } = scan
   let low = 0
   let high = tools.length
   while (low < high) {
@@ -134,7 +140,7 @@ function readCommands(text: string, tools: readonly number[], from: number, to: 
       first = start - 1
       while (first > from && text.charAt(first - 1) === "\\") first--
     }
-    at = readCommand(text, tools, start, to, text.slice(first, start), depth, out)
+    at = readCommand(scan, start, to, text.slice(first, start), depth)
   }
 }
 
@@ -144,6 +150,9 @@ export function toolPasswords(text: string): Span[] {
   // WHY the includes() checks: a text that names no tool takes no scan by TOOL.
   if (!TOOL_LITERALS.some((name) => text.includes(name))) return out
   const tools = [...text.matchAll(TOOL)].map((match) => match.index).filter((at) => startsWord(text, at))
-  readCommands(text, tools, 0, text.length, 0, out)
+  readCommands({ text, tools, quotes: true, out }, 0, text.length, 0)
+  // WHY a second reading in which a quote groups nothing: in prose, a cut log line or a broken command a quote never closes, or closes at the quote of another line, and the first reading then takes the option
+  // and its password for quoted text. No text says which reading is right, so what either finds is hidden (as QUOTE_READINGS does for the cookies of curl).
+  if (/[\x22\x27\x60]/.test(text)) readCommands({ text, tools, quotes: false, out }, 0, text.length, 0)
   return out
 }

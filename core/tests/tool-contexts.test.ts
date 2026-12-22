@@ -110,6 +110,12 @@ describe("a password given to a command-line tool is hidden", () => {
     }
     for (const join of [";", "&&", "||", "|", "&", " ; ", " && "]) hides(v => `curl -s https://h.example${join}docker login -u me -p ${v}`)
     hides(v => `ssh curl mysql -h db -uroot -p${v}`)
+    // A password that starts with a hyphen, and a quote that never closes or closes on another line.
+    hides(v => `sshpass -p ${v} ssh host`, j("-", pw))
+    hides(v => `docker login -u me -p ${v} registry.example.com`, j("-", pw))
+    hides(v => `curl -H "Accept: x -u admin:${v} https://h.example`)
+    hides(v => `curl -H "Accept: x -u admin:${v} https://h.example\nsay "hello" again`)
+    hides(v => `it\x27s curl \x27x -u admin:${v} and that\x27s all`)
     hides(v => `x=$(curl -u admin:${v} https://h.example)`)
     hides(v => `curl -d $(sshpass -p ${v} ssh host cat a) https://h.example`)
     hides(v => `(sshpass -p ${v} ssh host)`)

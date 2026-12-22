@@ -75,8 +75,8 @@ function groupEnd(text: string, at: number, to: number): number {
   return -1
 }
 
-/** The shell word that starts at `at`, with the inside of each quoted piece and each group. It ends at whitespace, at the end of the command or at `outer`, the quote the command stands in. */
-export function readWord(text: string, at: number, to: number, outer: string): Word {
+/** The shell word that starts at `at`, with the inside of each quoted piece and each group. It ends at whitespace, at the end of the command or at `outer`, the quote the command stands in. With `quotes` false a quote groups nothing. */
+export function readWord(text: string, at: number, to: number, outer: string, quotes = true): Word {
   const bodies: Array<[number, number]> = []
   let i = at
   while (i < to) {
@@ -91,7 +91,7 @@ export function readWord(text: string, at: number, to: number, outer: string): W
     if (after < to && isQuote(text.charAt(after))) {
       const delim = text.slice(i, after + 1)
       if (delim === outer) break
-      const close = closingQuote(text, delim, after + 1, to, i === at || text.charAt(i - 1) === "=")
+      const close = quotes ? closingQuote(text, delim, after + 1, to, i === at || text.charAt(i - 1) === "=") : -1
       if (close !== -1) bodies.push([after + 1, close])
       i = close === -1 ? after + 1 : close + delim.length
     } else if (after > i) {
