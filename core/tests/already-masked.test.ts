@@ -153,3 +153,12 @@ test("borders: a mask of exactly half or less hides the value, one character mor
   const out = (value: string) => redact(["pass", "word=\"", value, "\""].join("")).text.includes(value)
   expect({ underHalf: out("Ab3dE***"), half: out("Ab3d****"), overHalf: out("Ab3d*****"), pieceOf5: out("Ab3dE" + "*".repeat(12)), pieceOf6: out("Ab3dE6" + "*".repeat(12)) }).toEqual({ underHalf: false, half: false, overHalf: true, pieceOf5: true, pieceOf6: false })
 })
+
+// A piece that is a placeholder or a reference is no secret beside a mask, as it is none alone, whatever its brackets hold. Pinned because v0.4.0 hid it beside a mask.
+test("a placeholder or a reference is left alone and beside a longer mask, the same word without brackets is hidden beside it", () => {
+  const word = ["Summer24", "kQ7"].join("")
+  const left = (value: string) => { const text = ["pass", "word=\"", value, "\""].join(""); return redact(text).text === text }
+  const mask = "*".repeat(40)
+  for (const piece of ["changeme", `<${word}>`, `$(${word})`, `\${${word}}`, `{{${word}}}`, `env(${word})`]) expect({ piece, alone: left(piece), before: left(mask + piece), after: left(piece + mask) }).toEqual({ piece, alone: true, before: true, after: true })
+  expect({ before: left(mask + word), after: left(word + mask) }).toEqual({ before: false, after: false })
+})
