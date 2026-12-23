@@ -1170,6 +1170,69 @@ function redactToolContexts(text: string, hits: Hits, found: Map<string, string>
   return hideSpans(text, mergeSpans(spans), hits, found)
 }
 
+// A call that names a secret in its first string argument and passes the value as the second one: `vi.stubEnv("API_KEY", "...")`, `monkeypatch.setenv(...)`,
+// and the calls of the Python os module that write an environment variable. The assignment pass needs `=` or `:` between name and value, so these were not read (janitor#443).
+// The name goes through isSecretName and the value through the checks of the line pass, so a name that is not secret and a placeholder stay as written.
+// Linear: the match starts at a `(` and reads it, a whitespace run, a quoted name, one comma and the value's opening quote with flat loops only; the value is
+// read by hand (quotedEnd) up to its own quote at most, which the next call quoting a value that way holds, so the walks of one quote kind never overlap.
+const CALL_PAIR = /\((?<=[A-Za-z0-9_\]>)]\()\s*[rRbBuU]?[rRbBuU]?(["'`])([A-Za-z_][A-Za-z0-9_.-]*)\1\s*,\s*[rRbBuU]?[rRbBuU]?(["'`])/g
+
+/**
+ * Where the value that starts at `from` ends: its closing quote, or the line or text end it never reached. A backslash takes the next character with it.
+ * -1 when a `'` or backtick value meets a `"`: on a raw line of JSON that quote ends the JSON string, and hiding across it would break the line (redactJsonLine would throw).
+ */
+function quotedEnd(text: string, from: number, quote: string): number {
+  for (let at = from; at < text.length; at++) {
+    const char = text[at]
+    if (char === quote || char === '\n' || char === '\r') return at
+    if (char === '"') return -1
+    if (char === '\\') at++
+  }
+  return text.length
+}
+
+/** Values passed next to a secret name in a call: keeps the call and the name, hides the value. */
+function redactCallValues(text: string, hits: Hits, found: Map<string, string>): string {
+  const parts: string[] = []
+  let done = 0
+  for (const match of text.matchAll(CALL_PAIR)) {
+    const [opening, nameQuote, name, quote] = match
+    // A match inside a value already hidden is part of that value.
+    if (match.index < done || !isSecretName(name!)) continue
+    const start = match.index + opening.length
+    const end = quotedEnd(text, start, quote!)
+    if (end < 0) continue
+    const value = text.slice(start, end)
+    // Inside a JSON string a bare `"` closes the string, so what follows is JSON syntax, not a value: hiding it would break the line. Such a `"` can only
+    // follow a name quoted with `'` or a backtick.
+    if (quote === '"' && nameQuote !== '"' && /^[,:\]}]/.test(value)) continue
+    // A value that never closed is judged as unquoted, as the JSON pass does.
+    if (!looksSecret(value, text[end] === quote)) continue
+    if (isStrongName(name!) && !strongValue(value)) continue
+    hits.assignment = (hits.assignment ?? 0) + 1
+    if (propagates(value)) found.set(value, 'assignment')
+    parts.push(text.slice(done, start), mark('assignment'))
+    done = end
+  }
+  if (parts.length === 0) return text
+  parts.push(text.slice(done))
+  return parts.join('')
+}
+
+/**
+ * How many characters of the strings of `value` the private-key rule hides from a BEGIN line that has no END line, to the end of its string (janitor#453).
+ * It only counts, over the text as it was before redaction, so the caller can say how much is gone; the marker and the hidden span stay as they are.
+ */
+export function openKeyChars(value: unknown): number {
+  let total = 0
+  mapStrings(value, node => {
+    // matchAll works on its own copy of the shared /g RegExp, so the lastIndex of the original stays 0 (rules/rule.ts).
+    for (const match of node.matchAll(privateKey.pattern)) if (!match[0].endsWith(`-----END ${match[1]}-----`)) total += match[0].length
+    return node
+  })
+  return total
+}
+
 /** Every rule and pass over `text`, counting into `hits` and recording each hidden value that propagates() accepts in `found`. `isWalked`: the text is a JSON document whose strings went through this function one by one. */
 function redactInto(text: string, hits: Hits, found: Map<string, string>, isWalked = false): string {
   let out = text
@@ -1179,6 +1242,8 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>, isWalk
   out = redactUrlPasswords(out, hits, found)
   out = redactAssignments(out, hits, found)
   out = redactConnectionStrings(out, hits, found)
+  // After the line, JSON and connection-string passes, so what they hid stays theirs and their context checks read the text as before (janitor#443).
+  out = redactCallValues(out, hits, found)
   // WHY before the mid-line pass: that pass ends an unquoted value at `&`, `,` or `#`, and a value that then holds a marker is not read again, so the rest of a cookie value stayed visible.
   out = redactCookieHeaders(out, hits, found)
   out = redactCurlCookies(out, hits, found)
