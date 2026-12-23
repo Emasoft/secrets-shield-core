@@ -4,7 +4,7 @@ title: Token and assignment rules miss a secret right after an escape such as ba
 column: testing
 status: tasked
 created: 2026-12-18T16:19:10+0100
-updated: 2026-12-23T10:08:51+0100
+updated: 2026-12-23T10:49:26+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -57,5 +57,5 @@ Also: the a repeated 256 KB timing test failed once after the first colour-code 
 ## Acceptance checklist
 
 - [x] A token or an assignment right after a written backslash-n, r or t or a percent escape is hidden by every rule that starts at a word boundary (known-misses.test.ts).
-- [x] Time grows in proportion to the size, measured in CPU time up to 1 MB.
+- [ ] Time grows in proportion to the size, measured in CPU time up to 1 MB.
 - [ ] The full test suite passes with the fix.
