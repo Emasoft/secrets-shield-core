@@ -754,6 +754,8 @@ describe("known defect: strings of JSON that is not one whole line", () => {
       check(`${at} redactText hides a whole line and each of two lines`, !visible(redactText(`${line}\n${line}`).text))
       check(`${at} redactDeep hides a whole line`, !visible(JSON.stringify(redactDeep({ out: line }).value)))
       check(`${at} redactJsonLine hides a whole line and a pretty-printed document`, !visible(redactJsonLine(line).text) && !visible(redactJsonLine(pretty).text))
+      expect(Object.keys(JSON.parse(redactJsonLine(pretty).text))).toEqual(["a", "out"])
+      check(`${at} redactAll leaves a pretty-printed document`, visible(redactAll(pretty, []).text))
       check(`${at} redactJsonLine leaves two lines at once`, visible(redactJsonLine(`${line}\n${line}`).text))
       for (const [name, form] of Object.entries(forms)) {
         check(`${at} redactText leaves ${name}`, visible(redactText(form(line)).text))
