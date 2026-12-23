@@ -740,10 +740,12 @@ function redactConnectionStrings(text: string, hits: Hits, found: Map<string, st
 const INLINE_NAME_VALUE = /(?<![^\s;|({\[,\x22\x27\x60])(([A-Za-z_][A-Za-z0-9_.-]*)(?:=|:[ \t]*))(?:\x22([^\x22\x5c\r\n]+)\x22|\x27([^\x27\x5c\r\n]+)\x27|\x60([^\x60\x5c\r\n]+)\x60|([^\s\x22\x27\x60\x5c;&|<>(){}\[\],#]+))/g
 // Long CLI flags: `--password=<v>` and `--password <v>` (the space form never takes a value that starts with `-`, so `--password -v` is a flag followed by a flag). The `--` sits at the start, after whitespace or after a quote.
 const INLINE_LONG_FLAG = /(?<![^\s\x22\x27\x60])(--([A-Za-z][A-Za-z0-9_-]*)(?:=|[ \t]+(?!-)))(?:\x22([^\x22\x5c\r\n]+)\x22|\x27([^\x27\x5c\r\n]+)\x27|\x60([^\x60\x5c\r\n]+)\x60|([^\s\x22\x27\x60\x5c;&|<>(){}\[\],#]+))/g
-// `name=\"<v>\"` and `--password \"<v>\"`, as the raw text of a JSON string holds them. Read by redactToolContexts only. WHY: redactText runs over the raw line first, and a marker set there keeps the later read of the
-// decoded strings, where the two patterns above match, from hiding the rest of the value. redact() alone does not read this form anywhere else.
-const INLINE_WRITTEN_QUOTE = /(?<![^\s;|({\[,\x22\x27\x60])(([A-Za-z_][A-Za-z0-9_.-]*)(?:=|:[ \t]*)\x5c+)\x22([^\x22\x5c\r\n]+)\x5c+\x22/g
-const INLINE_FLAG_WRITTEN_QUOTE = /(?<![^\s\x22\x27\x60])(--([A-Za-z][A-Za-z0-9_-]*)(?:=|[ \t]+)\x5c+)\x22([^\x22\x5c\r\n]+)\x5c+\x22/g
+// `name=\"<v>\"` and `--password \"<v>\"`, as the raw text of a JSON string holds them, and a value in other quotes that holds such a quote. Read by redactToolContexts only. WHY: redactText runs over the raw line first, and
+// a marker set there keeps the later read of the decoded strings, where the two patterns above match, from hiding the rest of the value. redact() alone does not read this form anywhere else.
+// WHY a value in single quotes or backticks ends at a written quote of its own kind: stepping over it would make each `a=\'` of a long line read to the end of that line.
+const INLINE_WRITTEN_QUOTE = /(?<![^\s;|({\[,\x22\x27\x60])(([A-Za-z_][A-Za-z0-9_.-]*)(?:=|:[ \t]*)\x5c*)(?:\x22([^\x22\x5c\r\n]+)\x5c+\x22|\x27((?:[^\x27\x5c\r\n]|\x5c[^\x27\r\n])+)\x27|\x60((?:[^\x60\x5c\r\n]|\x5c[^\x60\r\n])+)\x60)/g
+const INLINE_FLAG_WRITTEN_QUOTE = /(?<![^\s\x22\x27\x60])(--([A-Za-z][A-Za-z0-9_-]*)(?:=|[ \t]+)\x5c*)(?:\x22([^\x22\x5c\r\n]+)\x5c+\x22|\x27((?:[^\x27\x5c\r\n]|\x5c[^\x27\r\n])+)\x27|\x60((?:[^\x60\x5c\r\n]|\x5c[^\x60\r\n])+)\x60)/g
+const BEARER_WRITTEN_QUOTE = /\bBearer[ \t]+\x5c*([\x22\x27])([A-Za-z0-9._~+/=-]{16,})\x5c*\1/g
 // A bearer value in quotes (`Authorization: Bearer "<token>"`): the bearerToken and bearerBare rules take no quote, so a quoted token stayed visible (core issue 7). Group 2 is the token; a marker already there is skipped by applyRule.
 const BEARER_QUOTED: Rule = { kind: 'bearer-token', pattern: /\bBearer[ \t]+([\x22\x27])([A-Za-z0-9._~+/=-]{16,})\1/g, group: 2 }
 
@@ -1104,6 +1106,11 @@ function redactToolContexts(text: string, hits: Hits, found: Map<string, string>
     hideInline(text, INLINE_LONG_FLAG, {}, new Map(), true, false, assigned)
     hideInline(text, INLINE_WRITTEN_QUOTE, {}, new Map(), false, false, assigned)
     hideInline(text, INLINE_FLAG_WRITTEN_QUOTE, {}, new Map(), true, false, assigned)
+    // A tool password can also take the word Bearer in front of a quoted token (`-p <v>:Bearer "<token>"`).
+    for (const m of text.matchAll(BEARER_WRITTEN_QUOTE)) {
+      const start = m.index + m[0].indexOf(m[1]!) + 1
+      assigned.push({ name: m.index, start, end: start + m[2]!.length })
+    }
     const own = mergeSpans([...spans])
     let next = 0
     // Both lists are in order, so each is read once.

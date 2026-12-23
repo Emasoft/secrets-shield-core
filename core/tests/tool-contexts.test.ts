@@ -66,9 +66,12 @@ describe("a password given to a command-line tool is hidden", () => {
       for (const out of [redact(text).text, redactText(JSON.stringify({ c: text })).text]) expect([out.includes(one), out.includes(two)]).toEqual([false, false])
     }
     // The same in the raw text of a JSON string, where the quotes are written with a backslash: redactText reads that text first.
-    for (const name of ["token=", "x api_key: ", "--password=", "x --password "]) {
-      const line = JSON.stringify({ c: `${name}"${one}:${url}" end` })
-      for (const out of [redactText(line).text, redactJsonLine(line).text]) expect([out.includes(one), out.includes(two)]).toEqual([false, false])
+    const inQuotes = ["token=", "x api_key: ", "--password=", "x --password "].flatMap(name => [`${name}"${one}:${url}" end`, `${name}\x27${one}&token="${two}"\x27 end`, `${name}\x60${one}&token="${two}"\x60 end`])
+    // A tool password takes the word Bearer of the token behind it.
+    const bearers = ["curl -u a:", "docker login -u me -p ", "sshpass -p ", "machine h login u password ", "npm config set token "].flatMap(name => ["\"", "\x27"].map(quote => `${name}${one}:Bearer ${quote}${two}${quote} end`))
+    for (const text of [...inQuotes, ...bearers]) {
+      const line = JSON.stringify({ c: text })
+      for (const out of [redact(text).text, redactText(line).text, redactJsonLine(line).text]) expect([text, out.includes(one), out.includes(two)]).toEqual([text, false, false])
     }
     // Two values that do not share a place keep a marker each.
     expect(redact(`x token=${one} ${url} end`).text).toBe("x token=[JANITOR-REDACTED:assignment] https://h.example/x?token=[JANITOR-REDACTED:assignment] end")
@@ -386,6 +389,10 @@ describe("the tool-context pass is linear", () => {
     ["escaped blanks", "a\\ b"],
     ["written line ends in a path", "C:\\nb"],
     ["quotes that open a password", "\x22a -p \x27b "],
+    // One run that no quote ends (7 s for 64 KB in 0.5.0-rc1 to rc6), and written quotes behind a hidden password.
+    ["one run of backslashes", "\\"],
+    ["written single quotes", "xw a=\\\x27"],
+    ["written backticks of an option", "xw --a \\\x60"],
   ]
   for (const [name, unit] of shapes) {
     test(`${name} repeated`, { timeoutMs: 60000 }, () => {
