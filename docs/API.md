@@ -163,6 +163,8 @@ Do not give `all`, `redactAll`, `redact`, `redactAnsi`, op `ansi` or a request w
 
 `stdout` holds the summary line and the path of the findings file. Records hold paths, kinds and line numbers, never a value. Exit codes: 0 complete with nothing found (with `--redact`: nothing but home paths left unredacted); 1 complete with findings (with `--redact`: a finding other than a home path was left unredacted, or a residual hit); 3 incomplete; 2 usage or fatal error.
 
+Only `.jsonl` and `.ndjson` files are read as JSON. In every other file, `.json` files and JSON lines in a `.log` file included, the strings are not decoded, so the assignments named in `json-string-not-decoded` in `KNOWN-MISSES.md` are neither reported nor redacted, and the exit code can be 0.
+
 `--redact` changes files only. Secrets already committed stay in git history. Home paths rewritten to `~` are not stored and cannot be restored.
 
 ### The vault
