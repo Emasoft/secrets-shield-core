@@ -53,6 +53,7 @@ export const URL_PASSWORD_BOUND = 4096
 // The pieces the walk reads a `://` with: a run of user characters, a whole marker, the end of the span whose colons are counted, the end of the password.
 const USER_RUN = new RegExp(`${NOT_USER}+`, 'y')
 const MARK_AT = new RegExp(MARK_BODY, 'iy')
+const MARK_END = new RegExp(MARK_BODY + '$')
 const SPAN_END = /[\s@]|:\/\//g
 const PASSWORD_END = /[\s@'"`]|:\/\//g
 
@@ -320,8 +321,11 @@ function applyRuleFrom(text: string, rule: Rule, hits: Hits, found?: Map<string,
   })
 }
 
-/** Whether the text before the `://` at `end` ends in a scheme, the only scheme gate: a letter, with no word character before it, inside the run of scheme characters (letters, digits, `+`, `-`, `.`). */
+/** Whether the text before the `://` at `end` ends in a scheme, the only scheme gate: a letter, with no word character before it, inside the run of scheme characters (letters, digits, `+`, `-`, `.`). A marker right before the `://` counts as one. */
 function hasScheme(text: string, end: number): boolean {
+  // WHY (TRDD-3NELS1QH): a token with no character between it and `https://user:<v>@host` takes the letters of the scheme with it, and the password stayed visible behind the marker. WHY a slice: the marker ends here, and
+  // no kind is longer than a few words, so nothing is searched further back.
+  if (text[end - 1] === ']' && MARK_END.test(text.slice(Math.max(0, end - 100), end))) return true
   const isLetter = (code: number): boolean => (code >= 65 && code <= 90) || (code >= 97 && code <= 122)
   const isDigit = (code: number): boolean => code >= 48 && code <= 57
   let start = end
@@ -1343,75 +1347,72 @@ export function redact(text: string): { text: string; hits: Hits } {
 
 type Read = (text: string, hits: Hits, found: Map<string, string>) => string
 
-// WHY (TRDD-Z5T7IXAW): the rules read a secret as one run of characters, so a colour, erase or link code inside it or right before it kept it visible. The text is read twice, as it is and with those
-// codes removed, and what either reading hides is hidden; a text without a code is read once and stays as it was. No code is removed, except inside a stretch the plain reading hides whole (a URL password).
-// WHY both readings start from the whole text, and not the second from what the first left (TRDD-3NELS1QH): a token cut late has a first piece that matches its rule alone. With only a mark left of it, nothing said
+// WHY (TRDD-Z5T7IXAW): the rules read a secret as one run of characters, so a colour, erase or link code inside it or right before it kept it visible. The text is read as it is and without those codes, and what
+// any reading hides is hidden; a text without a code is read once and stays as it was. No code is removed, except inside a stretch the plain reading hides whole (a URL password).
+// WHY the whole text without its codes, and not only what the plain reading left (TRDD-3NELS1QH): a token cut late has a first piece that matches its rule alone. With only a mark left of it, nothing said
 // that the rest belonged to it, and most of an API key could stay visible behind the colour code that grep --color puts around a match.
-// WHY not the reading without codes alone: with `<token>ESC[31m<token>` it takes the first letters of the second token into the first one, and the rest of the second one would show.
+// WHY what the plain reading left is read without its codes too: with `<token>ESC[31m<token>` the whole text without codes joins the two, and the first letters of the second one go to the first. Its rest would show
+// when a code cuts it as well. A mark in the place of the first one keeps them apart. Nothing to do when the plain reading found nothing.
 function readPastCodes(text: string, hits: Hits, found: Map<string, string>, read: Read): string {
   if (!hasTerminalCode(text)) return read(text, hits, found)
+  const readFree = (piece: string): { at: number[]; counts: Hits; spans: Span[] } => {
+    const { clean, at } = stripTerminalCodes(piece)
+    const counts: Hits = {}
+    const values = new Map(found)
+    const out = hideKnown(read(clean, counts, values), values)
+    return { at, counts, spans: out === clean ? [] : newSpans(clean, out) }
+  }
   const counts: Hits = {}
   const plain = read(text, counts, found)
-  const { clean, at } = stripTerminalCodes(text)
-  const freeCounts: Hits = {}
-  const freeFound = new Map(found)
-  const free = hideKnown(read(clean, freeCounts, freeFound), freeFound)
-  if (free === clean) {
-    addHits(hits, counts)
-    return plain
-  }
   const hidden = new Uint8Array(text.length)
   // The marks to write, by the place in `text` where their stretch starts.
   const marks = new Map<number, string[]>()
-  const plainSpans = newSpans(text, plain)
-  const byStart = new Map(plainSpans.map(span => [span.start, span]))
-  const byEnd = new Map(plainSpans.map(span => [span.end, span]))
-  for (const span of plainSpans) {
+  const spans = newSpans(text, plain)
+  for (const span of spans) {
     hidden.fill(1, span.start, span.end)
     marks.set(span.start, span.marks)
   }
-  for (const span of newSpans(clean, free)) {
-    let { start, end } = span
-    let own = span.marks
-    // Secrets that touch are one span here. One at its edge that the plain reading hid too keeps the mark and the place it has.
-    const last = byEnd.get(at[end - 1]! + 1)
-    if (last !== undefined && last.marks.length < own.length && last.marks.join('') === own.slice(-last.marks.length).join('')) {
-      own = own.slice(0, -last.marks.length)
-      while (end > start && at[end - 1]! >= last.start) end--
+  if (spans.length > 0) {
+    const places = placesOf(text, spans)
+    const rest = readFree(plain)
+    const written: Hits = {}
+    for (const span of rest.spans) {
+      const taken = rest.at.slice(span.start, span.end).map(i => places[i]!)
+      const own = taken.filter(place => place >= 0)
+      for (const place of own) hidden[place] = 1
+      // A stretch that holds a mark of the plain reading is the rest of what that mark stands for.
+      if (own.length === 0 || own.length < taken.length) continue
+      marks.set(own[0]!, span.marks)
+      for (const one of span.marks) written[one] = (written[one] ?? 0) + 1
     }
-    const first = byStart.get(at[start]!)
-    if (first !== undefined && first.marks.length < own.length && first.marks.join('') === own.slice(0, first.marks.length).join('')) {
-      own = own.slice(first.marks.length)
-      while (start < end && at[start]! < first.end) start++
-    }
-    if (start >= end) continue
-    const from = at[start]!
-    const to = at[end - 1]! + 1
-    // Whether a stretch of the plain reading that begins before this one runs into it: a code before a value can be hidden with it.
+    for (const [kind, n] of Object.entries(rest.counts)) counts[kind] = (counts[kind] ?? 0) + Math.min(n, written[mark(kind)] ?? 0)
+  }
+  const free = readFree(text)
+  if (spans.length === 0 && free.spans.length === 0) return plain
+  for (const { start, end, marks: own } of free.spans) {
+    const from = free.at[start]!
+    const theirs: string[] = []
+    for (let i = start; i < end; i++) theirs.push(...(marks.get(free.at[i]!) ?? []))
+    // Whether a stretch of the readings before begins ahead of this one and runs into it: a code before a value can be hidden with it.
     const enters = hidden[from] === 1 && !marks.has(from)
-    let there = enters ? 1 : 0
-    for (let i = start; i < end; i++) {
-      // A stretch of the plain reading that begins in this one and goes on after it is another secret and keeps its mark: the reading without codes took its first letters for the end of this one.
-      if (i > start && (byStart.get(at[i]!)?.end ?? 0) > to) end = i
-      else there += marks.get(at[i]!)?.length ?? 0
-    }
-    // WHY the marks of this reading when it has as many: the plain one saw pieces, and a piece can match the rule of another kind. WHY not when it has fewer: it took two secrets for one. The rest of a secret
-    // that a mark already stands for gets none.
-    if (own.length > there || (own.length === there && !enters)) {
-      for (let i = start; i < end; i++) marks.delete(at[i]!)
+    const there = theirs.length + (enters ? 1 : 0)
+    // WHY the marks of this reading when it has as many: the others saw pieces, and a piece can match the rule of another kind. WHY not when it has fewer: it took two secrets for one. The rest of a secret
+    // that a mark already stands for gets none. The same marks stay in the places they have, with the codes between them.
+    if (own.join('') !== theirs.join('') && (own.length > there || (own.length === there && !enters))) {
+      for (let i = start; i < end; i++) marks.delete(free.at[i]!)
       marks.set(from, own)
     }
-    for (let i = start; i < end; i++) hidden[at[i]!] = 1
+    for (let i = start; i < end; i++) hidden[free.at[i]!] = 1
   }
   // WHY: a rule that ends a value at a `;` can end it inside `ESC[01;31m`, and the half of the code that is left would print as text. WHY not a link: its address can hold a hidden password, and the mark stands in it.
   for (const code of text.matchAll(TERMINAL_CODE)) {
     const [from, to] = [code.index, code.index + code[0].length]
     if (!code[0].includes(']') && hidden.subarray(from, to).includes(1)) hidden.fill(1, from, to)
   }
-  // The readings find mostly the same secrets, so a kind counts as its larger number, as in redactAnsi. A kind that only pieces had is not counted.
-  const written = new Set([...marks.values()].flat())
-  for (const [kind, n] of Object.entries(counts)) if (freeCounts[kind] !== undefined || written.has(mark(kind))) freeCounts[kind] = Math.max(freeCounts[kind] ?? 0, n)
-  addHits(hits, freeCounts)
+  // The readings of the whole text find mostly the same secrets, so a kind counts as its larger number, as in redactAnsi. A kind that only pieces had is not counted.
+  const kinds = new Set([...marks.values()].flat())
+  for (const [kind, n] of Object.entries(counts)) if (free.counts[kind] !== undefined || kinds.has(mark(kind))) free.counts[kind] = Math.max(free.counts[kind] ?? 0, n)
+  addHits(hits, free.counts)
   const parts: string[] = []
   for (let i = 0; i < text.length; ) {
     const here = marks.get(i)
@@ -1433,6 +1434,19 @@ function hideKnownPastCodes(text: string, found: Map<string, string>): string {
 }
 
 type Span = { start: number; end: number; marks: string[] }
+
+/** For each character of `before` with each stretch replaced by its marks: its place in `before`, or -1 inside a mark. */
+function placesOf(before: string, spans: readonly Span[]): number[] {
+  const places: number[] = []
+  let from = 0
+  for (const span of spans) {
+    for (; from < span.start; from++) places.push(from)
+    for (let i = span.marks.join('').length; i > 0; i--) places.push(-1)
+    from = span.end
+  }
+  for (; from < before.length; from++) places.push(from)
+  return places
+}
 
 /**
  * The stretches of `before` that marks replaced to give `after`, each with its marks; a mark that was already in `before` is no stretch. Replacing each stretch by its marks gives `after` again, always:

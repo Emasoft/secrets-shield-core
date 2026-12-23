@@ -436,6 +436,36 @@ describe('a secret cut at any place is hidden whole', () => {
     expect(redact(`x ${PK}${LINK_END}-${cut} end`).text).toBe(`x ${PK}${LINK_END}-${GH}${COLOUR} end`)
   })
 
+  test('the password of a URL that follows a token with nothing between them is hidden, with a code in the token or without', () => {
+    const [password, url] = [BODY.slice(9, 25), (secret: string): string => `https://ann:${secret}@h.example/x`]
+    for (const [kind, prefix, body] of secrets) {
+      const secret = prefix + body
+      // An npm token has a fixed length: with letters right after it, it is no token for any rule.
+      if (kind === 'npm-token') continue
+      const plain = `x ${kind === 'bearer-token' ? prefix : ''}${mark(kind)}://ann:${mark('url-password')}@h.example/x`
+      expect(redact(`x ${secret}${url(password)}`).text).toBe(plain)
+      expect(redact(`x ${secret.slice(0, 24)}${COLOUR}${secret.slice(24)}${url(password)}`).text.split(COLOUR).join('')).toBe(plain)
+    }
+  })
+
+  test('a mark in brackets or a word in front of :// is no scheme', () => {
+    for (const line of [`[${GH}]://ann:word@h`, '[x]://ann:word1234@h', `${GH} ://ann:word1234@h`]) expect(redact(line).text).toBe(line)
+  })
+
+  test('two tokens with a code between them, the second cut early: both are hidden', () => {
+    const second = j('sk-', 'proj-') + BODY.slice(4, 44)
+    expect(redact(`x ${CUT}${COLOUR}${second.slice(0, 11)}${ESC}[0m${second.slice(11)} end`)).toEqual({ text: `x ${GH}${COLOUR}${mark('openai-key')}${ESC}[0m end`, hits: { 'github-token': 1, 'openai-key': 1 } })
+  })
+
+  test('the rest of a value that the plain reading ends at a written code is hidden without a second mark or count', () => {
+    const code = `${String.fromCharCode(92)}u001b[1m`
+    expect(redact(`sshpass -p ${BODY.slice(0, 4)}${code}${BODY.slice(4, 14)} ssh h`)).toEqual({ text: `sshpass -p ${mark('assignment')}${code} ssh h`, hits: { assignment: 1 } })
+  })
+
+  test('a piece that looks like a token of its own behind a code gets no mark beside the one of the whole value', () => {
+    expect(redact(`Authorization: Bearer ${BODY.slice(0, 6)}${COLOUR}${CUT} end`)).toEqual({ text: `Authorization: Bearer ${mark('bearer-token')}${COLOUR} end`, hits: { 'bearer-token': 1 } })
+  })
+
   test('a tool password right after a code gets one mark', () => {
     expect(redact(`sshpass -p ${COLOUR}${BODY.slice(0, 14)} ssh h`)).toEqual({ text: `sshpass -p ${mark('assignment')} ssh h`, hits: { assignment: 1 } })
   })

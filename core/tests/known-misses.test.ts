@@ -436,6 +436,19 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     check("erased words are unchanged", redact(esc + "[Kall tests passed").text === esc + "[Kall tests passed")
     check("redactAnsi hides the grep colour case", !redactAnsi(esc + "[01;31m" + esc + "[K" + token).text.includes(token))
   })
+  test("KNOWN MISS written-code-between-glued-secrets: through redactText on a line of JSON, a code written as text between two glued secrets lets a piece of the second one show, with a space there it is hidden", () => {
+    const code = BS + "u001b[1m"
+    const lines = (gap: string): Array<[string, string]> => {
+      const token = j("gh", "p_", "Wq2Ec4Rv6Tb8Yn1Um3Ik5Ol7Pa9Sd0Fg2Hj4K")
+      const second = j("sk-", "proj-", "Nz5Xc7Vb9Mq1We3Rt5Yu7Io9Pa2Sd4Fg6Hj8Kl0")
+      const password = j("Gm4", "xT8sR2", "nK6wVd")
+      const cut = (text: string, at: number): string => text.slice(0, at) + ESC + "[31m" + text.slice(at)
+      return [[cut(token, 18) + gap + code + cut(second, 14), second.slice(20)], ["a_b" + gap + "h" + code + "ttps://ann:" + password + "@h/x", password]]
+    }
+    const read = (text: string): string => redactText(JSON.stringify({ out: text })).text
+    for (const [text, secret] of lines("")) check("shown: a piece of the second secret", read(text).includes(secret))
+    for (const [text, secret] of lines(" ")) check("hidden with a space before it", !read(text).includes(secret))
+  })
   test("KNOWN DEFECT TRDD-PJ5HZQ8W terminal-code-gaps: a cursor move splits a token, and an assignment or a URL right after a cursor or mode code stays visible", () => {
     const esc = String.fromCharCode(27)
     const colour = esc + "[31m"

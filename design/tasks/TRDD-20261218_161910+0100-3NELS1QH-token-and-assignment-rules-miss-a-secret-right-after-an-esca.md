@@ -4,7 +4,7 @@ title: Token and assignment rules miss a secret right after an escape such as ba
 column: testing
 status: tasked
 created: 2026-12-18T16:19:10+0100
-updated: 2026-12-23T08:06:15+0100
+updated: 2026-12-23T09:13:54+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -25,6 +25,7 @@ Fix owner in this library. Measured with fake values on branches v030-release (0
 
 - 2026-12-18T16:19:10+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 - 2026-12-23: the unconfirmed lead of 2026-12-19 is settled and was more than time. The fallback searched the whole text once for each value (256 KB with 4,855 different cut tokens and one glued pair: 2.7 times the time for twice the text), and it left every cut value without a digit visible. While that was measured a wider defect showed, in v0.4.0 too: a provider token that a colour code cuts late kept its rest visible (a github token at 11 of 39 places, an openai project key at 28 of 55), because the reading without codes saw only what the plain one had left. grep --color does this to a match inside a token. Fixed: readPastCodes reads the whole text with and without its codes and hides what either finds; one alignment that cannot give up replaces the old one and the fallback. Links and ESC ( B written as text are read past too. Generator over five entry points, about 4,000 lines a run, with a character between the secrets: redact leaves nothing visible (0.5.0-rc5: about 1 line in 9), redactText on a JSON line leaves about 1 in 200, all with a private key whose END line is cut (documented). With secrets glued together with no character between them, about 1 line in 300 hides less than rc5 (a token right before https:// takes the letters of the scheme), the same as the text without codes. Time in proportion to the size, 1.0 to 1.3 times v0.4.0 on coloured text.
+- 2026-12-23, corrections to the entry above, whose rates were estimates by eye: counted over four generator runs with 14,615 secrets that have a character between them, redact leaves 0 visible in part (0.5.0-rc5: 1,375) and redactText on a line of JSON 34 (rc5: 1,557). The two readings alone hid less than rc5 on some glued lines, not only for a token before https:// but also for two tokens with a colour code between them, the second cut early. The rule of both consumers is that nothing hidden today becomes visible (the janitor repeated it on 2026-12-23 and proposed the old reading as one more input), so what the plain reading left is read without its codes too, and a marker right before :// counts as the scheme that the token took. With that, 0 of 4,876 lines of glued secrets hide less than rc5 or v0.4.0 through redact, redactDeep and redactJsonLine, and 4 through redactText on a line of JSON (written-code-between-glued-secrets in KNOWN-MISSES.md, pinned). Mutation check: 31 of 31 changes of the new code are caught.
 
 ## Failing shapes
 
