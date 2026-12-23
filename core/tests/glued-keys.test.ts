@@ -93,11 +93,27 @@ describe("provider keys with nothing between them (TRDD-TAZDN7T1)", () => {
       }
     }
   })
+  // WHY keys that all differ (the janitor on 0.5.0-rc7): a repeated key is hidden as a copy of the first one, so a test with one body cannot see that the last key was missed.
+  test("two to six different keys in a row", () => {
+    let seed = 7
+    const next = (n: number): number => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) % n
+    const random = (n: number): string => Array.from({ length: n }, () => "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz0123456789"[(next(59 * 64) / 64) | 0]).join("")
+    const make = [() => "gh" + "p_" + random(36), () => "gh" + "s_" + random(48), () => "np" + "m_" + random(36), () => "sk-" + "ant-api03-" + random(93), () => "wh" + "sec_" + random(32), () => "S" + "G." + random(22) + "." + random(43), () => "ey" + "J" + random(33) + ".ey" + "J" + random(60) + "." + random(43)]
+    for (let i = 0; i < 400; i++) {
+      const row = Array.from({ length: 2 + (i % 5) }, () => make[(next(make.length * 64) / 64) | 0]!())
+      const text = `a\t${row.join("")}\n`
+      for (const out of [redact(text).text, redactText(JSON.stringify({ c: text })).text, redactJsonLine(JSON.stringify({ c: text })).text]) expect(row.filter(key => out.includes(key.slice(-12))).length).toBe(0)
+    }
+  })
+  test("the end of one key and the name of the next one read as a third name", () => {
+    const [first, second] = ["gh" + "p_" + body(34) + "gl", "sk-" + "ant-api03-" + body(60)]
+    expect(redact(`x ${first}${second} end`).text).toBe(`x ${mark("github-token")}${mark("anthropic-key")} end`)
+  })
   test("more keys in one run than are read at once", () => {
     const many = Array.from({ length: 50 }, (_, i) => "gh" + "p_" + String(i).padStart(2, "0") + body(34)).join("")
     expect(redact(`x ${many} end`)).toEqual({ text: `x ${mark("github-token").repeat(50)} end`, hits: { "github-token": 50 } })
   })
-  test("many names in one run take linear time", { timeoutMs: 60000 }, () => {
-    for (const unit of ["sk-", `sk-${body(20)}`, `${("gh" + "p_" + body(36)).repeat(2)} `]) expect(measureLinear(text => redact(text).text.length, n => unit.repeat(Math.ceil(n / unit.length)), 16 * 1024, 128 * 1024).verdict).toBe("linear")
+  test("many names in one run take linear time", { timeoutMs: 180000 }, () => {
+    for (const unit of ["sk-", "sk-1", `sk-${body(20)}`, `${("gh" + "p_" + body(36)).repeat(2)} `]) expect(measureLinear(text => redact(text).text.length, n => unit.repeat(Math.ceil(n / unit.length)), 16 * 1024, 128 * 1024).verdict).toBe("linear")
   })
 })

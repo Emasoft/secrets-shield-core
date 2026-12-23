@@ -1247,8 +1247,8 @@ export function openKeyChars(value: unknown): number {
   return total
 }
 
-// Where a provider key starts, wherever it stands in a run of key characters.
-const KEY_NAME = /gh[pousr]_|github_pat_|xox[abposr]-|xapp-\d|xoxe[.-]|eyJ|(?:sk|rk)_(?:live|test)_|whsec_|sk-|hf_|AKIA|ASIA|AIza|GOCSPX-|ya29\.|do[opr]_v1_|npm_|dckr_(?:pat|oat)_|pypi-AgE|SG\.|gl[a-z]{2,6}-/g
+// Where a provider key starts, wherever it stands in a run of key characters. WHY a lookahead: names can overlap; the last letters of one key and `sk-` read as a GitLab name (`glsk-`), which took the start of the next key.
+const KEY_NAME = /(?=gh[pousr]_|github_pat_|xox[abposr]-|xapp-\d|xoxe[.-]|eyJ|(?:sk|rk)_(?:live|test)_|whsec_|sk-|hf_|AKIA|ASIA|AIza|GOCSPX-|ya29\.|do[opr]_v1_|npm_|dckr_(?:pat|oat)_|pypi-AgE|SG\.|gl[a-z]{2,6}-)/g
 const KEY_RUN = /[A-Za-z0-9_.-]{40,}/g
 
 // The rules of the keys, matching at one place only, so a rule for another kind of key fails on its first letter.
@@ -1299,6 +1299,8 @@ function keysFrom(run: string, names: readonly number[], at: number, known: Map<
  */
 function hideGluedKeys(text: string, hits: Hits, found: Map<string, string>): string {
   return text.replace(KEY_RUN, (run, at: number) => {
+    // A run with no digit is words or a placeholder (`sk-sk-sk-`), not two keys.
+    if (!/\d/.test(run)) return run
     const names = [...run.matchAll(KEY_NAME)].map(m => m.index)
     if (names.length < 2) return run
     // The first key must start a word, as in its own rule, or stand right behind a written escape (`\\t` in the raw text of a JSON line).
