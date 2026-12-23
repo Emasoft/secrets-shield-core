@@ -649,6 +649,14 @@ Hidden instead: The same with a semicolon, a comma or a blank in place of the co
 Card: TRDD-3NELS1QH
 Test: KNOWN MISS name-behind-a-colon: <word>:password: <v> leaves <v> visible, with a semicolon, a comma or a blank before the name it is hidden
 
+## quoted-value-behind-a-glued-name
+
+Reason: (c) a bound kept for a reason named in the entry: a token reads on over a name glued to it, and the rules for Bearer and Basic values, cookies and URL queries do not judge what stands behind that name; the pass for assignments does (token=<w>-token="<v>").
+Shape: Bearer <w>-token="<v>", Cookie: session=<w>-token="<v>", Authorization: Basic <w>_authToken="<v>" and ?token=<w>-token="<v>" with nothing but - or _ between: <v> stays visible, in v0.4.0 too. Through redactText on a line of JSON v0.4.0 hid <v> by chance when ESC ( B or ESC [K stands before the name, because it took the bracket of the code for the start of the name.
+Hidden instead: The same with a space before the name.
+Card: TRDD-3NELS1QH
+Test: KNOWN MISS quoted-value-behind-a-glued-name: Bearer <w>-token="<v>" leaves <v> visible, with a space before the name it is hidden
+
 ## short-unquoted-braille
 
 Reason: (c) a bound kept for a reason named in the entry: the last rule of looksSecret in core/patterns.ts hides an unquoted value with no digit only from 16 characters, and braille holds no digit; the owner answer of 2026-12-19 on secrets-shield-core#16 opened this case as its own design card, and no code is written until the owner approves its design.

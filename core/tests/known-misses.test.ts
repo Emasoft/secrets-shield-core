@@ -474,6 +474,16 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     }
   })
 
+  test("KNOWN MISS quoted-value-behind-a-glued-name: Bearer <w>-token=\"<v>\" leaves <v> visible, with a space before the name it is hidden", () => {
+    const value = fake(j("Yc4", "kM7dR2", "nF9sLx", "5T"))
+    const first = fake(j("Gp8", "vB3hW6", "qJ2zCe", "9U"))
+    for (const before of ["Bearer ", "Cookie: session=", "Authorization: Basic ", "https://h.example/?token="]) {
+      const shows = (between: string): boolean => redact(before + first + between + "token=\"" + value + "\" end").text.includes(value)
+      check("shown behind a glued name", shows("-"))
+      check("hidden behind a space", !shows(" "))
+    }
+  })
+
   test("KNOWN DEFECT TRDD-PJ5HZQ8W terminal-code-gaps: a cursor move splits a token, and an assignment or a URL right after a cursor or mode code stays visible", () => {
     const esc = String.fromCharCode(27)
     const colour = esc + "[31m"
