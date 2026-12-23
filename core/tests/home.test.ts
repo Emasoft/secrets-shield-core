@@ -327,7 +327,8 @@ describe('home rewrite: known misses, pinned as they are today', () => {
 
 describe('home rewrite: timing', () => {
   // WHY timeoutMs 30000: 7 inputs x (1 warm-up + 3 timed runs) at the 1000 ms bound is 28 s worst case, over Bun's default 5000 ms (TRDD-5J3ITQXY).
-  test('200,000 characters of adversarial input run in under 1000 ms', { timeoutMs: 30000 }, () => {
+  // WHY 120000 now: on a machine with a load of 125 on 14 cores the 28 runs took 52 s of wall time for under 2 s of CPU. Only the runner's patience is longer; the 1000 ms bound on each input stays.
+  test('200,000 characters of adversarial input run in under 1000 ms', { timeoutMs: 120000 }, () => {
     const fragments = (raw`C:\Users\a a a a ` + '/Users/').repeat(Math.ceil(200000 / 24)).slice(0, 200000)
     const longRun = raw`C:\Users` + BS + 'a '.repeat(100000)
     const wordy = (raw`C:\Users` + BS + 'abcdefgh '.repeat(25000)).slice(0, 200000)
