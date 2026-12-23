@@ -41,7 +41,8 @@ describe('a token in the user part of a URL, with no password, is hidden (secret
     const ghp = ['ghp', '_', 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8'].join('')
     expect(redact(`https://${ghp}@github.com/o/r.git`).hits).toEqual({ 'github-token': 1 })
   })
-  test('a long run with no @ after it is read in linear time', { timeoutMs: 30000 }, () => {
+  // WHY timeoutMs 180000: the whole file needs 1.2 s of CPU, and on 2026-12-23 this test took 65 s of wall time in a full run at a load of 160 on 14 cores. The bound of 2000 ms below stays.
+  test('a long run with no @ after it is read in linear time', { timeoutMs: 180000 }, () => {
     const text = `https://${token(2_000_000)} and more`
     expect(redact(text).hits).toEqual({})
     // CPU time, so a loaded machine does not decide it (tests/load/timing.ts).
