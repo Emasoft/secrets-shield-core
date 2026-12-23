@@ -4,7 +4,7 @@ title: Issue 17 leave a token already masked by more than half alone
 column: testing
 status: tasked
 created: 2026-12-19T15:08:39+0100
-updated: 2026-12-22T18:00:39+0100
+updated: 2026-12-23T04:11:07+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: feature
@@ -29,3 +29,4 @@ OWNER ANSWER 2026-12-19 (real user input via AskUserQuestion): version A (runs o
 - 2026-12-22 (commits cc65b7a and 939771f, v0.5.0-rc3): the janitor found that rc2 left a complete password or AWS secret visible beside a longer mask run. The exemption is narrower now: a visible piece of 6 or more characters keeps the value hidden, except a placeholder and, under 16 characters without a digit, a prefix that ends in its joiner or a piece that holds a word such as test or fake. A run of x counts from 8, or from 4 when it stands apart. The threshold is the choice of the agent, not a ruling of the owner; two values pinned in already-masked.test.ts for ruling A1 were shortened from 8 to 4 visible characters. The owner is asked to confirm it before 0.5.0 becomes Latest.
 - OWNER ANSWER 2026-12-22 (AskUserQuestion): 'Accept 6 characters (Recommended)'. The narrowed rule of rc3 is accepted for 0.5.0; the options 9 characters and the plain 50 percent rule were not chosen.
 - Note to the owner answer above: the question named placeholders, prefixes and words like test. The full list of nine words (test, fake, example, dummy, sample, redacted, placeholder, mask, hidden) was shown to the owner only after the answer.
+- 2026-12-23: 0.5.0-rc4 left a value visible beside a longer mask when it stood in a reference form (<v>, $(v), ${v}, $v, {{v}}, env(v), os.environ<v>, process.env.<v>, your-<v>), a complete provider key included; v0.4.0 hid it in most places. Cause: couldBeWhole took every form of PLACEHOLDER for a harmless piece, and nine of them take any content. Fixed in 321efdd: only the fixed words are exempt (PLACEHOLDER_WORD). rc4 is withdrawn. No owner ruling is changed; the ruling named changeme. v0.5.0-rc5 is published on d14e54a (redact_bridge.mjs sha256 20a463a96c0a0a8154accd4ae2f2a196386dd4c95c039824d8bd141c2697800b) and waits for the janitor and jev-auto-allow. Found by looking into a side figure of another check (324 of 2646 keys visible). Why the earlier checks missed it: none put a secret inside a reference beside a mask; the new comparison does (189695 random values, 0 visible that v0.4.0 hid, 4249 in rc4).
