@@ -466,6 +466,61 @@ describe('a secret cut at any place is hidden whole', () => {
     expect(redact(`Authorization: Bearer ${BODY.slice(0, 6)}${COLOUR}${CUT} end`)).toEqual({ text: `Authorization: Bearer ${mark('bearer-token')}${COLOUR} end`, hits: { 'bearer-token': 1 } })
   })
 
+  test('secrets behind a word or another secret with only a code between them, all cut', () => {
+    const second = j('sk-', 'proj-') + BODY.slice(4, 44)
+    const value = BODY.slice(2, 24)
+    const cut = (text: string, at: number): string => `${text.slice(0, at)}${ESC}(B${text.slice(at)}`
+    const [gh, sk] = [mark('github-token'), mark('openai-key')]
+    // Each token cut late (its first piece matches a rule alone) and early.
+    for (const at of [30, 12]) {
+      expect(redact(`a_b${COLOUR}${cut(second, at)} end`).text).toBe(`a_b${COLOUR}${sk}${ESC}(B end`)
+      for (const first of [30, 12]) expect(redact(`${cut(CUT, first)}${COLOUR}${cut(second, at)} end`)).toEqual({ text: `${gh}${ESC}(B${COLOUR}${sk}${ESC}(B end`, hits: { 'github-token': 1, 'openai-key': 1 } })
+    }
+    // The name of an assignment and the scheme of a URL can be cut as well: the piece behind that code is no beginning of its own.
+    expect(redact(`a_b${COLOUR}${cut('password=', 3)}${cut(value, 9)} end`).text).toBe(`a_b${COLOUR}pas${ESC}(Bsword=${mark('assignment')}${ESC}(B end`)
+    // The reading with the codes hides a URL password whole, the code in it included.
+    expect(redact(`a_b${COLOUR}${cut('https://', 2)}ann:${cut(value, 9)}@h end`).text).toBe(`a_b${COLOUR}ht${ESC}(Btps://ann:${mark('url-password')}@h end`)
+  })
+
+  test('a secret whose rule needs no word boundary, behind a token that would take its first letters, both cut', () => {
+    const hex = Array.from({ length: 64 }, (_, i) => '0123456789abcdef'[(i * 7 + 3) % 16]).join('')
+    const samples: Record<string, [string, string]> = {
+      gitlab: [j('gl', 'pat-'), BODY.slice(0, 20)],
+      runner: [j('GR13', '48941'), BODY.slice(0, 20)],
+      'slack app': [j('xa', 'pp-', '1-A02B3-45678-'), BODY.slice(0, 30).toLowerCase()],
+      digitalocean: [j('do', 'p_v1_'), hex],
+      'ssh key': [j('ssh-', 'rsa '), j('AA', 'AA') + BODY.slice(0, 40)],
+      'ecdsa key': [j('ecdsa-', 'sha2-nistp256 '), j('AA', 'AA') + BODY.slice(0, 40)],
+      bearer: ['Bearer ', BODY.slice(0, 30)],
+    }
+    for (const [name, [prefix, body]] of Object.entries(samples)) {
+      const secret = prefix + body
+      const out = redact(`${cutByColour(CUT)}${COLOUR}${secret.slice(0, 4)}${ESC}(B${secret.slice(4)} end`).text
+      expect({ name, shown: pieces(out, body) }).toEqual({ name, shown: false })
+    }
+    // A private key behind a token whose rule takes hyphens.
+    const key = keyBlock(`RSA PRI${COLOUR}VATE KEY`)
+    const before = j('sk-', 'proj-') + BODY.slice(0, 40)
+    expect(redact(`${before.slice(0, 12)}${COLOUR}${before.slice(12)}${ESC}(B${key.slice(0, 3)}${COLOUR}${key.slice(3)} end`).text.includes(KEY_BODY)).toBe(false)
+  })
+
+  test('a URL password behind a word and a code, and a tool password behind a token and a code, both cut', () => {
+    const value = `${BODY.slice(2, 11)}${ESC}(B${BODY.slice(11, 24)}`
+    expect(redact(`a_b${COLOUR}https://ann:${value}@h end`)).toEqual({ text: `a_b${COLOUR}https://ann:${mark('url-password')}${ESC}(B@h end`, hits: { 'url-password': 1 } })
+    expect(redact(`${CUT}${COLOUR}sshpass -p ${value} ssh h`).hits).toEqual({ 'github-token': 1, assignment: 1 })
+  })
+
+  test('a word behind a token with only a code between them reads as the rest of the token; with a space or a sign before it, it stays', () => {
+    const reset = `${ESC}[0m`
+    expect(redact(`${COLOUR}${CUT}${reset}word`).text).toBe(`${COLOUR}${GH}${reset}`)
+    expect(redact(`${CUT}word`).text).toBe(GH)
+    for (const next of [' word', ', word', '"', ': word', '\nword', '/word', '_word']) expect(redact(`${COLOUR}${CUT}${reset}${next}`).text).toBe(`${COLOUR}${GH}${reset}${next}`)
+  })
+
+  test('ordinary words with codes between and inside them are as they were', () => {
+    for (const line of [`one${COLOUR}two: three${ESC}[0mfour`, `src${COLOUR}core/patterns.ts${ESC}[0m:12`, `a_b${COLOUR}key${ESC}[0m=value`, `v1${COLOUR}https://example.com/x${ESC}[0m`]) expect(redact(line)).toEqual({ text: line, hits: {} })
+  })
+
   test('a tool password right after a code gets one mark', () => {
     expect(redact(`sshpass -p ${COLOUR}${BODY.slice(0, 14)} ssh h`)).toEqual({ text: `sshpass -p ${mark('assignment')} ssh h`, hits: { assignment: 1 } })
   })

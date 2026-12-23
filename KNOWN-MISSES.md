@@ -625,13 +625,13 @@ Hidden instead: A whole provider token or a Bearer value right after any of thes
 Card: TRDD-PJ5HZQ8W
 Test: KNOWN DEFECT TRDD-PJ5HZQ8W terminal-code-gaps: a cursor move splits a token, and an assignment or a URL right after a cursor or mode code stays visible
 
-## written-code-between-glued-secrets
+## assignment-glued-to-a-token
 
-Reason: (c) a bound kept for a reason named in the entry: redactText reads a line of JSON as plain text first, where a terminal code written as text in a string has two backslashes. Until v0.4.0 one of them stayed in the reading without codes and kept the pieces on its two sides apart by chance. From v0.5.0 the whole code is read past, because the leftover backslash cut every token that such a code stands in: of 14,615 generated secrets with a character between them, redactText on a line of JSON left 1,557 readable in part in 0.5.0-rc5 and leaves 34 with this and the other changes of the card. 4 of 4,876 lines of glued secrets hide less than rc5.
-Shape: Through redactText, on a line of JSON, with nothing but a code written as text (\u001b[1m in the decoded string) in between: a second secret glued to a first one, when a code cuts the second one early too; or the password of a URL when the code stands inside the letters of https and a word is joined to them with an underscore (a_bh\u001b[1mttps://ann:<v>@h). redact and redactJsonLine show both in v0.4.0 too.
-Hidden instead: Both forms with a space before the code or before the scheme; two glued tokens with a code between them when the second is whole, or when the first is whole; and the password of a URL right after a token.
+Reason: (c) a bound kept for a reason named in the entry: a token rule takes every letter behind the token, so the name of an assignment that stands directly behind it goes with it, and no name is left for the value. Text with terminal codes is read as the same text without them.
+Shape: password=<v> with nothing between it and a provider token before it, through every entry point. With codes too, when they stand inside the token and inside the value and none between the two. v0.4.0 hid that last form in one place by chance: redactText on a line of JSON, with ESC ( B in the token (6 of 17,820 combinations of two glued secrets and codes; no other combination hides less than v0.4.0 or 0.5.0-rc5).
+Hidden instead: The same with a space, a line end or a terminal code between the token and the name; the password of a URL directly behind a token.
 Card: TRDD-3NELS1QH
-Test: KNOWN MISS written-code-between-glued-secrets: through redactText on a line of JSON, a code written as text between two glued secrets lets a piece of the second one show, with a space there it is hidden
+Test: KNOWN MISS assignment-glued-to-a-token: password=<v> directly behind a token stays visible, with no code in the text and with codes inside the token and the value, with a space or a code between them it is hidden
 
 ## short-unquoted-braille
 

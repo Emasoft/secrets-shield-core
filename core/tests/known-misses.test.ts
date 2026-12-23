@@ -395,6 +395,9 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
       const token = lead + prefix + secret
       check(`${name} standalone hidden`, hiddenAs(`see ${token} here`, secret, rules[name].kind))
       for (const [context, frame] of contexts) check(`${name} after ${context} hidden`, !shown(frame(token), secret))
+      // WHY (TRDD-3NELS1QH): a list of beginnings (BEGINS in ../patterns.ts) says where a secret can start behind a code. A new rule needs its beginning there.
+      const glued = redact(`a_b${ESC}[31m${token.slice(0, 5)}${ESC}[0m${token.slice(5)} end`).text.split(`${ESC}[0m`).join('')
+      check(`${name} behind a word and a code, cut by another code, hidden`, !glued.includes(secret.slice(-8)))
     }
   })
 
@@ -436,18 +439,19 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     check("erased words are unchanged", redact(esc + "[Kall tests passed").text === esc + "[Kall tests passed")
     check("redactAnsi hides the grep colour case", !redactAnsi(esc + "[01;31m" + esc + "[K" + token).text.includes(token))
   })
-  test("KNOWN MISS written-code-between-glued-secrets: through redactText on a line of JSON, a code written as text between two glued secrets lets a piece of the second one show, with a space there it is hidden", () => {
-    const code = BS + "u001b[1m"
-    const lines = (gap: string): Array<[string, string]> => {
-      const token = j("gh", "p_", "Wq2Ec4Rv6Tb8Yn1Um3Ik5Ol7Pa9Sd0Fg2Hj4K")
-      const second = j("sk-", "proj-", "Nz5Xc7Vb9Mq1We3Rt5Yu7Io9Pa2Sd4Fg6Hj8Kl0")
-      const password = j("Gm4", "xT8sR2", "nK6wVd")
-      const cut = (text: string, at: number): string => text.slice(0, at) + ESC + "[31m" + text.slice(at)
-      return [[cut(token, 18) + gap + code + cut(second, 14), second.slice(20)], ["a_b" + gap + "h" + code + "ttps://ann:" + password + "@h/x", password]]
+  test("KNOWN MISS assignment-glued-to-a-token: password=<v> directly behind a token stays visible, with no code in the text and with codes inside the token and the value, with a space or a code between them it is hidden", () => {
+    const token = fake(j("gh", "p_", "Wq2Ec4Rv6Tb8Yn1Um3Ik5Ol7Pa9Sd0Fg2Hj4K"))
+    const value = fake(j("Gm4", "xT8sR2", "nK6wVd", "Ys9"))
+    const [name, cutToken, cutValue] = ["pass" + "word=", token.slice(0, 30) + ESC + "(B" + token.slice(30), value.slice(0, 3) + ESC + "[31m" + value.slice(3)]
+    const line = (text: string): string => redactText(JSON.stringify({ out: text })).text
+    check("shown without a code", shown(token + name + value, value))
+    check("shown with codes inside both", redact(cutToken + name + cutValue).text.includes(value.slice(3)))
+    // v0.4.0 hid this one by chance: it did not read past the written form of ESC ( B, and the rest of the token was a word of its own.
+    check("shown on a line of JSON", line(cutToken + name + cutValue).includes(value.slice(3)))
+    for (const between of [" ", ESC + "[31m", ESC + "(B"]) {
+      check("hidden with something between them", !redact(token + between + name + cutValue).text.includes(value.slice(3)))
+      check("hidden with something between them on a line of JSON", !line(cutToken + between + name + cutValue).includes(value.slice(3)))
     }
-    const read = (text: string): string => redactText(JSON.stringify({ out: text })).text
-    for (const [text, secret] of lines("")) check("shown: a piece of the second secret", read(text).includes(secret))
-    for (const [text, secret] of lines(" ")) check("hidden with a space before it", !read(text).includes(secret))
   })
   test("KNOWN DEFECT TRDD-PJ5HZQ8W terminal-code-gaps: a cursor move splits a token, and an assignment or a URL right after a cursor or mode code stays visible", () => {
     const esc = String.fromCharCode(27)
