@@ -4,7 +4,7 @@ title: Read the decoded strings of JSON that has text before it
 column: proposal
 status: proposed
 created: 2026-12-22T21:34:35+0100
-updated: 2026-12-22T21:34:35+0100
+updated: 2026-12-23T02:03:01+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: feature
@@ -18,3 +18,4 @@ approved: false
 On a line such as 12:{...} or [INFO] {...} redactText leaves password=<v> and token: <v> visible when they follow an escaped newline inside a JSON string (v0.4.0 and v0.5.0, docs/API.md names it). jsonParts in core/patterns.ts now finds the JSON of such a line, so readJsonLines could walk its strings. It hides more, so the owner decides. Found 2026-12-22, not for 0.5.0.
 
 ## Approval log
+- 2026-12-23, wider than the text above: measured on the source of 0.5.0-rc4. Not only text before the JSON matters. In a pretty-printed document, with text after the JSON and with two documents on a line, redactText and redactDeep leave visible every assignment behind a written backslash-n or backslash-t and every one whose value stands in escaped double quotes, whatever is before the name. redactJsonLine does so when it gets several lines at once, the form the janitor reported. v0.4.0 is the same. Pinned as json-string-not-decoded in KNOWN-MISSES.md. Two ways to fix it: decode the strings of every document jsonParts finds, also over several lines, or let the assignment rules of redact read a written line end as a line end and an escaped quote as a quote, which would help redact, redactAll and redactAnsi too. First card after 0.5.0 when the owner approves it.

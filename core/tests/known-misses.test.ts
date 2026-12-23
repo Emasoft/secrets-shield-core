@@ -731,6 +731,41 @@ describe('known defect: card number written as a JSON number', () => {
   })
 })
 
+describe("known defect: strings of JSON that is not one whole line", () => {
+  test("KNOWN DEFECT TRDD-OCJGTOZM json-string-not-decoded: in JSON that is not one whole line an assignment behind a written line end or with its value in escaped double quotes stays visible through redactText and redactDeep, in a JSON line it is hidden", () => {
+    const value = fake(j("Vb6nHq2T", "rW9kLx4C"))
+    const visible = (text: string): boolean => text.indexOf(value) !== -1
+    const lineOf = (text: string): string => JSON.stringify({ a: "m", out: text })
+    const forms: Record<string, (line: string) => string> = {
+      "text before": (line) => `[INFO] ${line}`,
+      "line number": (line) => `12:${line}`,
+      "text after": (line) => `${line} end`,
+      "two documents": (line) => `${line} ${line}`,
+      "pretty-printed": (line) => JSON.stringify(JSON.parse(line), null, 2),
+    }
+    const plain = j("pass", "word=", value)
+    const quoted = [j("export TOK", "EN=\"", value, "\""), j("--pass", "word \"", value, "\"")]
+    // The line ends are real characters here: JSON.stringify writes them as a backslash and a letter.
+    const missed = [`x\n${plain}`, `x\t${plain}`, j("x\ntok", "en: ", value), ...quoted, ...quoted.map((pair) => `x ${pair}`)]
+    for (const [at, text] of missed.entries()) {
+      const line = lineOf(text)
+      const pretty = forms["pretty-printed"]!(line)
+      check(`${at} redact leaves a whole line`, visible(redact(line).text))
+      check(`${at} redactText hides a whole line and each of two lines`, !visible(redactText(`${line}\n${line}`).text))
+      check(`${at} redactDeep hides a whole line`, !visible(JSON.stringify(redactDeep({ out: line }).value)))
+      check(`${at} redactJsonLine hides a whole line and a pretty-printed document`, !visible(redactJsonLine(line).text) && !visible(redactJsonLine(pretty).text))
+      check(`${at} redactJsonLine leaves two lines at once`, visible(redactJsonLine(`${line}\n${line}`).text))
+      for (const [name, form] of Object.entries(forms)) {
+        check(`${at} redactText leaves ${name}`, visible(redactText(form(line)).text))
+        check(`${at} redactDeep leaves ${name}`, visible(JSON.stringify(redactDeep({ out: form(line) }).value)))
+      }
+    }
+    const found = [plain, `x ${plain}`, `x\n  ${plain}`, `x\n${j("Authorization: Bear", "er ", value)}`, `x\ncurl -u a:${value} h`, `x\nhttps://u:${value}@h/`]
+    for (const [at, text] of found.entries()) for (const [name, form] of Object.entries(forms)) check(`${at} redactText hides ${name}`, !visible(redactText(form(lineOf(text))).text))
+    for (const [name, form] of Object.entries(forms)) check(`a member: redactText hides ${name}`, !visible(redactText(form(JSON.stringify({ [j("pass", "word")]: value }))).text))
+  })
+})
+
 describe("known miss: tool passwords outside a command line", () => {
   test("KNOWN MISS tool-argument-list: a password in an argument list of separate strings stays visible, the same command as one string is hidden", () => {
     const v = fake(j("Qz7Lm2Kd", "Xc9Rt4Wb"))

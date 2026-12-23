@@ -576,6 +576,14 @@ Hidden instead: The same number stored as a JSON string.
 Card: TRDD-CMR518ZG
 Test: KNOWN DEFECT TRDD-CMR518ZG card-as-json-number: op jsonl with the cards pass leaves a card number stored as a JSON number and hides it stored as a string
 
+## json-string-not-decoded
+
+Reason: (d) an open defect, to be fixed after 0.5.0 (TRDD-OCJGTOZM); v0.4.0 has it too.
+Shape: A secret assignment inside a JSON string, in two forms: right after a line end or a tab, which JSON writes as backslash-n and backslash-t (password=<v>, token: <v>), and with its value in double quotes, which JSON writes with a backslash (export TOKEN=\"<v>\", --password \"<v>\"), whatever stands before the name. redactText and redactDeep decode only the strings of a line that is one whole JSON object or array. So both forms stay visible when text stands before or after the JSON on its line (a grep prefix, a numbered line, [INFO]), when two documents share a line, and in a pretty-printed document. redactJsonLine leaves them visible in the same places except a pretty-printed document given alone, and when it is given several lines at once. redact, redactAll and redactAnsi read the text as given and leave both forms visible in any JSON.
+Hidden instead: Both forms through redactText, redactDeep and redactJsonLine when the line is one whole object or array. In all these places too: the assignment without double quotes at the start of the string or after a blank, a member of the JSON itself ("password": "<v>"), a Bearer value with a digit, a tool password, a URL password and a provider key.
+Card: TRDD-OCJGTOZM
+Test: KNOWN DEFECT TRDD-OCJGTOZM json-string-not-decoded: in JSON that is not one whole line an assignment behind a written line end or with its value in escaped double quotes stays visible through redactText and redactDeep, in a JSON line it is hidden
+
 ## tool-argument-list
 
 Reason: (c) a bound of the tool-context pass (core/tool-contexts.ts): it reads a command written as text, not a command split into a list of strings.
