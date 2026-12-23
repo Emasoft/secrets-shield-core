@@ -1248,12 +1248,13 @@ export function openKeyChars(value: unknown): number {
 }
 
 // Where a provider key starts, wherever it stands in a run of key characters.
-const KEY_NAME = /gh[pousr]_|github_pat_|xox[abposr]-|(?:sk|rk)_(?:live|test)_|whsec_|sk-|hf_|AKIA|ASIA|AIza|GOCSPX-|ya29\.|do[opr]_v1_|npm_|dckr_(?:pat|oat)_|pypi-AgE|SG\.|gl[a-z]{2,6}-/g
+const KEY_NAME = /gh[pousr]_|github_pat_|xox[abposr]-|xapp-\d|xoxe[.-]|eyJ|(?:sk|rk)_(?:live|test)_|whsec_|sk-|hf_|AKIA|ASIA|AIza|GOCSPX-|ya29\.|do[opr]_v1_|npm_|dckr_(?:pat|oat)_|pypi-AgE|SG\.|gl[a-z]{2,6}-/g
 const KEY_RUN = /[A-Za-z0-9_.-]{40,}/g
 
 // The rules of the keys, matching at one place only, so a rule for another kind of key fails on its first letter.
 const KEYS_AT = TOKENS.filter(rule => !/^(?:private-key|ssh-public-key|xml-password|bearer-token)$/.test(rule.kind)).map(rule => ({ ...rule, pattern: new RegExp(rule.pattern.source, rule.pattern.flags.replace("g", "y")) }))
 // WHY bounds: a run can hold thousands of names (`sk-sk-sk-`), and each pair of them is a possible key. No key of these rules is longer than an access token of Google.
+// A longer run is read in parts of that many names.
 const MOST_NAMES = 16
 const LONGEST_KEY = 2400
 type Key = { kind: string; start: number; end: number }
@@ -1299,11 +1300,21 @@ function keysFrom(run: string, names: readonly number[], at: number, known: Map<
 function hideGluedKeys(text: string, hits: Hits, found: Map<string, string>): string {
   return text.replace(KEY_RUN, (run, at: number) => {
     const names = [...run.matchAll(KEY_NAME)].map(m => m.index)
-    if (names.length < 2 || names.length > MOST_NAMES) return run
+    if (names.length < 2) return run
     // The first key must start a word, as in its own rule, or stand right behind a written escape (`\\t` in the raw text of a JSON line).
     const first = names.findIndex(start => !/\w$/.test(text.slice(Math.max(0, at + start - 6), at + start)) || /\\(?:[bfnrt]|u[0-9A-Fa-f]{4})$/.test(text.slice(Math.max(0, at + start - 6), at + start)))
-    const keys = first === -1 ? undefined : keysFrom(run, names, first, new Map())
-    if (keys === undefined || keys.length < 2) return run
+    if (first === -1) return run
+    const keys: Key[] = []
+    for (let at = first; ; ) {
+      const part = keysFrom(run, names.slice(at, at + MOST_NAMES), 0, new Map())
+      if (part === undefined) return run
+      const isLast = at + MOST_NAMES >= names.length || part.length < 2
+      keys.push(...(isLast ? part : part.slice(0, -1)))
+      if (isLast) break
+      // The last key of this part was not cut by the names behind it, so the next part starts with it.
+      at = names.indexOf(part[part.length - 1]!.start, at)
+    }
+    if (keys.length < 2) return run
     const start = names[first]!
     const end = keys[keys.length - 1]!.end
     if (end < start + (keyAtStart(run.slice(start, start + LONGEST_KEY))?.length ?? 0)) return run

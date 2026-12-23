@@ -2,6 +2,7 @@
 import { describe, expect, test } from "claude-code/testing"
 
 import { mark, redact, redactJsonLine, redactText } from "../patterns"
+import { redactAnsi } from "../ansi"
 import { measureLinear } from "./load/timing"
 
 // Every fake is assembled at run time, so no line of this file reads as a secret.
@@ -65,7 +66,7 @@ describe("the quote of a value that never closes stays in the text", () => {
 })
 
 describe("provider keys with nothing between them (TRDD-TAZDN7T1)", () => {
-  const glue = keys.filter(([name]) => name !== "JWT")
+  const glue: Array<[string, string]> = [...keys, ["Slack app", "xa" + "pp-1-A0B1C2D3E4F-1234567890123-" + body(40).toLowerCase()]]
   test("each pair, and three of them, behind a blank, a sign and a written tab, through every entry point", () => {
     for (const [first, a] of glue) for (const [second, b] of glue) for (const [before, after] of [["x ", " end"], ["(", ")"], ["a;\t", "\n"]] as const) for (const text of [before + a + b + after, before + a + b + a + after]) {
       const line = JSON.stringify({ c: text })
@@ -82,6 +83,19 @@ describe("provider keys with nothing between them (TRDD-TAZDN7T1)", () => {
     const inside = "sk-" + "proj-" + body(24) + "hf_" + body(20)
     expect(redact(`x ${inside} end`)).toEqual({ text: `x ${mark("openai-key")} end`, hits: { "openai-key": 1 } })
     for (const text of ["task-disk-risk-analysis-of-the-desk-lamp-and-the-task-list-of-today", "my_half_hf_shelf_hf_task_disk_and_more_words_here_hf_"]) expect(redact(text)).toEqual({ text, hits: {} })
+  })
+  test("with a colour code between two keys and inside each, also in place through redactAnsi", () => {
+    const cut = (key: string): string => `${key.slice(0, 18)}\x1b[31m${key.slice(18)}`
+    for (const [first, a] of glue) for (const [second, b] of glue) for (const text of [`x ${a}\x1b[31m${b} end`, `x ${cut(a)}${cut(b)} end`]) {
+      for (const out of [redact(text).text, redactText(JSON.stringify({ c: text })).text, redactAnsi(text).text]) {
+        const seen = out.replaceAll("\x1b[31m", "").replaceAll("\\u001b[31m", "")
+        expect(`${first} ${second} ${seen.includes(a.slice(-14)) || seen.includes(b.slice(-14))}`).toBe(`${first} ${second} false`)
+      }
+    }
+  })
+  test("more keys in one run than are read at once", () => {
+    const many = Array.from({ length: 50 }, (_, i) => "gh" + "p_" + String(i).padStart(2, "0") + body(34)).join("")
+    expect(redact(`x ${many} end`)).toEqual({ text: `x ${mark("github-token").repeat(50)} end`, hits: { "github-token": 50 } })
   })
   test("many names in one run take linear time", { timeoutMs: 60000 }, () => {
     for (const unit of ["sk-", `sk-${body(20)}`, `${("gh" + "p_" + body(36)).repeat(2)} `]) expect(measureLinear(text => redact(text).text.length, n => unit.repeat(Math.ceil(n / unit.length)), 16 * 1024, 128 * 1024).verdict).toBe("linear")
