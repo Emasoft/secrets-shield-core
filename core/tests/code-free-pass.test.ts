@@ -424,6 +424,38 @@ describe('a secret cut at any place is hidden whole', () => {
     expect(redact(`x ${a}${COLOUR}${b} end`)).toEqual({ text: `x ${GH}${COLOUR}${mark('openai-key')} end`, hits: { 'github-token': 1, 'openai-key': 1 } })
   })
 
+  test('a cut token and a whole one with only a code between them are both hidden, each with its mark', () => {
+    const whole = j('sk-', 'proj-') + BODY.slice(4, 44)
+    expect(redact(`x ${cutByColour(CUT)}${COLOUR}${whole} end`)).toEqual({ text: `x ${GH}${COLOUR}${COLOUR}${mark('openai-key')} end`, hits: { 'github-token': 1, 'openai-key': 1 } })
+  })
+
+  test('each code stays in its place beside a mark, an old one or a new one', () => {
+    const cut = cutByColour(CUT)
+    expect(redact(`x ${keyBlock('RSA PRIVATE KEY')}${LINK_END}${cut} end`).text).toBe(`x ${PK}${LINK_END}${GH}${COLOUR} end`)
+    expect(redact(`x ${PK}${LINK_END}${cut} end`).text).toBe(`x ${PK}${LINK_END}${GH}${COLOUR} end`)
+    expect(redact(`x ${PK}${LINK_END}-${cut} end`).text).toBe(`x ${PK}${LINK_END}-${GH}${COLOUR} end`)
+  })
+
+  test('a tool password right after a code gets one mark', () => {
+    expect(redact(`sshpass -p ${COLOUR}${BODY.slice(0, 14)} ssh h`)).toEqual({ text: `sshpass -p ${mark('assignment')} ssh h`, hits: { assignment: 1 } })
+  })
+
+  test('an old mark of the kind that a piece has is not counted', () => {
+    const secret = j('sk-', 'ant-', 'api03-') + BODY.slice(0, 48)
+    for (let i = 22; i < 40; i++) expect(redact(`${mark('openai-key')} x ${secret.slice(0, i)}${COLOUR}${secret.slice(i)} end`).hits).toEqual({ 'anthropic-key': 1 })
+  })
+
+  test('a copy that a code cuts is hidden when only a later string of the line gives the value away', () => {
+    const value = BODY.slice(3, 21)
+    const log = `seen ${value.slice(0, 9)}${COLOUR}${value.slice(9)} today`
+    for (const line of [{ log, password: value }, { log, config: `a\npassword=${value}\nb` }]) {
+      for (const read of [redactJsonLine, redactText]) {
+        const out = JSON.parse(read(JSON.stringify(line)).text) as { log: string }
+        expect(out.log).toBe(`seen ${mark('assignment')}${COLOUR} today`)
+      }
+    }
+  })
+
   test('a second run changes nothing', () => {
     for (const [, prefix, body] of secrets) {
       const once = redact(`x ${prefix}${body.slice(0, 20)}${COLOUR}${body.slice(20)}${ESC}[0m word`).text

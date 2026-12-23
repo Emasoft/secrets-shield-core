@@ -1387,14 +1387,17 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
     if (start >= end) continue
     const from = at[start]!
     const to = at[end - 1]! + 1
-    // A stretch of the plain reading that begins before this one or ends after it.
+    // Whether a stretch of the plain reading that begins before this one runs into it: a code before a value can be hidden with it.
     const enters = hidden[from] === 1 && !marks.has(from)
-    const leaves = hidden[to] === 1 && !marks.has(to)
     let there = enters ? 1 : 0
-    for (let i = start; i < end; i++) there += marks.get(at[i]!)?.length ?? 0
+    for (let i = start; i < end; i++) {
+      // A stretch of the plain reading that begins in this one and goes on after it is another secret and keeps its mark: the reading without codes took its first letters for the end of this one.
+      if (i > start && (byStart.get(at[i]!)?.end ?? 0) > to) end = i
+      else there += marks.get(at[i]!)?.length ?? 0
+    }
     // WHY the marks of this reading when it has as many: the plain one saw pieces, and a piece can match the rule of another kind. WHY not when it has fewer: it took two secrets for one. The rest of a secret
     // that a mark already stands for gets none.
-    if (own.length > there || (own.length === there && !enters && !leaves)) {
+    if (own.length > there || (own.length === there && !enters)) {
       for (let i = start; i < end; i++) marks.delete(at[i]!)
       marks.set(from, own)
     }
