@@ -3,7 +3,7 @@
 // The fakes are assembled at run time from short pieces, so no secret-shaped literal is written in this file.
 import { describe, expect, test } from 'claude-code/testing'
 
-import { countOf, mark, redact, redactJsonLine, redactText } from '../patterns'
+import { countOf, mark, redact, redactDeep, redactJsonLine, redactText } from '../patterns'
 
 const j = (...parts: string[]) => parts.join('')
 const ESC = String.fromCharCode(27)
@@ -313,9 +313,8 @@ describe('a token cut by a colour code and glued to old marks is hidden, the mar
   })
 })
 
-// WHY (BAIL DEFECTS found 2026-12-19, TRDD-Z5T7IXAW C and D): a cut token glued to a second secret the first pass also missed gives two new marks with nothing between them, so
-// newSpans bails (a later copy of the second mark text does not change that). The pass used to be dropped and both secrets stayed visible; hideFoundAcrossCodes now hides the values
-// the code-free pass found in the raw text. Two glued github tokens leak the second token without any code too (a rule defect, not a code one): that case is a KNOWN DEFECT in
+// WHY (BAIL DEFECTS found 2026-12-19, TRDD-Z5T7IXAW C and D): a cut token glued to a second secret that a code cuts too gives two new marks with nothing between them. The place of each could not be worked out
+// then, and both secrets stayed visible. Two glued github tokens leak the second token without any code too (a rule defect, not a code one): that case is a KNOWN DEFECT in
 // known-misses.test.ts (glued-ghp-tokens), not here.
 describe('a cut token glued to a second secret the first pass missed', () => {
   test('glued to a private key block cut by a colour code: both are hidden', () => {
@@ -332,9 +331,9 @@ describe('a cut token glued to a second secret the first pass missed', () => {
   })
 })
 
-// WHY (TRDD-Z5T7IXAW, hideFoundAcrossCodes): an earlier fallback built a regex with a code group between every character of the value and threw 'regular expression too large' on a 26 KB
+// WHY (TRDD-Z5T7IXAW): an earlier version built a regex with a code group between every character of the value and threw 'regular expression too large' on a 26 KB
 // private key (probed 2026-12-19); redact must never throw. The body is about 26 KB of 64-character lines, each line distinct, generated at run time from a seeded counter.
-describe('a PEM-sized private key in the fallback', () => {
+describe('a PEM-sized private key glued to a cut token', () => {
   const B64 = j('ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz', '0123456789+/')
   const line64 = (seed: number): string => {
     let s = seed >>> 0
@@ -357,5 +356,96 @@ describe('a PEM-sized private key in the fallback', () => {
     expect(out.includes(BIG_BODY)).toBe(false)
     expect(BIG_BODY.split('\n').filter(line => out.includes(line))).toEqual([])
     expect(countEsc(out)).toBe(countEsc(input))
+  })
+})
+
+// WHY (TRDD-3NELS1QH): the first piece of a token cut late matches its rule alone. It was hidden on its own, and the rest of the token stayed visible behind the code: grep --color puts one around each match.
+// v0.4.0 left a piece of a github token at 11 of 39 places and of an openai project key at 28 of 55.
+describe('a secret cut at any place is hidden whole', () => {
+  const BODY = j('Tg5Kd8Wn2', 'Xb7Rq4Hs9', 'Vc3Mf6Zj1', 'Lp8Yt5Nw2', 'Gk7Bd4Qx9', 'Sr6Hv')
+  const secrets: Array<[string, string, string]> = [
+    ['github-token', j('gh', 'p_'), BODY.slice(0, 36)],
+    ['openai-key', j('sk-', 'proj-'), BODY.slice(0, 48)],
+    ['anthropic-key', j('sk-', 'ant-', 'api03-'), BODY.slice(0, 48)],
+    ['slack-token', j('xo', 'xb-', '1234567890-', '1234567890-'), BODY.slice(0, 24)],
+    ['bearer-token', 'Authorization: Bearer ', BODY.slice(0, 40)],
+    ['npm-token', j('np', 'm_'), BODY.slice(0, 36)],
+  ]
+  const grep: [string, string] = [ESC + '[01;31m' + ESC + '[K', ESC + '[m' + ESC + '[K']
+  const pieces = (text: string, body: string): boolean => Array.from({ length: body.length - 5 }, (_, i) => body.slice(i, i + 6)).some(piece => text.includes(piece))
+  const readers: Record<string, (text: string) => string> = {
+    redact: text => redact(text).text,
+    redactText: text => redactText(text).text,
+    redactDeep: text => JSON.stringify(redactDeep({ out: text }).value),
+    redactJsonLine: text => redactJsonLine(JSON.stringify({ out: text })).text,
+    'redactText on a JSON line': text => redactText(JSON.stringify({ out: text })).text,
+    'redactText on a JSON line inside a JSON line': text => redactText(JSON.stringify({ outer: JSON.stringify({ out: text }) })).text,
+  }
+
+  for (const [kind, prefix, body] of secrets) {
+    test(`${kind}: one code, one mark, the hit count of the uncut secret, at every place`, () => {
+      const secret = prefix + body
+      const plain = redact(`x ${secret} end`)
+      expect(plain.hits).toEqual({ [kind]: 1 })
+      for (let i = 1; i < secret.length; i++) {
+        const out = redact(`x ${secret.slice(0, i)}${COLOUR}${secret.slice(i)} end`)
+        expect(out.text.split(COLOUR).join('')).toBe(plain.text)
+        expect(countEsc(out.text)).toBe(1)
+        expect(out.hits).toEqual(plain.hits)
+      }
+    })
+  }
+
+  for (const [name, read] of Object.entries(readers)) {
+    test(`${name}: a match of grep --color, a link and a charset switch inside the secret leave no piece of it`, () => {
+      for (const [, prefix, body] of secrets) {
+        for (const i of [6, 14, 20, body.length - 6]) {
+          const [a, b, c] = [body.slice(0, i), body.slice(i, i + 4), body.slice(i + 4)]
+          for (const [open, close] of [grep, [LINK_OPEN, LINK_END], [ESC + '(B', ESC + '[0m']]) expect(pieces(read(`x ${prefix}${a}${open}${b}${close}${c} end`), body)).toBe(false)
+        }
+      }
+    })
+  }
+
+  test('a cut value that is not propagated is hidden too when two other secrets touch', () => {
+    // Letters only: propagates() refuses such a value, so it was hidden only where the places of all marks could be worked out.
+    const letters = j('gh', 'p_', 'KdWnXbRqHsVc', 'MfZjLpYtNwGk', 'BdQxSrHvTgPl')
+    const touching = cutByColour(CUT) + keyBlock('RSA PRI' + COLOUR + 'VATE KEY')
+    for (const text of [`${touching}\nlog ${cutByColour(letters)} end`, `log ${cutByColour(letters)} end\n${touching}`]) {
+      const out = redact(text).text
+      expectHidden(out, letters)
+      expectHidden(out, CUT)
+      expect(out.includes(KEY_BODY)).toBe(false)
+    }
+  })
+
+  test('two tokens with only a code between them are both hidden, each with its mark', () => {
+    const [a, b] = [j('gh', 'p_') + BODY.slice(0, 36), j('sk-', 'proj-') + BODY.slice(4, 44)]
+    expect(redact(`x ${a}${COLOUR}${b} end`)).toEqual({ text: `x ${GH}${COLOUR}${mark('openai-key')} end`, hits: { 'github-token': 1, 'openai-key': 1 } })
+  })
+
+  test('a second run changes nothing', () => {
+    for (const [, prefix, body] of secrets) {
+      const once = redact(`x ${prefix}${body.slice(0, 20)}${COLOUR}${body.slice(20)}${ESC}[0m word`).text
+      expect(redact(once)).toEqual({ text: once, hits: {} })
+    }
+  })
+
+  test('a value that a rule ends at the ; inside a colour code is hidden whole, and no half of the code is left', () => {
+    const [open, close] = grep
+    const out = redact(`Cookie: session=${BODY.slice(0, 12)}${open}${BODY.slice(12, 16)}${close}${BODY.slice(16, 30)}; a=b`)
+    expect(out.text).toBe(`Cookie: session=${mark('assignment')}${ESC}[K${close}; a=b`)
+    expect(out.hits).toEqual({ assignment: 1 })
+  })
+
+  test('a password in the address of a link stays hidden inside the link code, with a cut secret in the same text', () => {
+    const password = BODY.slice(0, 18)
+    const link = (secret: string): string => `${ESC}]8;;https://u:${secret}@h/x${BEL}name${LINK_END}`
+    expect(redact(`${link(password)} ${cutByColour(CUT)} end`).text).toBe(`${link(mark('url-password'))} ${GH}${COLOUR} end`)
+  })
+
+  test('words around codes stay, with a secret in the same text', () => {
+    const line = `${COLOUR}all${ESC}[0m tests ${COLOUR}pas${ESC}[1msed${ESC}[0m`
+    expect(redact(`${line} ${cutByColour(CUT)} ${line}`).text).toBe(`${line} ${GH}${COLOUR} ${line}`)
   })
 })

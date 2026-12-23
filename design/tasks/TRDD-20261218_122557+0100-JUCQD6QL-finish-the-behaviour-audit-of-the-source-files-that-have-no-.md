@@ -4,7 +4,7 @@ title: Finish the behaviour audit of the source files that have no report
 column: todo
 status: tasked
 created: 2026-12-18T12:25:57+0100
-updated: 2026-12-23T06:11:37+0100
+updated: 2026-12-23T06:47:49+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: audit
@@ -34,6 +34,7 @@ Only 4 of 27 source files under core and scan have an audit report (core/rows.ts
 - 2026-12-23: every change of core/ since v0.4.0 is read (patterns.ts, known.ts, pipeline.ts, redact_bridge.ts, unlabeled.ts, git-hash.ts and the three readers; ansi.ts, cards.ts and escape.ts have none). No defect beyond the two misses above. With that, every source file is either audited in 2026-12-18 and unchanged, or read now. Open: the two points of release.ts and the 13 old probe findings that were never checked.
 - 2026-12-23: the 13 findings of 2026-12-18 that were never checked are checked, no defect. By reading: 8 (a call without a body is a type error), 22 (a read error makes the run incomplete, exit 3), 23 (the loop ends at the root), 27 (the file is reported as changed and not written; release.ts keeps the row), 34 (no limit by design), 36 (a line that stops being JSON is answered with a fixed error text), 53 (line numbers of the report only), 54 (a vault failure in the middle ends the run with exit 2; no findings file, files already written keep their markers and their rows), 55 (its findings count, so the exit is 1; a file with home paths only can exit 0, a home path is no secret), 56 and 58 (a reply lost to the timer or to a crash after the write is counted as a timeout or crash, so the run is incomplete although the file is redacted). By measurement: 28 (25,000 to 200,000 markers, CPU time grows in proportion, 1.1 s for 200,000, content right), 60 (the pattern reads the two-line form of a home folder with a space, checked on made-up text).
 - 2026-12-23: accepted as limits, both on the safe side or documented: release.ts does not look for a copy of the marker in another file that is binary now (docs/API.md says so); when the vault fails after files were restored, their copies have no release on record, so the next --redact hides them again and the row is kept. tools/vendor_into.py checks its arguments before any git call and its guard for uncommitted files has a test (f42a6fa). Nothing is open: the audit is complete.
+- 2026-12-23, correction of the two entries above: 'nothing is open, the audit is complete' was wrong when it was written. The source written between the reports of 2026-12-18 and v0.4.0 had no audit: core/escape.ts, the commits of core/patterns.ts from 8fcc22d to fc29698, 6851cd4 and ce3979b in core/ansi.ts, 53bf961 and 1ae1e7d in core/rules/dev-services.ts, and 42e6839 in core/redact_bridge.ts. All of it is read now, with core/ansi.ts and the bridge whole. One defect found, in v0.4.0 too: a provider token right after a cursor move, a clear, a mode switch or a written escape such as backslash-u0022 stayed visible (card Z5T7IXAW, fixed in ea89196). One known limit named more clearly and proposed as PJ5HZQ8W.
 
 ## Retry 2026-12-18
 
@@ -52,3 +53,10 @@ Cleanup left. Temporary probe folders with fake data are listed in the audit-fin
 Correction: the line above saying no report exists for ansi, cards, known and patterns is out of date. Reports exist under reports_dev/cheap-worker: 20261218_165640+0100-audit-patterns.md and 20261218_174950+0100-audit-ansi-cards-known.md. Still open: matching their findings to cards or KNOWN-MISSES (including the redactBlocks null crash and the glued-digits card case), the scan/jsonl.ts report not yet checked, and 13 probed findings not checked.
 Findings matched: npmrc JSON break (OMD9D9I5), curl -u (KNOWN-MISSES), bare escape N1 (EIQVEAD9), zero-width N2 and object key K1 (known-defect tests). No card: redactBlocks([null]) throws (input outside its declared type); a card number with more digits glued after it stays visible (documented design rule in cards.ts); a 16+ letter value in token=... is hidden (by design). Not audited: swallowedReading in ansi.ts, added after the 174950 report.
 Changed after the reports: core/patterns.ts by the escape-run commits 8fcc22d, ae75a56 and bdf6a7e (18:40 to 19:01), after the 16:56 patterns report, so that code is not audited. cards.ts changed in its header comment commits only, by their subjects. known.ts shows no commit since 16:00 on 2026-12-18.
+
+## Acceptance checklist
+
+- [x] Every source file under core and scan has been read since its last change: in a report of 2026-12-18, or in the entries of 2026-12-23.
+- [x] The 13 findings that were never checked are checked (entry of 2026-12-23).
+- [x] Every defect found is fixed with a test, or named as an accepted limit with its reason.
+- [ ] The full test suite passes on the last commit that changed core, scan or tools.

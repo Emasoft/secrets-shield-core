@@ -4,7 +4,7 @@ title: A token after a written u-escape, x-escape, form feed or colour code stay
 column: todo
 status: tasked
 created: 2026-12-18T18:51:45+0100
-updated: 2026-12-19T12:29:07+0100
+updated: 2026-12-23T06:47:44+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -24,6 +24,7 @@ Probed 2026-12-18 on v050 with a fake GitHub token: redact shows it right after 
 ## Approval log
 
 - 2026-12-18T18:51:45+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-23: built (ea89196, tests in 4823bd8). WRITTEN_ESCAPE in core/patterns.ts, the pattern of the run that looks behind escapes, now also takes cursor moves, clears, modes, character sets, the one-byte CSI and two-byte codes, their written forms with u001b, x1b, 033, e and ^[, and the escapes of C and JSON (a b e f v 0, octal, x, u, U). It can only hide more, because it runs last and takes only matches that start right behind such a code. Generator: 135,329 random texts with a token, none that v0.4.0 or rc5 hid is visible; 34,027 without one unchanged. Mutation check: 20 of 20 changes of the pattern are caught. CPU time: 1.3 times rc5 on the output of a screen program, at most 2.5 times on text made only of codes, in proportion to the size. What is left: rarer encodings (other-written-escapes, an accepted limit) and assignments and URLs right after a cursor or mode code (card PJ5HZQ8W, a proposal).
 
 ## Probe 2026-12-19
 
@@ -56,3 +57,9 @@ OPEN DEFECTS 2026-12-19 (probed by worker afbb6fa0ac206c524, pinned in known-mis
 ISSUE 18 SPEC 2026-12-19: jev-auto-allow measured that the charset switch ESC ( B (tput sgr0 in xterm), alone or followed by ESC [ m, leaves a token visible; a link code does not (its first report was a correction). Plan: add the charset switch to TERMINAL_CODE in core/escape.ts: real ESC, then one of ( ) * + , then one of B 0 A 1 2 (the common designators); its written forms like the colour codes. Strip-and-reappend as for colour codes. Tests: escape.test.ts (clean and at arrays), code-free-pass.test.ts (token after ESC ( B, after ESC ( B ESC [ m, through redact and redactJsonLine with the written form), a no-code control and ordinary text containing the letters (B in parentheses must NOT change: '(B)' without ESC unchanged). Add a known-misses/KNOWN-MISSES note only if a form stays visible. Same limits as before: single test files, no full suite.
 ISSUE 18 SCOPE CHANGE 2026-12-19 (main agent, sent to worker ac05293ebc48b5471 by message): only the measured real-ESC shape ESC ( B is matched; the wider prefixes and designators in the spec line above were NOT added. Worker probes: ESC ( 0, ESC ) 0 and the written form of ESC ( B still leave a token visible (not pinned by a redact test). ESC ( B then ESC [ m was already hidden before the change, so the filer's second order did not reproduce. Bare ESC and the op ansi asterisks of the issue body are not changed.
 BAIL DEFECTS 2026-12-19 (worker a7c7e623d6d8db404, tests at code-free-pass.test.ts 251-340, 3 left failing on purpose): (C) a token cut by a colour code glued to a PEM block whose header is cut by a code, and (D) the same with a private-key mark later in the line: newSpans bails (two NEW marks with nothing between them) and both secrets stay visible. (B) two ghp tokens glued with no separator leak the second body: a rule defect that also happens with no code (probe with no code), not ANSI; to be pinned as a known miss with an uncut test and its own card TRDD-TAZDN7T1 if that is the glued-tokens card. PLAN for C and D: when newSpans returns undefined, do not return the first-pass output; fall back to hiding each secret value the second pass found (its found map entries that the first pass did not hold) inside the raw text with the terminal codes allowed between any two characters of the value (build the pattern from the value, escape every character, join with an optional TERMINAL_CODE), replace each match by its mark and re-append the codes it held. Hit counts: add the second pass hits only for values the fallback replaced. Risk: values dropped by propagates() are not in found; test the PEM case; keep the no-code output identical.
+
+## Acceptance checklist
+
+- [x] A token right after a written u0026, a written colour code, x1b or backslash-f is hidden (known-misses.test.ts).
+- [x] The known-defect test is a passing test of the fix, and what is left has its own entry in KNOWN-MISSES.md.
+- [ ] The full test suite passes with the fix.

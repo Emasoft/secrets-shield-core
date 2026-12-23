@@ -4,7 +4,7 @@ title: Token and assignment rules miss a secret right after an escape such as ba
 column: testing
 status: tasked
 created: 2026-12-18T16:19:10+0100
-updated: 2026-12-22T14:07:55+0100
+updated: 2026-12-23T08:06:15+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -24,6 +24,7 @@ Fix owner in this library. Measured with fake values on branches v030-release (0
 ## Approval log
 
 - 2026-12-18T16:19:10+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-23: the unconfirmed lead of 2026-12-19 is settled and was more than time. The fallback searched the whole text once for each value (256 KB with 4,855 different cut tokens and one glued pair: 2.7 times the time for twice the text), and it left every cut value without a digit visible. While that was measured a wider defect showed, in v0.4.0 too: a provider token that a colour code cuts late kept its rest visible (a github token at 11 of 39 places, an openai project key at 28 of 55), because the reading without codes saw only what the plain one had left. grep --color does this to a match inside a token. Fixed: readPastCodes reads the whole text with and without its codes and hides what either finds; one alignment that cannot give up replaces the old one and the fallback. Links and ESC ( B written as text are read past too. Generator over five entry points, about 4,000 lines a run, with a character between the secrets: redact leaves nothing visible (0.5.0-rc5: about 1 line in 9), redactText on a JSON line leaves about 1 in 200, all with a private key whose END line is cut (documented). With secrets glued together with no character between them, about 1 line in 300 hides less than rc5 (a token right before https:// takes the letters of the scheme), the same as the text without codes. Time in proportion to the size, 1.0 to 1.3 times v0.4.0 on coloured text.
 
 ## Failing shapes
 
@@ -50,3 +51,9 @@ Also: the a repeated 256 KB timing test failed once after the first colour-code 
 ## Notes
 
 2026-12-19 sonnet-worker af513f3ce60250d30 (by its report, not rerun by me): a C-shape input (colour-cut token glued to a colour-cut private key, one pair per line) gave a measureLinear ratio of 14.4-14.5 from 32 KB to 256 KB, over the committed bound of 12 and under the helper's own linear verdict limit; one run at 128 KB to 1 MB gave verdict superlinear, ratio 33.16 against 8.17 for a no-code control, not repeated. All on a loaded host (load average 12-49); no quiet run exists. Superlinearity of the fallback is an UNCONFIRMED lead, not a defect. The test that carried it (commit 33a0c24, patterns.test.ts) fails and is being removed from v050; the 26 KB PEM test in code-free-pass.test.ts passes (50 pass, 0 fail by the worker). To settle: repeat 128 KB to 1 MB several times on a quiet host.
+
+## Acceptance checklist
+
+- [x] A token or an assignment right after a written backslash-n, r or t or a percent escape is hidden by every rule that starts at a word boundary (known-misses.test.ts).
+- [x] Time grows in proportion to the size, measured in CPU time up to 1 MB.
+- [ ] The full test suite passes with the fix.

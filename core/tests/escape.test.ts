@@ -134,8 +134,29 @@ describe('stripTerminalCodes and hasTerminalCode read colour and erase codes wri
   })
 })
 
+// WHY (TRDD-3NELS1QH): a JSON line read as plain text holds a link code with every ESC, BEL and backslash written as an escape.
+describe('stripTerminalCodes reads link codes written as text', () => {
+  const link = (esc: string, end: string): string => 'a' + BACKSLASH + esc + ']8;;https://h/x' + end + 'b'
+
+  test('each way to write the end code is read', () => {
+    for (const end of ['u0007', 'x07', '007', 'a', 'u001b' + BACKSLASH, 'u001b' + BACKSLASH + BACKSLASH, 'e' + BACKSLASH]) expect(stripTerminalCodes(link('u001b', BACKSLASH + end)).clean).toBe('ab')
+    // Written twice or four times: a JSON document inside a JSON string.
+    for (const n of [2, 4]) expect(stripTerminalCodes('a' + BACKSLASH.repeat(n) + 'u001b]8;;x' + BACKSLASH.repeat(n) + 'u0007b' + BACKSLASH.repeat(n) + 'u001b[0m').clean).toBe('ab')
+    for (const esc of ['x1b', '033', 'e', 'U001B']) expect(stripTerminalCodes(link(esc, BACKSLASH + 'a')).clean).toBe('ab')
+  })
+
+  test('the JSON of a link is what is read', () => {
+    const text = 'a' + ESC + ']8;;https://h/x' + ESC + BACKSLASH + 'b'
+    expect(stripTerminalCodes(JSON.stringify(text)).clean).toBe('"ab"')
+  })
+
+  test('a link with no end, or one that crosses the end of its JSON string, is kept', () => {
+    for (const input of [link('u001b', ''), 'a' + BACKSLASH + 'u001b]8;;x", "b": "c' + BACKSLASH + 'u0007']) expect(stripTerminalCodes(input).clean).toBe(input)
+  })
+})
+
 // WHY (TRDD-Z5T7IXAW, ISSUE 18 SPEC 2026-12-19): tput sgr0 in xterm prints the charset switch ESC ( B, and a token right after it stayed visible.
-// Only that measured shape is a terminal code; other designators, the written form and a (B without ESC stay in clean, with fixed expected maps.
+// Only that shape, real or written, is a terminal code; other designators and a (B without ESC stay in clean, with fixed expected maps.
 describe('stripTerminalCodes and hasTerminalCode read the charset switch ESC ( B', () => {
   test('ESC ( B is removed and the mapped indices skip it', () => {
     const out = stripTerminalCodes('a' + ESC + '(B' + 'b')
@@ -156,11 +177,17 @@ describe('stripTerminalCodes and hasTerminalCode read the charset switch ESC ( B
     expect(out.at).toEqual([0, 1, 2, 3, 4])
   })
 
-  test('the written form backslash-x1b ( B is kept', () => {
-    const input = 'a' + BACKSLASH + 'x1b(B' + 'b'
-    const out = stripTerminalCodes(input)
-    expect(out.clean).toBe(input)
-    expect(out.at).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
+  test('the written forms of ESC ( B are removed (TRDD-3NELS1QH)', () => {
+    for (const code of ['x1b(B', 'u001b(B', '033(B', 'e(B']) {
+      const out = stripTerminalCodes('a' + BACKSLASH + code + 'b')
+      expect(out.clean).toBe('ab')
+      expect(out.at).toEqual([0, code.length + 2])
+    }
+  })
+
+  test('another designator written as text is kept', () => {
+    const input = 'a' + BACKSLASH + 'x1b(0' + 'b'
+    expect(stripTerminalCodes(input).clean).toBe(input)
   })
 
   test('(B) and x(B)y without ESC are ordinary text and kept', () => {

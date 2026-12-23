@@ -1338,106 +1338,129 @@ function hidePiece(piece: string, values: Known['values']): string {
 export function redact(text: string): { text: string; hits: Hits } {
   const hits: Hits = {}
   const found = new Map<string, string>()
-  const out = hideKnown(redactInto(text, hits, found), found)
-  return { text: hideAcrossCodes(out, hits, found), hits }
+  return { text: readPastCodes(text, hits, found, (piece, counts, values) => hideKnown(redactInto(piece, counts, values), values)), hits }
 }
 
-// WHY (TRDD-Z5T7IXAW): the rules read a secret as one run of characters, so a colour, erase or link code inside it or right before it kept it visible. This pass reads a copy of the
-// already redacted text with those codes removed, hides what the rules find there, and puts each new mark on the raw text. It only replaces stretches the first pass left visible and never
-// removes a code (a code inside a hidden stretch is moved to just after its mark), so text without a code, and everything hidden before, stays as it was. Any misalignment returns `out` unchanged.
-function hideAcrossCodes(out: string, hits: Hits, found: Map<string, string>): string {
-  if (!hasTerminalCode(out)) return out
-  const { clean, at } = stripTerminalCodes(out)
-  const hits2: Hits = {}
-  const found2 = new Map(found)
-  const result = hideKnown(redactInto(clean, hits2, found2), found2)
-  if (result === clean) return out
-  const spans = newSpans(clean, result)
-  // WHY not `return out` (TRDD-Z5T7IXAW, BAIL DEFECTS 2026-12-19 C and D): when the marks do not line up (two new marks with nothing between them), returning the first-pass output left every
-  // secret of the code-free pass visible. The fallback hides the values that pass recorded directly in the raw text instead; it is only reached when newSpans bails, so every other case is as before.
-  if (spans === undefined) return hideFoundAcrossCodes(out, clean, at, hits, found, found2)
-  let text = ''
-  let from = 0
-  for (const [s, e, markText] of spans) {
-    const rawStart = at[s]!
-    const rawEnd = at[e - 1]! + 1
-    text += out.slice(from, rawStart) + markText + [...out.slice(rawStart, rawEnd).matchAll(TERMINAL_CODE)].map(code => code[0]).join('')
-    from = rawEnd
+type Read = (text: string, hits: Hits, found: Map<string, string>) => string
+
+// WHY (TRDD-Z5T7IXAW): the rules read a secret as one run of characters, so a colour, erase or link code inside it or right before it kept it visible. The text is read twice, as it is and with those
+// codes removed, and what either reading hides is hidden; a text without a code is read once and stays as it was. No code is removed, except inside a stretch the plain reading hides whole (a URL password).
+// WHY both readings start from the whole text, and not the second from what the first left (TRDD-3NELS1QH): a token cut late has a first piece that matches its rule alone. With only a mark left of it, nothing said
+// that the rest belonged to it, and most of an API key could stay visible behind the colour code that grep --color puts around a match.
+// WHY not the reading without codes alone: with `<token>ESC[31m<token>` it takes the first letters of the second token into the first one, and the rest of the second one would show.
+function readPastCodes(text: string, hits: Hits, found: Map<string, string>, read: Read): string {
+  if (!hasTerminalCode(text)) return read(text, hits, found)
+  const counts: Hits = {}
+  const plain = read(text, counts, found)
+  const { clean, at } = stripTerminalCodes(text)
+  const freeCounts: Hits = {}
+  const freeFound = new Map(found)
+  const free = hideKnown(read(clean, freeCounts, freeFound), freeFound)
+  if (free === clean) {
+    addHits(hits, counts)
+    return plain
   }
-  addHits(hits, hits2)
-  return text + out.slice(from)
+  const hidden = new Uint8Array(text.length)
+  // The marks to write, by the place in `text` where their stretch starts.
+  const marks = new Map<number, string[]>()
+  const plainSpans = newSpans(text, plain)
+  const byStart = new Map(plainSpans.map(span => [span.start, span]))
+  const byEnd = new Map(plainSpans.map(span => [span.end, span]))
+  for (const span of plainSpans) {
+    hidden.fill(1, span.start, span.end)
+    marks.set(span.start, span.marks)
+  }
+  for (const span of newSpans(clean, free)) {
+    let { start, end } = span
+    let own = span.marks
+    // Secrets that touch are one span here. One at its edge that the plain reading hid too keeps the mark and the place it has.
+    const last = byEnd.get(at[end - 1]! + 1)
+    if (last !== undefined && last.marks.length < own.length && last.marks.join('') === own.slice(-last.marks.length).join('')) {
+      own = own.slice(0, -last.marks.length)
+      while (end > start && at[end - 1]! >= last.start) end--
+    }
+    const first = byStart.get(at[start]!)
+    if (first !== undefined && first.marks.length < own.length && first.marks.join('') === own.slice(0, first.marks.length).join('')) {
+      own = own.slice(first.marks.length)
+      while (start < end && at[start]! < first.end) start++
+    }
+    if (start >= end) continue
+    const from = at[start]!
+    const to = at[end - 1]! + 1
+    // A stretch of the plain reading that begins before this one or ends after it.
+    const enters = hidden[from] === 1 && !marks.has(from)
+    const leaves = hidden[to] === 1 && !marks.has(to)
+    let there = enters ? 1 : 0
+    for (let i = start; i < end; i++) there += marks.get(at[i]!)?.length ?? 0
+    // WHY the marks of this reading when it has as many: the plain one saw pieces, and a piece can match the rule of another kind. WHY not when it has fewer: it took two secrets for one. The rest of a secret
+    // that a mark already stands for gets none.
+    if (own.length > there || (own.length === there && !enters && !leaves)) {
+      for (let i = start; i < end; i++) marks.delete(at[i]!)
+      marks.set(from, own)
+    }
+    for (let i = start; i < end; i++) hidden[at[i]!] = 1
+  }
+  // WHY: a rule that ends a value at a `;` can end it inside `ESC[01;31m`, and the half of the code that is left would print as text. WHY not a link: its address can hold a hidden password, and the mark stands in it.
+  for (const code of text.matchAll(TERMINAL_CODE)) {
+    const [from, to] = [code.index, code.index + code[0].length]
+    if (!code[0].includes(']') && hidden.subarray(from, to).includes(1)) hidden.fill(1, from, to)
+  }
+  // The readings find mostly the same secrets, so a kind counts as its larger number, as in redactAnsi. A kind that only pieces had is not counted.
+  const written = new Set([...marks.values()].flat())
+  for (const [kind, n] of Object.entries(counts)) if (freeCounts[kind] !== undefined || written.has(mark(kind))) freeCounts[kind] = Math.max(freeCounts[kind] ?? 0, n)
+  addHits(hits, freeCounts)
+  const parts: string[] = []
+  for (let i = 0; i < text.length; ) {
+    const here = marks.get(i)
+    if (here !== undefined) parts.push(...here)
+    const from = i
+    if (hidden[i] === 1) {
+      i++
+      continue
+    }
+    while (i < text.length && hidden[i] === 0) i++
+    parts.push(text.slice(from, i))
+  }
+  return parts.join('')
 }
 
-// WHY: marks that were already in `clean` look the same as new ones, so a mark that `clean` already holds at the cursor is skipped, and every other mark is a new hidden span: the plain pieces between marks occur in `clean` in order, so a span runs from the end of one piece to the start of the next. Returns undefined when the pieces do not line up (two new marks with nothing between them, a piece not found).
-function newSpans(clean: string, result: string): Array<[number, number, string]> | undefined {
-  const parts = result.split(MARK_SPLIT)
-  const spans: Array<[number, number, string]> = []
-  let at = 0
-  let open: { start: number; text: string } | undefined
-  for (let i = 0; i < parts.length; i++) {
-    const part = parts[i]!
-    if (i % 2 === 1) {
-      if (open !== undefined) return undefined
-      if (clean.startsWith(part, at)) at += part.length
-      else open = { start: at, text: part }
-      continue
-    }
-    if (open === undefined) {
-      if (!clean.startsWith(part, at)) return undefined
-      at += part.length
-      continue
-    }
-    const last = i === parts.length - 1
-    // WHY an empty piece ends the span at the next mark when clean already holds that mark (an old mark glued after the new one); a next mark that clean does not hold gives -1, so two new marks with nothing between them still bail (TRDD-Z5T7IXAW, probed on the glued private-key case).
-    const end = last ? clean.length - part.length : part === '' ? clean.indexOf(parts[i + 1]!, at + 1) : clean.indexOf(part, at + 1)
-    if (end <= at || !clean.startsWith(part, end)) return undefined
-    spans.push([open.start, end, open.text])
-    at = end + part.length
-    open = undefined
+/** hideKnown on `text` as it is and without its terminal codes. A copy is no new find, so nothing is counted. */
+function hideKnownPastCodes(text: string, found: Map<string, string>): string {
+  return readPastCodes(text, {}, found, (piece, _counts, values) => hideKnown(piece, values))
+}
+
+type Span = { start: number; end: number; marks: string[] }
+
+/**
+ * The stretches of `before` that marks replaced to give `after`, each with its marks; a mark that was already in `before` is no stretch. Replacing each stretch by its marks gives `after` again, always:
+ * when a piece of text that stayed also occurs inside a secret, the place of a stretch can be off, the result cannot.
+ */
+function newSpans(before: string, after: string): Span[] {
+  const parts = after.split(MARK_SPLIT)
+  // WHY the marks of `before` are covered: a short piece between two secrets (a colon, a hyphen) also occurs inside the text of a mark.
+  const cover = unusedCharacter(before)
+  const open = before.replace(MARKS, old => cover.repeat(old.length))
+  const spans: Span[] = []
+  let at = parts[0]!.length
+  for (let i = 1; i < parts.length; ) {
+    // Marks with nothing between them are one stretch.
+    const marks: string[] = []
+    let piece = ''
+    do {
+      marks.push(parts[i]!)
+      piece = parts[i + 1]!
+      i += 2
+    } while (piece === '' && i < parts.length)
+    let start = at
+    let end = i < parts.length ? open.indexOf(piece, at + 1) : before.length - piece.length
+    // WHY a way out for a case that cannot come up (each piece stands in `before`, in this order): redact must never throw, and never show what a rule hid.
+    if (end <= at) return [...spans, { start, end: before.length, marks: [...marks, piece, ...parts.slice(i)] }]
+    at = end + piece.length
+    while (marks.length > 1 && before.startsWith(marks[0]!, start)) start += marks.shift()!.length
+    while (marks.length > 1 && before.slice(start, end).endsWith(marks[marks.length - 1]!)) end -= marks.pop()!.length
+    if (before.slice(start, end) !== marks[0] || marks.length > 1) spans.push({ start, end, marks })
   }
   return spans
-}
-
-// WHY (TRDD-Z5T7IXAW, BAIL DEFECTS 2026-12-19 C and D): the fallback of hideAcrossCodes when newSpans bails. Each value the code-free pass recorded in `found2` that the first pass did not
-// hold is looked up in `clean` and each copy is hidden on the raw text through `at`, with the codes the copy held put right after its mark, so no code is removed. Longest value first, as in
-// hideKnown, so a value that contains another is hidden whole; a copy that overlaps one already taken is skipped, and only the stretches of `clean` between marks are searched, so no mark is cut.
-// WHY indexOf on `clean` and no regex built from the value: a regex with a code group between every character threw "regular expression too large" on a 26 KB private key (probed
-// 2026-12-19), and redact must never throw. Hits: one per value hidden, of the kind the code-free pass gave it (copies are the same secret, as in hideKnown).
-// Known miss: a value that propagates() refused is not in `found2` and stays visible here.
-function hideFoundAcrossCodes(out: string, clean: string, at: number[], hits: Hits, found: Map<string, string>, found2: Map<string, string>): string {
-  const values = [...found2].filter(([value]) => !found.has(value)).sort((a, b) => b[0].length - a[0].length)
-  const pieces: Array<[number, string]> = []
-  let offset = 0
-  clean.split(MARK_SPLIT).forEach((piece, i) => {
-    if (i % 2 === 0) pieces.push([offset, piece])
-    offset += piece.length
-  })
-  const taken = new Uint8Array(clean.length)
-  const spans: Array<[number, number, string]> = []
-  for (const [value, kind] of values) {
-    let hidden = false
-    for (const [start, piece] of pieces) {
-      for (let i = piece.indexOf(value); i !== -1; i = piece.indexOf(value, i + 1)) {
-        const s = start + i
-        const e = s + value.length
-        if (taken.subarray(s, e).includes(1)) continue
-        taken.fill(1, s, e)
-        spans.push([s, e, mark(kind)])
-        hidden = true
-      }
-    }
-    if (hidden) hits[kind] = (hits[kind] ?? 0) + 1
-  }
-  spans.sort((a, b) => a[0] - b[0])
-  let text = ''
-  let from = 0
-  for (const [s, e, markText] of spans) {
-    const rawStart = at[s]!
-    const rawEnd = at[e - 1]! + 1
-    text += out.slice(from, rawStart) + markText + [...out.slice(rawStart, rawEnd).matchAll(TERMINAL_CODE)].map(code => code[0]).join('')
-    from = rawEnd
-  }
-  return text + out.slice(from)
 }
 export function countOf(hits: Hits): number {
   return Object.values(hits).reduce((sum, n) => sum + n, 0)
@@ -1476,8 +1499,8 @@ export function redactDeep(value: unknown): { value: unknown; hits: Hits } {
     const done: Hits = {}
     // WHY the header is put in front: under a `Cookie` or `set-cookie` key the pairs arrive without the text that makes them a cookie context.
     const header = key !== undefined && COOKIE_KEY.test(key) ? 'Cookie: ' : ''
-    // WHY the code-aware pass here (TRDD-Z5T7IXAW): redactText and the tool results reach the rules through this walk, which left a secret cut by or right after a terminal code visible; it returns its input when the text has no code. The header holds no code, so the slice still removes exactly it.
-    const out = hideAcrossCodes(redactInto(header + node, done, found), done, found).slice(header.length)
+    // WHY past the terminal codes here (TRDD-Z5T7IXAW): redactText and the tool results reach the rules through this walk. The header holds no code, so the slice still removes exactly it.
+    const out = readPastCodes(header + node, done, found, redactInto).slice(header.length)
     if (countOf(done) === 0) return node
     addHits(hits, done)
     return out
@@ -1576,7 +1599,7 @@ function redactMemberValue(key: string, value: string, hits: Hits, found: Map<st
 function redactTokens(doc: string, depth: number, hits: Hits, found: Map<string, string>): string {
   return mapStringTokens(doc, (decoded, key) => {
     if (depth < JSON_NESTING_DEPTH && isJsonDocument(decoded)) return redactInto(redactTokens(decoded, depth + 1, hits, found), hits, found, true)
-    const hidden = redactInto(decoded, hits, found)
+    const hidden = readPastCodes(decoded, hits, found, redactInto)
     // WHY the member pass runs on the already hidden text: judged on the raw decoded text, a value such as `_authToken=<value>"` is cut at the escaped quote and leaves a bare quote that breaks the line (TRDD-BAQB9SYO).
     return key === undefined ? hidden : redactMemberValue(key, hidden, hits, found)
   })
@@ -1619,9 +1642,8 @@ export function redactJsonLine(line: string): { text: string; hits: Hits } {
   const found = new Map<string, string>()
   let out = redactTokens(line, 0, hits, found)
   out = redactInto(parseable(out), hits, found, true)
-  out = mapJsonStrings(parseable(out), 0, s => hideKnown(s, found))
-  // WHY a last walk with the code-aware pass (TRDD-Z5T7IXAW): a colour or link code in a JSON line is written as a backslash-u escape, so the pass of redact() runs on each decoded string, where the code is a real ESC; a string with no code comes back as it is.
-  out = mapJsonStrings(parseable(out), 0, s => hideAcrossCodes(s, hits, found))
+  // WHY past the terminal codes (TRDD-Z5T7IXAW): a code in a JSON line is written as a backslash-u escape, so only the decoded string holds the real ESC that cuts a copy.
+  out = mapJsonStrings(parseable(out), 0, s => hideKnownPastCodes(s, found))
   if (Object.is(out, line)) return { text: line, hits }
   return { text: parseable(out), hits }
 }
@@ -1657,8 +1679,8 @@ function readJsonLines(text: string, hits: Hits, found: Map<string, string>): st
       const lineHits: Hits = {}
       const lineFound = new Map<string, string>()
       try {
-        // WHY the code-aware pass on each decoded string (TRDD-Z5T7IXAW): in a JSON line a colour or link code is written as a backslash-u escape, so only the decoded string holds the real ESC; parseable turns a broken line into the fixed error caught below.
-        const out = mapJsonStrings(parseable(redactTokens(line, 0, lineHits, lineFound)), 0, s => hideAcrossCodes(s, lineHits, lineFound))
+        // WHY the walk over the strings with a terminal code (TRDD-Z5T7IXAW): the plain walks after this one hide a copy only where no code cuts it. parseable turns a broken line into the fixed error caught below.
+        const out = mapJsonStrings(parseable(redactTokens(line, 0, lineHits, lineFound)), 0, s => (hasTerminalCode(s) ? hideKnownPastCodes(s, lineFound) : s))
         addHits(hits, lineHits)
         for (const [value, kind] of lineFound) found.set(value, kind)
         return out
