@@ -16,14 +16,18 @@
 
 import { redactAnsi } from "./ansi.ts"
 import { redactHome } from "./home.ts"
-import { addHits, mapJsonLineStrings, redact, redactJsonLine, redactText, type Hits } from "./patterns.ts"
+import { addHits, mapJsonLineNumbers, mapJsonLineStrings, redact, redactJsonLine, redactText, type Hits } from "./patterns.ts"
+import { redactCards } from "./cards.ts"
 import { ALL_PASSES, isPass, redactAll, type Pass } from "./pipeline.ts"
 import { redactUnlabeled } from "./unlabeled.ts"
 
 const decoder = new TextDecoder("utf-8")
 
 // WHY process.stdin and process.stdout and not Bun.stdin and Bun.write (secrets-shield-core release 0.2.1): the bridge ran only under bun. These node APIs behave the same under bun, and a build of this file with `bun build --target=node` then runs under plain node, so a consumer that has no bun can use the release. The write resolves when the data has been handed to the pipe, so the exit after an error line cannot cut it off.
-const write = (text: string): Promise<void> => new Promise((resolve) => { process.stdout.write(text, () => resolve()) })
+// WHY exit 3 on a failed write (TRDD-T7OEN4ZL): a reader that went away lost the answer, and bun ended with exit 0 as if it had been delivered. The error comes through the callback or as an event, by runtime, so both end here.
+const lostReader = (): never => process.exit(3)
+process.stdout.on("error", lostReader)
+const write = (text: string): Promise<void> => new Promise((resolve) => { process.stdout.write(text, (error) => (error ? lostReader() : resolve())) })
 
 const fail = async (message: string): Promise<never> => {
   await write(JSON.stringify({ error: message }) + "\n")
@@ -93,6 +97,12 @@ const handle = async (line: string): Promise<void> => {
           return r.text
         }
         out = isJson(text) ? mapJsonLineStrings(line, runRest) : runRest(line)
+        // WHY numbers too (TRDD-CMR518ZG): a card is often stored as a JSON number, which no walk over the strings reads. Only the cards pass can find something in a number.
+        if (rest.has("cards") && isJson(text)) out = mapJsonLineNumbers(out, (number) => {
+          const card = redactCards(number)
+          addHits(hits, card.hits)
+          return card.text
+        })
       }
     } else if (op === "jsonl") {
       // WHY redactJsonLine first, then the home pass on each decoded string: redactJsonLine decodes the escapes of the line to find a secret hidden behind them, and a plain-text home rewrite of the raw line could change the escapes or the text around a secret before that pass reads it. The home pass reads each decoded string (mapJsonLineStrings), so a home written with an escaped slash or backslash cannot hide, and a home literal can never rewrite JSON syntax (a quote in it is a character of the string, not the end of it). A line that is not JSON keeps the plain-text home pass on the whole text. mapJsonLineStrings throws a fixed message if the line stops being JSON, and the catch below answers with a fixed text, never with the input.

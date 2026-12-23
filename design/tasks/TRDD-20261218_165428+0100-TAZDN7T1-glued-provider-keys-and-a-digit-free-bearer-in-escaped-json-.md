@@ -4,7 +4,7 @@ title: Glued provider keys and a digit-free bearer in escaped JSON stay visible
 column: todo
 status: tasked
 created: 2026-12-18T16:54:28+0100
-updated: 2026-12-22T23:41:01+0100
+updated: 2026-12-23T18:54:24+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -34,3 +34,7 @@ Probed 2026-12-18 with fake values on v030-release. An sk- or hf_ key glued to a
 ## Probed shapes
 
 redactDeep also leaves a glued sk- key visible (probed 2026-12-18 on v050). redactJsonLine also leaves the digit-free bearer visible when text comes before the JSON. An sk- key that follows a secret name is hidden. Done when covers the prefixed line too.
+
+## Janitor suite
+
+2026-12-23: its test 'two tokens glued after an escaped tab in a JSON line are hidden as before' fails on this library: <t>;TAB<t><t> with GitHub tokens through redactText shows the two glued ones, in v0.4.0 too. The copy of the janitor hides them there because it finds copies of the first value. To be fixed with this card, before the janitor switches.

@@ -577,14 +577,6 @@ Hidden instead: The same value as a string value, which redactKnownDeep masks.
 Card: TRDD-LYDQNS0T
 Test: KNOWN DEFECT TRDD-LYDQNS0T known-object-key: redactKnownDeep leaves an object key equal to a known value and masks the same text as a value
 
-## card-as-json-number
-
-Reason: (d) an open defect, to be fixed (TRDD-CMR518ZG).
-Shape: A card number stored as a JSON number, sent to bridge op jsonl with a pass set naming cards. It stays visible.
-Hidden instead: The same number stored as a JSON string.
-Card: TRDD-CMR518ZG
-Test: KNOWN DEFECT TRDD-CMR518ZG card-as-json-number: op jsonl with the cards pass leaves a card number stored as a JSON number and hides it stored as a string
-
 ## json-string-not-decoded
 
 Reason: (d) an open defect; a fix is proposed and waits for the owner (TRDD-OCJGTOZM). v0.4.0 has it too, in every function named here.

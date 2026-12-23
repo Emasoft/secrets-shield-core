@@ -51,6 +51,29 @@ describe('redact_bridge: the same bytes under bun and, built, under node', () =>
     expect(bad.code).toBe(2)
     expect(bad.out.trimEnd().split('\n').pop()).toBe('{"error":"request line is not valid JSON"}')
   })
+  test('a card number stored as a JSON number is hidden by the cards pass and the line stays JSON, also in a document carried as a string', async () => {
+    const card = ['41111111', '11111111'].join('')
+    const plain = { id: 1234567890123, ratio: -1.5e-7, list: [1, 2], note: `n ${card.slice(0, 8)}` }
+    const line = (passes: string[], value: string): string => JSON.stringify({ op: 'jsonl', t: value, homes: [], passes })
+    const inner = `{"card":${card},"n":2}`
+    const done = await run(['bun', BRIDGE], [line(['cards'], `{"card":${card},"n":[7,${card}]}`), line(['cards'], JSON.stringify({ body: inner })), line(['cards'], JSON.stringify(plain)), line(['email'], `{"card":${card}}`)].join('\n') + '\n')
+    expect(done.code).toBe(0)
+    const [direct, nested, same, off] = done.out.trimEnd().split('\n').map((l) => JSON.parse(l) as { t: string; h: Record<string, number> })
+    const hidden = '[JANITOR-REDACTED:payment-card]'
+    expect([JSON.parse(direct!.t), direct!.h]).toEqual([{ card: hidden, n: [7, hidden] }, { 'payment-card': 2 }])
+    expect([JSON.parse(JSON.parse(nested!.t).body), nested!.h]).toEqual([{ card: hidden, n: 2 }, { 'payment-card': 1 }])
+    expect(same).toEqual({ t: JSON.stringify(plain), h: {} })
+    expect(off).toEqual({ t: `{"card":${card}}`, h: {} })
+  })
+  test('a reader that goes away gives exit 3, not 0', { timeoutMs: 60000 }, async () => {
+    const built2 = join(mkdtempSync(join(tmpdir(), 'bridge-')), 'redact_bridge.mjs')
+    expect((await run(['bun', 'build', BRIDGE, '--target=node', '--format=esm', '--outfile', built2], '')).code).toBe(0)
+    // WHY a shell: it closes the reading end before the bridge writes. bun reports a reader that leaves in the middle of a write as success, so only this case can be tested under both.
+    for (const command of [`bun '${BRIDGE}'`, `node '${built2}'`]) {
+      const done = await run(['bash', '-c', `(sleep 1; echo '{"t":"a b"}') | ${command} | (exec 0<&-; sleep 3); exit \${PIPESTATUS[1]}`], '')
+      expect([command.slice(0, 4), done.code]).toEqual([command.slice(0, 4), 3])
+    }
+  })
   test('the file built with --target=node gives the same bytes under node', { timeoutMs: 60000 }, async () => {
     // WHY a failure and not an early return: a machine with no node would report this leg as passed without running it.
     expect(Bun.which('node') !== null).toBe(true)

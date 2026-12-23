@@ -1834,6 +1834,31 @@ export function mapJsonLineStrings(line: string, f: (decoded: string) => string)
   return parseable(mapJsonStrings(line, 0, f))
 }
 
+/** `doc` with every number outside its strings passed through `f` as it is written, nested JSON documents included. A number that `f` changes is written back as a JSON string: a marker is no number. */
+function mapJsonNumbers(doc: string, depth: number, f: (number: string) => string): string {
+  const between = (gap: string): string => gap.replace(/-?\d[\d.eE+-]*/g, (number) => {
+    const next = f(number)
+    return next === number ? number : JSON.stringify(next)
+  })
+  let out = ""
+  let last = 0
+  for (const [start, end] of stringSpans(doc)) {
+    const token = doc.slice(start, end)
+    out += between(doc.slice(last, start))
+    last = end
+    // WHY the test on the token first: most strings hold no document, and decoding each one twice would double the cost of the line.
+    const decoded: string = depth < JSON_NESTING_DEPTH && /^"\s*(?:\\[nrt]|\s)*[{[]/.test(token) ? JSON.parse(token) : ""
+    const next = isJsonDocument(decoded) ? mapJsonNumbers(decoded, depth + 1, f) : decoded
+    out += next === decoded ? token : JSON.stringify(next)
+  }
+  return out + between(doc.slice(last))
+}
+
+/** `line` with `f` applied to every number of it that stands outside a string, nested JSON documents included. A changed number becomes a JSON string, so the result is a line of JSON again. */
+export function mapJsonLineNumbers(line: string, f: (number: string) => string): string {
+  return parseable(mapJsonNumbers(line, 0, f))
+}
+
 const JSON_LINE_BROKEN = 'redaction broke the JSON of a line'
 
 /**
