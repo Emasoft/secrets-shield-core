@@ -130,6 +130,8 @@ def delete_stale(target: Path, stale: list[str]) -> int:
 
 
 def vendor(into_arg: str, dir_arg: str, ref: str, only: list[str] | None = None) -> int:
+    # WHY the arguments come before any git call: a wrong argument is then named also in a copy of this repo without .git (a release archive).
+    into, target = resolve_target(into_arg, dir_arg)
     # WHY shutil.which: bandit B607 flags a bare program name; no git on PATH is a hard error, never a partial run.
     git = shutil.which("git")
     if git is None:
@@ -137,7 +139,6 @@ def vendor(into_arg: str, dir_arg: str, ref: str, only: list[str] | None = None)
     # WHY verify the toplevel: if the script was copied out of its repo, parent.parent would be some unrelated folder.
     if Path(git_text(git, CORE_ROOT, "rev-parse", "--show-toplevel")).resolve() != CORE_ROOT:
         sys.exit(f"vendor_into: {CORE_ROOT} is not the top level of a git work tree")
-    into, target = resolve_target(into_arg, dir_arg)
     require_clean_target(git, into, target)
     # WHY resolve first: the pin must record a full sha, never a branch name that moves.
     full = git_text(git, CORE_ROOT, "rev-parse", "--verify", f"{ref}^{{commit}}")
