@@ -1,10 +1,10 @@
 ---
 trdd-id: Z5T7IXAW
 title: A token after a written u-escape, x-escape, form feed or colour code stays visible
-column: todo
-status: tasked
+column: complete
+status: archived
 created: 2026-12-18T18:51:45+0100
-updated: 2026-12-23T06:47:44+0100
+updated: 2026-12-23T11:22:18+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -25,6 +25,7 @@ Probed 2026-12-18 on v050 with a fake GitHub token: redact shows it right after 
 
 - 2026-12-18T18:51:45+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 - 2026-12-23: built (ea89196, tests in 4823bd8). WRITTEN_ESCAPE in core/patterns.ts, the pattern of the run that looks behind escapes, now also takes cursor moves, clears, modes, character sets, the one-byte CSI and two-byte codes, their written forms with u001b, x1b, 033, e and ^[, and the escapes of C and JSON (a b e f v 0, octal, x, u, U). It can only hide more, because it runs last and takes only matches that start right behind such a code. Generator: 135,329 random texts with a token, none that v0.4.0 or rc5 hid is visible; 34,027 without one unchanged. Mutation check: 20 of 20 changes of the pattern are caught. CPU time: 1.3 times rc5 on the output of a screen program, at most 2.5 times on text made only of codes, in proportion to the size. What is left: rarer encodings (other-written-escapes, an accepted limit) and assignments and URLs right after a cursor or mode code (card PJ5HZQ8W, a proposal).
+- 2026-12-23T11:22:18+0100 — COMPLETE by main-agent@secrets-shield-core. archived as complete (from column todo).
 
 ## Probe 2026-12-19
 
@@ -62,4 +63,4 @@ BAIL DEFECTS 2026-12-19 (worker a7c7e623d6d8db404, tests at code-free-pass.test.
 
 - [x] A token right after a written u0026, a written colour code, x1b or backslash-f is hidden (known-misses.test.ts).
 - [x] The known-defect test is a passing test of the fix, and what is left has its own entry in KNOWN-MISSES.md.
-- [ ] The full test suite passes with the fix.
+- [x] The full test suite passes with the fix.
