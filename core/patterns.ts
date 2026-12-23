@@ -635,6 +635,25 @@ function redactOverBoundJson(text: string, hits: Hits, found: Map<string, string
   return parts.join('')
 }
 
+/**
+ * `text.replace(re, hide)` for a pattern of jsonPair, whose last group is the end of the value, but the closing quote of a value is read again.
+ * WHY: it can be the opening quote of the next key (`"api_key": "sshpass -p <v>"password": "<w>"`, a line that lost a comma or a piece), and a pair that ended there left <w> visible. The same retry as in redactOverBoundJson.
+ */
+function replacePairs(text: string, re: RegExp, hide: (match: string, esc: string, name: string, sep: string, value: string, end: string) => string): string {
+  let out = ""
+  let last = 0
+  re.lastIndex = 0
+  for (let m = re.exec(text); m !== null; m = re.exec(text)) {
+    const end = m[5] ?? ""
+    const kept = end.endsWith("\"") ? 1 : 0
+    const shown = hide(m[0], m[1] ?? "", m[2] ?? "", m[3] ?? "", m[4] ?? "", end)
+    out += text.slice(last, m.index) + shown.slice(0, shown.length - kept)
+    last = m.index + m[0].length - kept
+    re.lastIndex = last
+  }
+  return out + text.slice(last)
+}
+
 /** A bare CONSTANT_NAME after a quoted file-name key and before a comma: a reference to another constant in a dict or object literal (secrets-shield-core#14). */
 function isConstantReference(lead: string, name: string, quote: string, value: string, tail: string): boolean {
   // WHY the one reported key and no wider rule: under any other key (token, password, secret.json) a CONSTANT_CASE value was hidden before this exemption, and the consumers require that it stays hidden.
@@ -682,9 +701,9 @@ function redactAssignments(text: string, hits: Hits, found: Map<string, string>)
   // `{0,JSON_ESCAPE_BOUND}` and the `\\*$` end alternative, JSON_PLAIN claims a PREFIX of an over-bound value when the rest of its line is only
   // backslashes (more than the bound of `\\` pairs, cut off at the end of the line): it hides the prefix and leaves the backslashes visible. The pass
   // hides the whole value first, so JSON_PLAIN never sees it (TRDD-AGOEWF2E).
-  out = out.replace(JSON_ESCAPED, hideEscapedPair)
+  out = replacePairs(out, JSON_ESCAPED, hideEscapedPair)
   out = redactOverBoundJson(out, hits, found)
-  out = out.replace(JSON_PLAIN, hideJsonPair)
+  out = replacePairs(out, JSON_PLAIN, hideJsonPair)
   return out
 }
 

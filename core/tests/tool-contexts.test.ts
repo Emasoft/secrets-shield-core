@@ -73,6 +73,15 @@ describe("a password given to a command-line tool is hidden", () => {
       const line = JSON.stringify({ c: text })
       for (const out of [redact(text).text, redactText(line).text, redactJsonLine(line).text]) expect([text, out.includes(one), out.includes(two)]).toEqual([text, false, false])
     }
+    // Found by the janitor in rc3, rc5 and rc6: the quote that ends a pair can open the next key.
+    const pair = (name: string, value: string): string => `"${name}": "${value}"`
+    for (const first of [`sshpass -p ${one}`, one, "plain words"]) for (const code of ["", "\x1b[31m", "\x1b[0m", "\x1b[K", "\x1b(B", "\\u001b[31m"]) {
+      const text = pair("api_key", first + code).slice(0, -1) + pair("password", two)
+      const line = JSON.stringify({ password: text, n: 1 })
+      for (const out of [redact(text).text, redact(line).text, redactText(line).text, redactJsonLine(line).text]) expect([text, out.includes(one), out.includes(two)]).toEqual([text, false, false])
+    }
+    // A quoted token away from the password keeps its own kind.
+    expect(redact(`sshpass -p ${one} ssh h; echo Bearer "${two}"`).hits).toEqual({ assignment: 1, "bearer-token": 1 })
     // Two values that do not share a place keep a marker each.
     expect(redact(`x token=${one} ${url} end`).text).toBe("x token=[JANITOR-REDACTED:assignment] https://h.example/x?token=[JANITOR-REDACTED:assignment] end")
   })
@@ -389,14 +398,23 @@ describe("the tool-context pass is linear", () => {
     ["escaped blanks", "a\\ b"],
     ["written line ends in a path", "C:\\nb"],
     ["quotes that open a password", "\x22a -p \x27b "],
-    // One run that no quote ends (7 s for 64 KB in 0.5.0-rc1 to rc6), and written quotes behind a hidden password.
+    // One run that no quote ends, and written quotes behind a hidden password.
     ["one run of backslashes", "\\"],
-    ["written single quotes", "xw a=\\\x27"],
-    ["written backticks of an option", "xw --a \\\x60"],
+    ["written quotes, single", "xw7Kp a=\\\x27"],
+    ["written quotes, backtick of an option", "xw7Kp --a \\\x60"],
   ]
   for (const [name, unit] of shapes) {
     test(`${name} repeated`, { timeoutMs: 60000 }, () => {
       const make = (n: number): string => ("sshpass -p " + unit.repeat(Math.ceil(n / unit.length))).slice(0, n)
+      // The passes for the text around a password run only when one is hidden.
+      if (name.startsWith("written quotes")) expect(redact(make(200)).hits.assignment).toBeGreaterThan(0)
+      expect(measureLinear(text => redact(text).text.length, make, 4 * 1024, 32 * 1024).verdict).toBe("linear")
+    })
+  }
+  // One run of backslashes, in the places where a quote with its backslashes is searched for.
+  for (const [head, tail] of [["sshpass -p \x22", ""], ["curl -u ", "a:Qz7Lm2Kd"], ["curl -b \x22session=", ""]] as const) {
+    test(`a run of backslashes behind ${head}`, { timeoutMs: 60000 }, () => {
+      const make = (n: number): string => head + "\\".repeat(n) + tail
       expect(measureLinear(text => redact(text).text.length, make, 4 * 1024, 32 * 1024).verdict).toBe("linear")
     })
   }
