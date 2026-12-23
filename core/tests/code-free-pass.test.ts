@@ -510,6 +510,29 @@ describe('a secret cut at any place is hidden whole', () => {
     expect(redact(`${CUT}${COLOUR}sshpass -p ${value} ssh h`).hits).toEqual({ 'github-token': 1, assignment: 1 })
   })
 
+  test('a header, a cookie, a tool or an entry that takes a password, behind a token and a code, both cut', () => {
+    const body = BODY.slice(1, 25)
+    const value = `${body.slice(0, 9)}${ESC}(B${body.slice(9)}`
+    const contexts: Array<[string, string]> = [
+      ['Cookie: session=', '; a=b'],
+      ['Authorization: Basic ', ''],
+      ['https://ann:', '@h/x'],
+      ['password=', ''],
+      ['sshpass -p ', ' ssh h'],
+      ['docker login -u me -p ', ' reg'],
+      ['curl -u me:', ' h'],
+      ['openssl enc -aes-256-cbc -k ', ' -in f'],
+      ['mysql -p', ' db'],
+      ['mariadb-dump -p', ' db'],
+      ['config set token ', ' end'],
+      ['machine h login ann password ', ' end'],
+    ]
+    for (const [before, after] of contexts) {
+      expect({ before, shown: pieces(redact(`x ${before}${body}${after}`).text, body) }).toEqual({ before, shown: false })
+      expect({ before, shown: pieces(redact(`${cutByColour(CUT)}${COLOUR}${before}${value}${after}`).text, body) }).toEqual({ before, shown: false })
+    }
+  })
+
   test('a word behind a token with only a code between them reads as the rest of the token; with a space or a sign before it, it stays', () => {
     const reset = `${ESC}[0m`
     expect(redact(`${COLOUR}${CUT}${reset}word`).text).toBe(`${COLOUR}${GH}${reset}`)

@@ -1367,13 +1367,12 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
     hidden.fill(1, span.start, span.end)
     marks.set(span.start, span.marks)
   }
-  /** Reads `clean` and hides in `text` what it finds; `placeOf` gives the place in `text` of a character of `clean`, or -1. Returns the counts of the reading and of the marks it wrote. */
-  const readFree = (clean: string, placeOf: (index: number) => number): { counts: Hits; written: Hits } => {
+  /** Reads `clean` and hides in `text` what it finds; `placeOf` gives the place in `text` of a character of `clean`, or -1. Returns the counts of the reading. */
+  const readFree = (clean: string, placeOf: (index: number) => number): Hits => {
     const free: Hits = {}
-    const written: Hits = {}
     const values = new Map(found)
     const out = hideKnown(read(clean, free, values), values)
-    if (out === clean) return { counts: free, written }
+    if (out === clean) return free
     for (const span of newSpans(clean, out)) {
       const own = span.marks
       const taken: number[] = []
@@ -1390,22 +1389,21 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
       if (taken.length === span.end - span.start && own.join('') !== theirs.join('') && (own.length > there || (own.length === there && !enters))) {
         for (const place of taken) marks.delete(place)
         marks.set(from, own)
-        for (const one of own) written[one] = (written[one] ?? 0) + 1
       }
       for (const place of taken) hidden[place] = 1
     }
-    return { counts: free, written }
+    return free
   }
   if (spans.length > 0) {
     const places = placesOf(text, spans)
     const rest = stripTerminalCodes(plain)
-    const left = readFree(rest.clean, i => places[rest.at[i]!]!)
-    for (const [kind, n] of Object.entries(left.counts)) counts[kind] = (counts[kind] ?? 0) + Math.min(n, left.written[mark(kind)] ?? 0)
+    // Its counts are not used: over 81,620 combinations of glued secrets and codes the readings of the whole text counted every find of it. It is there so that nothing v0.4.0 hid can show.
+    readFree(rest.clean, i => places[rest.at[i]!]!)
   }
   const { clean, at } = stripTerminalCodes(text)
   const apart = partAtCodes(clean, at)
-  const parted = apart === undefined ? {} : readFree(apart.clean, i => apart.at[i]!).counts
-  const whole = readFree(clean, i => at[i]!).counts
+  const parted = apart === undefined ? {} : readFree(apart.clean, i => apart.at[i]!)
+  const whole = readFree(clean, i => at[i]!)
   if (marks.size === 0) return plain
   // WHY: a rule that ends a value at a `;` can end it inside `ESC[01;31m`, and the half of the code that is left would print as text. WHY not a link: its address can hold a hidden password, and the mark stands in it.
   for (const code of text.matchAll(TERMINAL_CODE)) {
@@ -1431,10 +1429,17 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
   return parts.join('')
 }
 
-// The beginning of a secret that a rule knows by its form, or of an assignment; `https:` reads as the name of one. WHY only the beginning: a wrong guess costs one more reading, in which a word has a space in it, and shows nothing.
+// The beginning of a secret that a rule knows by its form, of a URL, a cookie or a credential header, or of a command or an entry that takes a password (tool-contexts.ts, tool-commands.ts). A rule that comes before the token rules that take any letter, or a secret of nothing but letters and digits, needs none. WHY only the beginning: a wrong guess costs one more reading, in which a word has a space in it, and shows nothing.
 // WHY limits on the runs: the test is made at each code that stands inside a word, and the run behind it can be the whole text.
 const BEGINS =
-  /^(?:-----BEGIN |ssh-|ecdsa-|GOCSPX-|ya29\.|1\/\/0|do[opr]_v1_|AKIA|ASIA|gh[pousr]_|github_pat_|gl[a-z]{2,6}-|GR1348941|[sr]k[-_]|xapp-|xox[a-z][-.]|whsec_|AIza|eyJ|npm_|dckr_|pypi-|hf_|SG\.|Bearer[ \t]|[a-z_][a-z0-9_.-]{0,60}["']?[ \t]{0,3}[=:])/i
+  /^(?:GOCSPX-|ya29\.|1\/\/0|AKIA|ASIA|gh[pousr]_|github_pat_|gl[a-z]{2,6}-|[sr]k[-_]|xapp-|xox[a-z][-.]|whsec_|AIza|eyJ|npm_|dckr_|pypi-|hf_|SG\.|Bearer[ \t]|(?:sshpass|docker|curl|openssl|mysql[a-z]*|mariadb[a-z-]*)(?:\.exe)?[ \t\x22\x27\x60\\]|config(?:ure)?[ \t]+set[ \t]|(?:machine|default)\s|(?:set-)?cookie["']?[ \t]{0,3}[=:]|(?:proxy-)?authorization["']?[ \t]{0,3}[=:]|[a-z][a-z0-9+.-]{0,30}:\/\/)/i
+const NAME_AND_SIGN = /^([A-Za-z_][A-Za-z0-9_.-]{0,60})["']?[ \t]{0,3}[=:]/
+function startsBeginning(text: string): boolean {
+  if (BEGINS.test(text)) return true
+  // WHY only the name of a secret: a code can stand inside a name, and a space before the rest of it would break the name.
+  const named = NAME_AND_SIGN.exec(text)
+  return named !== null && isSecretName(named[1]!)
+}
 
 /** `clean` with a space before each beginning that a removed code glued to the word before it, and the places of its characters (-1 for the space); undefined when there is none. */
 function partAtCodes(clean: string, at: readonly number[]): { clean: string; at: number[] } | undefined {
@@ -1447,13 +1452,10 @@ function partAtCodes(clean: string, at: readonly number[]): { clean: string; at:
   }
   for (let i = 1; i < clean.length; i++) {
     if (at[i] === at[i - 1]! + 1 || !/[\w-]/.test(clean[i - 1]!)) continue
-    const beginning = BEGINS.exec(clean.slice(i, i + 96))
-    if (beginning === null) continue
+    if (!startsBeginning(clean.slice(i, i + 96))) continue
     copy(i)
     parts.push(' ')
     places.push(-1)
-    // A code inside the name of an assignment or the scheme of a URL: the rest of it looks like a beginning too.
-    i += beginning[0].length - 1
   }
   if (done === 0) return undefined
   copy(clean.length)
