@@ -139,11 +139,14 @@ const PLACEHOLDER = /^(\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|\$\(.*\)|\{\{.*\}\}|<[^>]*
 const MASK_RUN = /\u2026+|\.{3,}|\*{3,}|x{8,}|X{8,}|(?<![A-Za-z0-9])(?:x{4,}|X{4,})(?![A-Za-z0-9])|\u2022{3,}/g
 // A piece without a digit that holds one of these words says itself that it is no secret (`_test_onlyKEYS`).
 const FAKE_WORD = /test|fake|example|dummy|sample|redacted|placeholder|mask|hidden/i
+// The words of PLACEHOLDER that hold nothing else. WHY not PLACEHOLDER itself: its other forms (`<...>`, `$(...)`, `${NAME}`, `{{...}}`, `env(...)`, `os.environ...`, `process.env.X`, `your-...`) take any
+// content, and 0.5.0-rc4 left a complete key beside a mask when it stood in one of them, which v0.4.0 hid.
+const PLACEHOLDER_WORD = /^(?:changeme|change_me|password|passwd|secret|token|example|dummy|test|none|null|nil|undefined|true|false|empty|redacted|\[redacted\])$/i
 
 /** Whether a visible piece of a masked value could be a whole secret on its own. A card or key mask shows 4 characters at an end; from 6 a piece can be a password, unless it is a prefix that ends in its joiner (`sk-proj-`) or a word that names a fake. */
 function couldBeWhole(piece: string): boolean {
   if (TOKENS.some(rule => piece.search(rule.pattern) !== -1)) return true
-  if (piece.length < 6 || PLACEHOLDER.test(piece)) return false
+  if (piece.length < 6 || PLACEHOLDER_WORD.test(piece)) return false
   return piece.length >= 16 || /\d/.test(piece) || !(/[_-]$/.test(piece) || FAKE_WORD.test(piece))
 }
 

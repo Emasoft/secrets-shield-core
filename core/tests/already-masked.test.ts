@@ -154,11 +154,19 @@ test("borders: a mask of exactly half or less hides the value, one character mor
   expect({ underHalf: out("Ab3dE***"), half: out("Ab3d****"), overHalf: out("Ab3d*****"), pieceOf5: out("Ab3dE" + "*".repeat(12)), pieceOf6: out("Ab3dE6" + "*".repeat(12)) }).toEqual({ underHalf: false, half: false, overHalf: true, pieceOf5: true, pieceOf6: false })
 })
 
-// A piece that is a placeholder or a reference is no secret beside a mask, as it is none alone, whatever its brackets hold. Pinned because v0.4.0 hid it beside a mask.
-test("a placeholder or a reference is left alone and beside a longer mask, the same word without brackets is hidden beside it", () => {
+// A piece that is one of the fixed placeholder words is no secret beside a mask, as it is none alone. A form that takes any content is hidden beside a mask, as in v0.4.0: 0.5.0-rc4 left it, a complete key in it included.
+// WHY a mask of 120: it has to be longer than every piece, or the rule never applies and the test proves nothing.
+test("beside a longer mask a fixed placeholder word is left and a reference with free content is hidden", () => {
   const word = ["Summer24", "kQ7"].join("")
+  const key = ["gh", "p_", "aB3dE5".repeat(6)].join("")
   const left = (value: string) => { const text = ["pass", "word=\"", value, "\""].join(""); return redact(text).text === text }
-  const mask = "*".repeat(40)
-  for (const piece of ["changeme", `<${word}>`, `$(${word})`, `\${${word}}`, `{{${word}}}`, `env(${word})`]) expect({ piece, alone: left(piece), before: left(mask + piece), after: left(piece + mask) }).toEqual({ piece, alone: true, before: true, after: true })
-  expect({ before: left(mask + word), after: left(word + mask) }).toEqual({ before: false, after: false })
+  const cases = (piece: string) => ["*", "x", "\u2022"].flatMap((char) => { const mask = char.repeat(120); return [left(mask + piece), left(piece + mask), left(mask + piece + mask)] })
+  for (const piece of ["changeme", "password", "secret", "undefined", "[redacted]"]) expect({ piece, alone: left(piece), masked: cases(piece) }).toEqual({ piece, alone: true, masked: Array(9).fill(true) })
+  for (const free of [word, key]) for (const form of [`<${free}>`, `$(${free})`, `\${${free}}`, `{{${free}}}`, `env(${free})`, `os.environ${free}`, `os.environ["${free}"]`, `process.env.${free}`, free]) {
+    const text = (value: string) => JSON.stringify({ [["pass", "word"].join("")]: value })
+    // A reference that the mask continues is one reference to its end, so it is left, as in v0.4.0: os.environ takes any content, and a run of x is a part of the name after process.env.
+    const isOneReference = (value: string) => /^(?:os\.environ.*|process\.env\.\w+)$/.test(value)
+    const shown = ["*", "x", "\u2022"].flatMap((char) => { const mask = char.repeat(120); return [mask + form, form + mask, mask + form + mask] }).filter((value) => !isOneReference(value) && redact(text(value)).text.includes(free))
+    expect({ form: form.replace(free, ""), shown: shown.length }).toEqual({ form: form.replace(free, ""), shown: 0 })
+  }
 })
