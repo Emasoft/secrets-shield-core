@@ -147,3 +147,9 @@ describe('a value masked by more than half is left; anything less, or a complete
     }
   })
 })
+
+// The exact borders, found missing by changing each number of the rule in a scratch copy (2026-12-23): three such changes left every test green.
+test("borders: a mask of exactly half or less hides the value, one character more leaves it, and a piece of 6 characters is judged", () => {
+  const out = (value: string) => redact(["pass", "word=\"", value, "\""].join("")).text.includes(value)
+  expect({ underHalf: out("Ab3dE***"), half: out("Ab3d****"), overHalf: out("Ab3d*****"), pieceOf5: out("Ab3dE" + "*".repeat(12)), pieceOf6: out("Ab3dE6" + "*".repeat(12)) }).toEqual({ underHalf: false, half: false, overHalf: true, pieceOf5: true, pieceOf6: false })
+})

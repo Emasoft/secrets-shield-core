@@ -459,6 +459,7 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     check("shown with a card word and a bad checksum", hide("card " + badSum + " x").includes(badSum))
     check("shown without a card word", hide("ref " + valid19 + " x").includes(valid19))
     check("shown when the run is over 19 digits", hide("card " + long + " x").includes(long))
+    check("shown with digits glued before it", hide("card 12" + card + " x").includes(card))
   })
   test('KNOWN DEFECT TRDD-TAZDN7T1 glued-key: an sk- key and an hf_ key glued after x_ stay visible through redact, redactJsonLine, redactAll and redactAnsi, the same key standing alone is hidden by each of them', () => {
     const openai = fake(j('s', 'k-', 'Qm3Lx8Rt2Vn6', 'Pw9Ds4Hk1Yc7', 'Gb5Zj0Fa8Mu3', 'Eq6Tr2Wo9Ni4'))

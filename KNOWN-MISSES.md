@@ -338,7 +338,7 @@ Test: KNOWN MISS card-glued-to-letter-or-underscore: a card number glued to a le
 
 ## card-glued-to-more-digits
 
-Reason: (a) a longer run of digits is another number (an order id, a tracking number), so the card pass reads the run as a whole; the measurement is the one of card-bare-run-17-to-19-without-card-word.
+Reason: (a) a longer run of digits is another number (an order id, a tracking number), so the card pass reads the run as a whole. For runs of 17 to 19 digits the measurement is the one of card-bare-run-17-to-19-without-card-word; longer runs were not measured.
 Shape: a card number with more digits glued before or after it. A run of 17 to 19 digits needs a card word before it and a valid checksum of the whole run, and longer runs are not read.
 Hidden instead: the same card alone, and a run of 19 digits with a valid checksum after a card word.
 Card: none
