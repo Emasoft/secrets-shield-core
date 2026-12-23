@@ -4,7 +4,7 @@ These are the secrets the shield knowingly does not hide today. Each entry is pi
 
 Admission rule. An entry needs one reason: (a) a standalone rule for the form would hide ordinary text, with the measured false-positive count; (b) no source was found for the form, saying what was searched; (c) a bound kept for a reason named in the entry: a documented size cap, a false-positive trade-off cited at file:line, a deliberate scope of known-secret propagation, or a measured platform constraint; (d) an open defect with its own card and a known-defect test. Entries of kind (d) are open defects, not accepted misses. Precedence: (b) applies only to an undocumented form; a documented form that can be fixed without hiding ordinary text is backlog on TRDD-Q6LPJTPO and never an entry.
 
-Enforcement. The tests run only under claude plugin test in a plugin shell; no release gate runs them yet, so a fixed miss is noticed only when someone runs them. The pytest check tests/test_secret_shield_known_misses.py runs in the normal suite and checks names only, not results: it fails when an entry and its test title do not match.
+Enforcement. The tests run with `bun test`, with the rest of the suite. tools/tests/known-misses-list.test.ts checks the list against them by name: each entry has the lines of the format and a Test line, a test with exactly that title exists, and each test titled KNOWN MISS or KNOWN DEFECT has its entry. (Until 2026-12-23 this paragraph named a check of the janitor repository, where the core came from; this repository never had it.)
 
 Entry format. One second-level heading per entry, the heading being the slug, followed by the lines Reason, Shape, Hidden instead, Card and Test. When a miss is fixed, turn its test into a positive test and delete its entry in the same commit.
 
@@ -331,10 +331,18 @@ Test: KNOWN MISS card-grouped-followed-by-two-groups: a 4-4-4-4 card number foll
 ## card-glued-to-letter-or-underscore
 
 Reason: (a) a run of digits that touches a letter or an underscore is part of a word or an identifier (a hash with a prefix, a build id, a file name), and the old rule's lookaround refused it for the same reason; the shield's card pass keeps that. The cost is a card with a letter or an underscore right before or after it, and the n of a JSON-escaped line break (a backslash and an n) right before a number.
-Shape: a card number whose first digit follows a letter, a digit or an underscore, or whose last digit is followed by a letter or an underscore, for example 16 digits then the letter x, or the two characters backslash and n then 16 digits. A card with more digits glued after it can also stay visible: the longer run of 17 to 19 digits needs a card word and a valid checksum, and longer runs are not read.
+Shape: a card number whose first digit follows a letter, a digit or an underscore, or whose last digit is followed by a letter or an underscore, for example 16 digits then the letter x, or the two characters backslash and n then 16 digits. More digits glued to it are card-glued-to-more-digits.
 Hidden instead: the same card after or before a space, a comma, a colon, an equals sign or a quote.
 Card: none
 Test: KNOWN MISS card-glued-to-letter-or-underscore: a card number glued to a letter or an underscore, or after the n of a JSON-escaped line break, is not hidden, after a space it is
+
+## card-glued-to-more-digits
+
+Reason: (a) a longer run of digits is another number (an order id, a tracking number), so the card pass reads the run as a whole; the measurement is the one of card-bare-run-17-to-19-without-card-word.
+Shape: a card number with more digits glued before or after it. A run of 17 to 19 digits needs a card word before it and a valid checksum of the whole run, and longer runs are not read.
+Hidden instead: the same card alone, and a run of 19 digits with a valid checksum after a card word.
+Card: none
+Test: KNOWN MISS card-glued-to-more-digits: more digits glued after a card number leave it visible when the longer run fails the checksum
 
 ## email-git-local-part
 

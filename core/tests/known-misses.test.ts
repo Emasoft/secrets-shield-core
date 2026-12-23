@@ -1,7 +1,7 @@
 // WHY this file exists: each test below pins ONE secret the shield knowingly does not hide today (the entries of ../KNOWN-MISSES.md), so a
 // change that starts hiding it turns the test red instead of passing unnoticed. A test that goes red because the miss was FIXED is not a
 // regression: turn it into a positive test (assert the hit, in patterns.test.ts) and delete its entry from ../KNOWN-MISSES.md in the SAME
-// commit, because tests/test_secret_shield_known_misses.py fails when an entry and its test do not match by name. Titles starting with
+// commit, because tools/tests/known-misses-list.test.ts fails when an entry and its test do not match by name. Titles starting with
 // KNOWN DEFECT are open defects with their own card (not accepted misses): they follow the same rule when the card is fixed.
 // The fakes are fixed, assembled at run time where they start with a vendor prefix, and checked for length and alphabet, so the miss is
 // proved on a value of the shape the entry names. No assertion prints a fake: they compare booleans.
@@ -448,7 +448,7 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     check("fixed: the cut token glued to the block: the second piece is hidden", hidden(cutHead + colour + cutTail + pem, cutTail))
     check("the cut token glued to the block: the block is hidden", hidden(cutHead + colour + cutTail + pem, body))
   })
-  test("KNOWN MISS card-glued-to-letter-or-underscore: more digits glued after a card number leave it visible when the longer run fails the checksum", () => {
+  test("KNOWN MISS card-glued-to-more-digits: more digits glued after a card number leave it visible when the longer run fails the checksum", () => {
     const card = j("41111111", "11111111") // the public Visa test number, shared with other tests, so not registered through fake()
     const badSum = fake(j("41111111", "111111112"))
     const valid19 = fake(j("41111111", "11111111110"))
