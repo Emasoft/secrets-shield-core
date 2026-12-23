@@ -4,7 +4,7 @@ title: curl -u, netrc, URL query and other tool contexts stay visible (issue 7 s
 column: testing
 status: tasked
 created: 2026-12-18T17:58:46+0100
-updated: 2026-12-23T12:30:20+0100
+updated: 2026-12-23T21:10:14+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -67,3 +67,7 @@ The janitor session decided these on issue 7 and they are not written: URL query
 
 Scope: issue 7 requests 2 and 3. Shapes named on the card: URL query token, netrc password line, config set of a secret name, sshpass -p, docker login -p, curl -u and --user, openssl -k -K -pass, glued mysql -p. NOT on the card and still to be decided by the owner: a leading assignment followed by a command, and quoted name: value in the mid-line pass.
 Rule shape: each tool context hides only the value token that follows the flag or key, never the flag itself, and only for the tool named; each is a separate rule with its own known-defect test flipped to a pass test. Output change: values now visible become hidden, so consumers see more redaction. Each consumer must confirm per shape before merge; the janitor has checked none yet. Risk: false hides on non-secret values after -p or -k. The owner decides which of the eight to build.
+
+## State
+
+2026-12-23: v0.5.0-rc7 = ab79a12, bridge sha256 70f03522612b4c3d25745aedfcc576b4e792413dfd41185015316d007394879b, replaces rc6. Both consumers were asked for a YES or NO to 0.5.0 as Latest. Next: their answers, then 0.5.0 from the same commit or a docs-only commit on it, closing comments on issues 7, 16, 17, 19, 20, 21.
