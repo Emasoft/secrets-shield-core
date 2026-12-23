@@ -23,7 +23,7 @@ const passwordOf: Read = (text, word, at, open) => {
   const raw = text.slice(at, word.end)
   const colon = raw.indexOf(":", MARK_START.exec(raw)?.[0].length ?? 0)
   if (colon === -1) return undefined
-  for (const quote of raw.slice(0, colon).matchAll(/\\*[\x22\x27\x60]/g)) if (quote.index > 0 && open.has(quote[0])) return undefined
+  for (const quote of raw.slice(0, colon).matchAll(/(?<!\\)\\*[\x22\x27\x60]/g)) if (quote.index > 0 && open.has(quote[0])) return undefined
   return joinedValueAt(text, word, at + colon + 1, open)
 }
 const PASS_PREFIX = /^\\*[\x22\x27\x60]?pass:/
@@ -93,7 +93,7 @@ const NO_STRING: Around = { open: new Set(), string: -1 }
 // Strings inside strings deeper than this are not decoded: each level reads its text again.
 const MAX_LEVEL = 3
 const OPEN_QUOTE = /^\\*[\x22\x27\x60]/
-const CLOSE_QUOTE = /\\*[\x22\x27\x60]$/
+const CLOSE_QUOTE = /(?<!\\)\\*[\x22\x27\x60]$/
 
 /** The password `word` gives to `tool`, if any, and the next step of its reading. */
 function readArgument(text: string, tool: string, reading: Reading, word: Word, open: ReadonlySet<string>): Span | undefined {
@@ -193,7 +193,7 @@ function stringsAround(text: string, tools: readonly number[], multiline = false
     for (; i < tools.length && tools[i]! < at; i++) found.set(tools[i]!, outer === "" ? NO_STRING : { open: new Set([outer, ...inner]), string: start })
   }
   // WHY at most 7 backslashes: that is three levels of serialized text; without a bound the set, copied for each tool, could grow with the text.
-  for (const match of text.matchAll(/\\*[\x22\x27\x60]|\n/g)) {
+  for (const match of text.matchAll(/(?<!\\)\\*[\x22\x27\x60]|\n/g)) {
     const end = match.index + match[0].length
     const quote = match[0].charAt(match[0].length - 1)
     upTo(end)

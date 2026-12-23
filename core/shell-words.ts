@@ -1,5 +1,6 @@
 // Reads shell words out of free text for tool-contexts.ts (TRDD-ZY42VOQ1). The text can be a command, a log, source code or serialized JSON, so a quote can carry backslashes and can also never close.
 // WHY it is linear: each scan reads one character class, and a closing quote is searched from an opening quote only up to the next quote of the same form. No regex repeats a group that holds a quantifier.
+// WHY every search for a quote with its backslashes starts with (?<!\\): without it a run of n backslashes that no quote ends is read again from each of them, which took 7 s for 64 KB.
 
 /** `grouped`: quotes were read as grouping, so one without a body never closes. */
 export type Word = { start: number; end: number; bodies: Array<[number, number]>; grouped: boolean }
@@ -181,7 +182,7 @@ const SENTENCE_END = /[,.;:!?)}\]]*/y
 function lineEnd(text: string, at: number, open: ReadonlySet<string>): number {
   const line = text.indexOf("\n", at)
   const rest = text.slice(at, line === -1 ? text.length : line)
-  for (const quote of rest.matchAll(/\\*[\x22\x27\x60]/g)) if (open.has(quote[0])) return at + quote.index
+  for (const quote of rest.matchAll(/(?<!\\)\\*[\x22\x27\x60]/g)) if (open.has(quote[0])) return at + quote.index
   return at + rest.trimEnd().length
 }
 /** `value` up to its first line end. WHY: a password has one line, and a quote opened in prose can close at an apostrophe many lines later. */
