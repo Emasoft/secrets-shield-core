@@ -53,6 +53,17 @@ describe("a password given to a command-line tool is hidden", () => {
   })
 
   // Found by reading the reader (TRDD-JUCQD6QL): an option without a value took the word login for its value, and curl flags that were not listed ended the search for u.
+  // In 0.5.0-rc1 to rc6 the marker of the inner value kept the pass for assignments from reading the outer one, and the first secret showed; v0.4.0 hid it.
+  test("an assignment or a flag whose value holds a URL query or a tool password is hidden whole", () => {
+    const [one, two] = [j("Qz7Lm2KdXc9", "Rt4WbHn"), j("Hq2Lw7Ec4Ju", "9Fx3Pa6Dv")]
+    const url = `https://h.example/x?token=${two}`
+    for (const name of ["token=", "password=", "x api_key=", "--password ", "--password=", "x token: "]) for (const between of [":", "-"]) {
+      expect(redact(`${name}${one}${between}${url} end`)).toEqual({ text: `${name}[JANITOR-REDACTED:assignment] end`, hits: { assignment: 1 } })
+    }
+    // Two values that do not share a place keep a marker each.
+    expect(redact(`x token=${one} ${url} end`).text).toBe("x token=[JANITOR-REDACTED:assignment] https://h.example/x?token=[JANITOR-REDACTED:assignment] end")
+  })
+
   test("docker options before login, with and without a value, and every curl short flag without a value before u", () => {
     for (const options of ["-D", "--debug", "--tls", "--tlsverify", "-D --tls", "--config /tmp/d", "-c ctx", "--context ctx", "-H tcp://h:2376", "--host tcp://h:2376", "-l debug", "--log-level debug", "--log-level=debug", "--tlscacert /tmp/ca --tlscert /tmp/c --tlskey /tmp/k", "-D --config /tmp/d", "-DH tcp://h:2376"]) hides(v => `docker ${options} login -u me -p ${v} registry.example.com`, word)
     for (const flag of "01234 6aBfgGiIjJklLMnNOpqRsSvVZ#".replace(/\s/g, "")) hides(v => `curl -${flag}u admin:${v} https://example.com`, word)

@@ -453,6 +453,16 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
       check("hidden with something between them on a line of JSON", !line(cutToken + between + name + cutValue).includes(value.slice(3)))
     }
   })
+  test("KNOWN MISS value-before-a-glued-secret: password=<v> with a URL password or another assignment glued to it leaves <v> visible, with a space between them it is hidden", () => {
+    const value = fake(j("Tb5", "yN8cX3", "rL7gKf", "2W"))
+    const inner = fake(j("Vd9", "pZ4sJ6", "mQ1hBt", "7R"))
+    for (const glued of ["-https://ann:" + inner + "@h.example/x", "-token=" + inner]) {
+      const out = redact("x --password " + value + glued + " end").text
+      check("shown before " + glued.slice(0, 7), out.includes(value))
+      check("the glued secret is hidden", !out.includes(inner))
+    }
+    check("hidden with a space between them", !redact("x --password " + value + " https://ann:" + inner + "@h.example/x end").text.includes(value))
+  })
   test("KNOWN DEFECT TRDD-PJ5HZQ8W terminal-code-gaps: a cursor move splits a token, and an assignment or a URL right after a cursor or mode code stays visible", () => {
     const esc = String.fromCharCode(27)
     const colour = esc + "[31m"

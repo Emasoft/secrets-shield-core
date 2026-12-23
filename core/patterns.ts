@@ -865,7 +865,7 @@ function withinString(text: string, isWhole: boolean): (start: number, end: numb
  * lookbehind of the next match still reads the original text. Every resume point is past the previous match start, so the loop ends.
  * WHY an identifier-shaped value is hidden but never recorded in `found` (spec amendment 1): propagation would hide every copy of a code identifier such as `item2Token` across the whole text.
  */
-function hideInline(text: string, re: RegExp, hits: Hits, found: Map<string, string>, flag: boolean, isWalked: boolean): string {
+function hideInline(text: string, re: RegExp, hits: Hits, found: Map<string, string>, flag: boolean, isWalked: boolean, spans?: Array<[number, number]>): string {
   re.lastIndex = 0
   const within = withinString(text, isWalked)
   let out = ''
@@ -882,6 +882,7 @@ function hideInline(text: string, re: RegExp, hits: Hits, found: Map<string, str
     const isWhole = span !== undefined && Object.is(span[1], start + value.length)
     const shown = span === undefined ? '' : text.slice(span[0], span[1])
     if (span !== undefined && (isWhole || hides(shown))) {
+      spans?.push([span[0], span[1]])
       hits.assignment = (hits.assignment ?? 0) + 1
       if (propagates(shown) && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(shown)) found.set(shown, 'assignment')
       out += text.slice(last, valueStart) + quote + mark('assignment') + (isWhole ? quote : '')
@@ -1087,6 +1088,19 @@ function redactToolContexts(text: string, hits: Hits, found: Map<string, string>
     if (!toolContextHides(text, value)) continue
     const span = within(value.start, value.end)
     if (span !== undefined && (Object.is(span[1], value.end) || toolContextHides(text, { ...value, start: span[0], end: span[1] }))) spans.push(span)
+  }
+  // WHY the assignment values that such a value stands in: the pass for them runs later and does not read a value that holds a marker. In `token=<v>:https://h/?token=<w>` it would leave the first secret, which v0.4.0 hid.
+  if (spans.length > 0) {
+    const assigned: Array<[number, number]> = []
+    hideInline(text, INLINE_NAME_VALUE, {}, new Map(), false, false, assigned)
+    hideInline(text, INLINE_LONG_FLAG, {}, new Map(), true, false, assigned)
+    const own = mergeSpans([...spans])
+    let next = 0
+    // Both lists are in order, so each is read once.
+    for (const [start, end] of mergeSpans(assigned)) {
+      while (next < own.length && own[next]![1] <= start) next++
+      if (next < own.length && own[next]![0] < end) spans.push([start, end])
+    }
   }
   return hideSpans(text, mergeSpans(spans), hits, found)
 }
@@ -1461,9 +1475,13 @@ function partAtCodes(clean: string, at: readonly number[]): { clean: string; at:
   copy(clean.length)
   return { clean: parts.join(''), at: places }
 }
-/** hideKnown on `text` as it is and without its terminal codes. A copy is no new find, so nothing is counted. */
-function hideKnownPastCodes(text: string, found: Map<string, string>): string {
-  return readPastCodes(text, {}, found, (piece, _counts, values) => hideKnown(piece, values))
+/**
+ * The last walk over a decoded string of a JSON line: the copies of known values and, when the string holds a terminal code, all rules once more.
+ * WHY the rules: the pass over the raw line can put a marker into the string, and a value behind it that no rule took before is then found, as v0.4.0 and 0.5.0-rc5 did. rc6 looked for copies only and left such a value.
+ */
+function hideRestPastCodes(text: string, hits: Hits, found: Map<string, string>): string {
+  if (!hasTerminalCode(text)) return hideKnown(text, found)
+  return readPastCodes(text, hits, found, (piece, counts, values) => hideKnown(redactInto(piece, counts, values), values))
 }
 
 type Span = { start: number; end: number; marks: string[] }
@@ -1693,7 +1711,7 @@ export function redactJsonLine(line: string): { text: string; hits: Hits } {
   let out = redactTokens(line, 0, hits, found)
   out = redactInto(parseable(out), hits, found, true)
   // WHY past the terminal codes (TRDD-Z5T7IXAW): a code in a JSON line is written as a backslash-u escape, so only the decoded string holds the real ESC that cuts a copy.
-  out = mapJsonStrings(parseable(out), 0, s => hideKnownPastCodes(s, found))
+  out = mapJsonStrings(parseable(out), 0, s => hideRestPastCodes(s, hits, found))
   if (Object.is(out, line)) return { text: line, hits }
   return { text: parseable(out), hits }
 }
@@ -1730,7 +1748,7 @@ function readJsonLines(text: string, hits: Hits, found: Map<string, string>): st
       const lineFound = new Map<string, string>()
       try {
         // WHY the walk over the strings with a terminal code (TRDD-Z5T7IXAW): the plain walks after this one hide a copy only where no code cuts it. parseable turns a broken line into the fixed error caught below.
-        const out = mapJsonStrings(parseable(redactTokens(line, 0, lineHits, lineFound)), 0, s => (hasTerminalCode(s) ? hideKnownPastCodes(s, lineFound) : s))
+        const out = mapJsonStrings(parseable(redactTokens(line, 0, lineHits, lineFound)), 0, s => (hasTerminalCode(s) ? hideRestPastCodes(s, lineHits, lineFound) : s))
         addHits(hits, lineHits)
         for (const [value, kind] of lineFound) found.set(value, kind)
         return out

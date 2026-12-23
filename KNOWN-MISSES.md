@@ -633,6 +633,14 @@ Hidden instead: The same with a space, a line end or a terminal code between the
 Card: TRDD-3NELS1QH
 Test: KNOWN MISS assignment-glued-to-a-token: password=<v> directly behind a token stays visible, with no code in the text and with codes inside the token and the value, with a space or a code between them it is hidden
 
+## value-before-a-glued-secret
+
+Reason: (c) a bound kept for a reason named in the entry: the passes for URL passwords and assignments run one after the other, and a value that holds a marker of an earlier pass is not judged again, because a text that was redacted before must come back unchanged.
+Shape: password=<v> or --password <v> with a URL password (-https://user:<w>@host) or another assignment (-token=<w>) glued to it: <w> is hidden and <v> stays visible, in v0.4.0 too. In 49 of 32,400 results for lines with two such secrets and codes, v0.4.0 or 0.5.0-rc5 hid the one that shows now, by chance: with ESC ( B in a string of JSON, which they did not read past there.
+Hidden instead: Both with a space, a comma or a line end between them; both when the glued part is a URL query with a secret name (?token=<w>).
+Card: TRDD-3NELS1QH
+Test: KNOWN MISS value-before-a-glued-secret: password=<v> with a URL password or another assignment glued to it leaves <v> visible, with a space between them it is hidden
+
 ## short-unquoted-braille
 
 Reason: (c) a bound kept for a reason named in the entry: the last rule of looksSecret in core/patterns.ts hides an unquoted value with no digit only from 16 characters, and braille holds no digit; the owner answer of 2026-12-19 on secrets-shield-core#16 opened this case as its own design card, and no code is written until the owner approves its design.

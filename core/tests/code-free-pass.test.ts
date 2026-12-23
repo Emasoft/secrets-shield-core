@@ -564,6 +564,19 @@ describe('a secret cut at any place is hidden whole', () => {
     }
   })
 
+  test('a value behind the marker that the raw pass of a JSON line put into the string is hidden', () => {
+    // On its own the line shows both values in every version; behind the marker of the first one, the second one is a value of `token=`.
+    const url = 'https://h.example/x?token=abc'
+    const text = `password_tokens: ${url}${ESC}[0m:${url}${ESC}(B-password${COLOUR}.README.md null`
+    for (const read of [redactJsonLine, redactText]) {
+      const out = read(JSON.stringify({ command: text }))
+      const m = mark('assignment')
+      expect((JSON.parse(out.text) as { command: string }).command).toBe(`password_tokens: ${m}${ESC}[0m:https://h.example/x?token=${m}${ESC}(B${COLOUR} null`)
+      // One reading finds one of them, so redactText counts the kind once.
+      expect(out.hits).toEqual({ assignment: read === redactJsonLine ? 2 : 1 })
+    }
+  })
+
   test('a second run changes nothing', () => {
     for (const [, prefix, body] of secrets) {
       const once = redact(`x ${prefix}${body.slice(0, 20)}${COLOUR}${body.slice(20)}${ESC}[0m word`).text
