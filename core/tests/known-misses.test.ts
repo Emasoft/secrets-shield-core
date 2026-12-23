@@ -21,6 +21,7 @@ import type { Rule } from '../rules/rule'
 
 const j = (...parts: string[]) => parts.join('')
 const BS = '\\'
+const ESC = String.fromCharCode(27)
 
 // Every fake goes through fake(): a value under 8 characters, or one used twice, stops the file from loading, so two tests never share a value.
 const registered = new Set<string>()
@@ -326,7 +327,7 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
   })
 
   // Fixed by TRDD-3NELS1QH (applyAfterEscapes in ../patterns.ts); TRDD-5VZTPXBJ is the card of the janitor copy. Kept in this file for its token table.
-  test("FIXED TRDD-3NELS1QH escape-boundary: a valid token right after a backslash-n, %22, a backslash-t or a backslash-r is hidden by every rule that starts with a word boundary or a lookbehind", () => {
+  test("FIXED TRDD-3NELS1QH escape-boundary: a valid token right after a backslash-n, %22, a backslash-t, a backslash-r or another written escape or terminal code is hidden by every rule that starts with a word boundary or a lookbehind", () => {
     const rules: Record<string, Rule> = { ...ai, ...cloud, ...codeHosts, ...devServices, ...keyMaterial, ...messaging }
     const tokens: Record<string, { lead?: string; prefix: string; secret: string }> = {
       awsAccessKey: { prefix: j('AK', 'IA'), secret: fake('84853HRPO22WAJW5') },
@@ -359,6 +360,26 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
       ['percent-22', token => `q=%22${token}%22`],
       ['backslash-t', token => `a${BS}t${token}`],
       ['backslash-r', token => `a${BS}r${token}`],
+      // Added by TRDD-Z5T7IXAW: the other escapes of C and JSON, and terminal codes that end in a letter or a digit.
+      ['backslash-f', token => `a${BS}f${token}`],
+      ['backslash-0', token => `a${BS}0${token}`],
+      ['backslash-012', token => `a${BS}012${token}`],
+      ['backslash-u0022', token => `a${BS}u0022${token}`],
+      ['backslash-U0001f511', token => `a${BS}U0001f511${token}`],
+      ['backslash-x3d', token => `a${BS}x3d${token}`],
+      ['clear', token => `a${ESC}[2J${token}`],
+      ['cursor home', token => `a${ESC}[3;4H${token}`],
+      ['show cursor', token => `a${ESC}[?25h${token}`],
+      ['8-bit colour', token => `a${String.fromCharCode(0x9b)}31m${token}`],
+      ['drawing set', token => `a${ESC}(0${token}`],
+      ['restore cursor', token => `a${ESC}8${token}`],
+      ['written clear', token => `a${BS}033[2J${token}`],
+      ['written set', token => `a${BS}e(B${token}`],
+      ['caret colour', token => `a^[[31m${token}`],
+      // WHY: a code with no end must not take the first character of the escape behind it, or this token would show.
+      ['unfinished code before backslash-n', token => `a${ESC}[31${BS}n${token}`],
+      ['unfinished code before percent-22', token => `a${ESC}[31%22${token}`],
+      ['escape byte before percent-22', token => `a${ESC}%22${token}`],
     ]
     // The rules are told apart by their pattern text only: running a shared /g RegExp directly keeps its lastIndex (rules/rule.ts).
     const led = Object.entries(rules)
@@ -375,10 +396,14 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     }
   })
 
-  test("KNOWN DEFECT TRDD-Z5T7IXAW other-written-escapes: a token after a written u0026 or a form feed stays visible, and so do a bearer value, an assignment and a URL password after a colour code", () => {
+  test("KNOWN MISS other-written-escapes: a token right after a quoted-printable =3D, a doubly encoded %2522 or a written two-byte code stays visible, after the other written escapes it is hidden", () => {
+    const token = fake(j("gh", "p_", "Hd6Wq1Nz8Yb3Tk5Rf7Xm2Jc9Vp4Gs0LuEaIo"))
+    for (const lead of ["t=3D", "q=%2522", BS + "u001b7", BS + "12"]) check("shown after " + lead, shown(lead + token, token))
+    for (const lead of ["t=%3D", "q=%22", BS + "u001b[7m", BS + "012", BS + "u0026", BS + "f"]) check("hidden after " + lead, hidden(lead + token, token))
+  })
+  test("FIXED TRDD-Z5T7IXAW: a token, a bearer value, an assignment and a URL password after a colour code are hidden", () => {
     const token = fake(j("gh", "p_", "Zt4Kq9Wm2Xr7Vb5Nc8Lj1Hg6Fd3Sa0PoIuYe"))
-    for (const lead of ["a" + BS + "u0026", "a" + BS + "f"]) check("shown after " + lead, shown(lead + token, token))
-    // Fixed for tokens: a colour code, as the real escape byte or written in serialized text.
+    // A colour code, as the real escape byte or written in serialized text.
     const colour = String.fromCharCode(27) + "[31m"
     const coloured = colour + token
     const line = JSON.stringify({ out: coloured })
@@ -391,7 +416,7 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     check("redactAnsi hides it in raw text", !redactAnsi(coloured).text.includes(token))
     check("coloured words are unchanged", redact(colour + "all tests passed").text === colour + "all tests passed")
     check("a coloured identifier is unchanged", redact("token=" + colour + "getUserName").text === "token=" + colour + "getUserName")
-    // Still open: assignments and URL passwords are not token rules.
+    // Assignments and URL passwords are not token rules: the code-free reading finds them.
     const value = fake(j("Qz7", "mK4pW9", "rT2xLb6"))
     const assignment = "pass" + "word="
     const url = (lead: string) => lead + "https://bob:" + value + "@example.com/x"
@@ -409,9 +434,14 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     check("erased words are unchanged", redact(esc + "[Kall tests passed").text === esc + "[Kall tests passed")
     check("redactAnsi hides the grep colour case", !redactAnsi(esc + "[01;31m" + esc + "[K" + token).text.includes(token))
   })
-  test("KNOWN DEFECT TRDD-Z5T7IXAW terminal-code-gaps: a cursor move splits a token", () => {
+  test("KNOWN DEFECT TRDD-PJ5HZQ8W terminal-code-gaps: a cursor move splits a token, and an assignment or a URL right after a cursor or mode code stays visible", () => {
     const esc = String.fromCharCode(27)
     const colour = esc + "[31m"
+    const plain = fake(j("Rw6", "tN2cH8", "mJ4vBq9"))
+    for (const code of ["[2J", "[?25h", "[5C"].map(end => esc + end)) for (const text of ["pass" + "word=" + plain, "https://bob:" + plain + "@example.com/x"]) {
+      check("shown right after the code " + code.slice(1), shown(code + text, plain))
+      check("hidden with a space between them " + code.slice(1), hidden(code + " " + text, plain))
+    }
     // (a) A cursor move is not removed by the terminal-code pass, so a token cut by one stays visible; the same cut by a colour code is hidden.
     const token = fake(j("gh", "p_", "Ab3Cd5Ef7Gh9Ij1Kl3Mn5Op7Qr9St1Uv3Wx5"))
     const head = token.slice(0, 18)

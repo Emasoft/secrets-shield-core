@@ -1,0 +1,19 @@
+---
+trdd-id: PJ5HZQ8W
+title: Assignments, URLs and tool passwords right after a cursor or mode code stay visible through redact
+column: proposal
+status: proposed
+created: 2026-12-23T06:32:31+0100
+updated: 2026-12-23T06:37:28+0100
+current-owner: main-agent@secrets-shield-core
+created-by: main-agent@secrets-shield-core
+task-type: bugfix
+min-approval-requirement: user
+assignee: main-agent@secrets-shield-core
+approved: false
+---
+
+# Assignments, URLs and tool passwords right after a cursor or mode code stay visible through redact
+
+## Approval log
+- 2026-12-23: proposed by main-agent@secrets-shield-core. Found while the source written between the reports of 2026-12-18 and v0.4.0 was read; v0.4.0 and v0.5.0 are the same. A program that clears the screen or shows the cursor right before it prints password=<v> or a URL with a password leaves the value visible through redact, redactText, redactDeep and redactJsonLine (redactAnsi hides it). The limit is the agreed scope of TERMINAL_CODE for v0.4.0: only colour, erase and link codes are read through. Two parts, to be decided apart: codes that do not move the cursor (modes, character sets, ESC 7, ESC =) could be taken out like a colour code; a cursor move and a clear should end the text before them, not join it to the text after. It hides more, so the owner decides; both consumers have to agree. Not for 0.5.0.

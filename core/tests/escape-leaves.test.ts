@@ -7,8 +7,9 @@ const BS = "\\"
 
 describe("the run behind written escapes leaves non-secrets alone", () => {
   test("masked or truncated values and ordinary text stay as they are", () => {
-    const plain = ["gh" + "p_" + "*".repeat(36), "gh" + "p_abcd...wxyz", "sk-ant-...-xyz", "AK" + "IA" + "*".repeat(16), "the next step, 100 percent", `C:${BS}new${BS}tools`]
-    for (const rest of plain) for (const lead of [`line${BS}n`, "q=%22", `a${BS}t`]) expect(redact(lead + rest).text).toBe(lead + rest)
+    const plain = ["gh" + "p_" + "*".repeat(36), "gh" + "p_abcd...wxyz", "sk-ant-...-xyz", "AK" + "IA" + "*".repeat(16), "the next step, 100 percent", `C:${BS}new${BS}tools`, `C:${BS}bin${BS}files${BS}x86${BS}0012`]
+    const escapes = [`line${BS}n`, "q=%22", `a${BS}t`, `a${BS}f`, `a${BS}u0022`, `a${BS}x3d`, `a${BS}012`, `${BS}033[2J`, "^[[31m", "\x1b[2J", "\x1b[?25h", "\x1b7", "\x1b(0"]
+    for (const rest of plain) for (const lead of escapes) expect(redact(lead + rest).text).toBe(lead + rest)
   })
 
   // WHY: applyAfterEscapes relies on it: a match of these rules cannot contain the private-use marker.

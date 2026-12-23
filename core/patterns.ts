@@ -1119,8 +1119,20 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>, isWalk
 }
 
 // WHY: a written escape (backslash-n, %22) ends in a word character, so a rule that starts with a word boundary or a lookbehind does not match right after it. This run reads a copy with a private-use character behind each escape and takes only the matches that start there. It runs after every other pass, so it can only hide more.
-// A colour code or an erase code (real escape byte, or written u001b / x1b in serialized text) ends in m or K, a word character, so it is read the same way. grep --color puts an erase code right before the match.
-const WRITTEN_ESCAPE = /\\[nrt]|%[0-9A-Fa-f]{2}|(?:\x1b|\\u001[bB]|\\x1[bB])\[[0-9;]*[mK]/g
+// A terminal code (real escape byte, or written u001b, x1b, 033 or e in serialized text, or ^[ as cat -v prints it) mostly ends in a letter too, so it is read the same way: grep --color puts an erase code right before the match, a full-screen program a cursor move or a clear.
+// WHY the codes stand before the single escapes: `\u001b[31m` must be taken whole, not as `\u001b` with `[31m` left before the token.
+// WHY no backslash and no % inside a code: an unfinished code before `\n` or `%22` must not take the first character of that escape with it, or a token hidden behind it would show.
+const WRITTEN_ESC = String.raw`(?:\x1b|\^\[|\\(?:[uU]001[bB]|U0000001[bB]|x1[bB]|033|e))`
+const WRITTEN_ESCAPE = new RegExp(
+  [
+    String.raw`(?:${WRITTEN_ESC}\[|\x9b)[0-?]*[ !"$'*]?[@-Z^-~]`, // colours, erase, cursor moves, modes
+    String.raw`${WRITTEN_ESC}[()*+][0-Z^-~]`, // character sets
+    String.raw`\x1b#?[0-Z^-~]`, // two-byte codes, only after a real escape byte
+    String.raw`\\(?:U[0-9A-Fa-f]{8}|[uU][0-9A-Fa-f]{4}|x[0-9A-Fa-f]{2}|[0-7]{3}|[abefnrtv0])`,
+    '%[0-9A-Fa-f]{2}',
+  ].join('|'),
+  'g',
+)
 
 /** A private-use character that `text` does not hold. */
 function unusedCharacter(text: string): string {
