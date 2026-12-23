@@ -4,7 +4,7 @@ title: Verify every statement of docs/API.md against the code
 column: todo
 status: tasked
 created: 2026-12-18T21:34:11+0100
-updated: 2026-12-19T01:08:25+0100
+updated: 2026-12-23T01:32:01+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: docs
@@ -36,3 +36,4 @@ Lines 1-60 verified 2026-12-18 (71 true, 3 false and fixed, 11 not checked), rep
 2026-12-19: lines 231-344 checked (worker report): 79 true, 4 false (fixed), 0 not checked. All of docs/API.md has had one pass; rows marked not checked or unread in the three earlier reports remain. README claims are next.
 2026-12-19: README checked by the main agent against the code, the vendoring script and the release list; one omission fixed (core/rules/ai.ts in Source layout). Not rechecked: redactAnsi timing numbers, the CPV rule number, the bridge byte-for-byte run.
 2026-12-19 correction: the README was only partly checked. Compared with code: source layout, vendoring script, test setup, v0.3.0 release assets, and the redactAnsi behaviour sentences (read of core/ansi.ts). Not compared: the other module descriptions, the compatibility and bridge sentences, timing figures, the CPV rule number.
+- 2026-12-23: checked by running the statements, not by reading, on the source of rc4 (942f363). 454 checks hold: 324 on the functions of core/ (redact and its siblings, the assignment, cookie, tool, mask and terminal code rules, redactAnsi, the passes, cards, email, home and known values), 58 on the bridge, the scanner, the vault, release and restore in a temp folder, 72 on counts, constants, rule forms, scan options and vendoring options. Two more came out different and were wrong in the check: the 12 levels count from the root, so a string inside 13 arrays is still read. Found in the document and fixed (b4eb439): 21 exports without an entry, the vague limit of a bare session name, the values of rowKept without a meaning. No statement was false. tools/tests/api-doc.test.ts keeps the list of exports complete. Not run here, resting on existing tests or not checked: linear time, the timing figures of redactAnsi, the byte comparison of the node build, the large-file lane, the terminal guard of restore.ts, the cookie forms and rules without a check of their own, and the one-line descriptions of the scan internals beyond the ones named.
