@@ -146,7 +146,7 @@ Do not give `all`, `redactAll`, `redact`, `redactAnsi`, op `ansi` or a request w
 
 ### scan/scan.ts
 
-`bun scan/scan.ts [options] [root]`. The root defaults to the current folder. It needs `git` on the PATH.
+`bun scan/scan.ts [options] [root]`. The root defaults to the current folder. An empty root or an empty `--out` is a usage error, and so is an empty path for `restore.ts` and `release.ts`. It needs `git` on the PATH.
 
 | Option | Meaning |
 |---|---|

@@ -52,7 +52,8 @@ function parseArgs(argv: string[]): Options {
     } else if (arg.startsWith('-') || target !== null) return fatal(USAGE)
     else target = arg
   }
-  if (target === null) return fatal(USAGE)
+  // WHY an empty path is refused: resolve('') is the current folder, so an unset shell variable would write values into files of a folder nobody named.
+  if (target === null || target === '') return fatal(USAGE)
   return { anyOrigin, maxLargeMb, target }
 }
 

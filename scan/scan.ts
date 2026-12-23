@@ -122,6 +122,8 @@ function parseArgs(argv: string[]): Options {
   }
   // WHY the large limit is checked here: a limit below the ordinary one would make the large lane smaller than the ordinary lane. It matters only with --redact, the only run that has a large lane.
   if (opts.redact && opts.maxLargeMb < opts.maxFileMb) return fatal('--max-large-mb must be at least --max-file-mb')
+  // WHY an empty path is refused: resolve('') is the current folder, so an unset shell variable would scan it and, with --redact, rewrite files in a folder nobody named. No root at all still means the current folder.
+  if (rootArg === '' || opts.out === '') return fatal('a path argument is empty')
   try {
     opts.root = realpathSync(resolve(rootArg ?? process.cwd()))
     if (!statSync(opts.root).isDirectory()) return fatal('the root is not a directory')
