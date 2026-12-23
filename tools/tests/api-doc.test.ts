@@ -15,8 +15,8 @@ function exportsOf(file: string): string[] {
   return names
 }
 
-// A name counts only inside code quotes, so a plain word of the prose does not stand in for an entry.
-const NAMED = new Set([...DOC.matchAll(/`([^`]+)`/g)].flatMap((match) => match[1]!.match(/\w+/g) ?? []))
+// A name counts only where an entry stands: at the start of a list item, or in the first cell of a table row. The same word in a signature or in the prose is no entry.
+const NAMED = new Set([...DOC.matchAll(/^(?:- (`[^`]+`)|\| ([^|]*)\|)/gm)].flatMap((match) => [...(match[1] ?? match[2]!).matchAll(/`([^`]+)`/g)].flatMap((quoted) => quoted[1]!.match(/\w+/g) ?? [])))
 // The names that start a list or table entry, without the command lines (`bun scan/...`).
 const ENTRIES = [...DOC.matchAll(/^(?:- |\| )`(\w+)(?=[`(])/gm)].map((match) => match[1]!)
 

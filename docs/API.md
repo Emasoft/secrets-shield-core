@@ -87,8 +87,8 @@ In releases from v0.5.0. Nothing here runs unless a caller asks for it: `redact`
 
 | Export | Signature | What it does |
 |---|---|---|
-| `redactEmails` | `(text: string, options?: EmailOptions) => { text: string; hits: Hits }` | Hides email addresses. Addresses at the GitHub no-reply domain, example.com and example.org, and `noreply` at the Anthropic domain stay visible. By default a git clone address over SSH also stays visible, which the report sanitizer does not do; pass `{ cloneAddresses: 'hidden' }` to hide it. |
-| `findEmails` | `(text: string, options?: EmailOptions) => EmailSpan[]` | The spans `redactEmails` would hide. |
+| `redactEmails` | `(text: string, options: EmailOptions = DEFAULT_EMAIL_OPTIONS) => { text: string; hits: Hits }` | Hides email addresses. Addresses at the GitHub no-reply domain, example.com and example.org, and `noreply` at the Anthropic domain stay visible. By default a git clone address over SSH also stays visible, which the report sanitizer does not do; pass `{ cloneAddresses: 'hidden' }` to hide it. |
+| `findEmails` | `(text: string, options: EmailOptions = DEFAULT_EMAIL_OPTIONS) => EmailSpan[]` | The spans `redactEmails` would hide. |
 | `EmailOptions`, `EmailSpan`, `DEFAULT_EMAIL_OPTIONS` | `{ cloneAddresses: 'visible' \| 'hidden' }`, `{ start; end }`, `{ cloneAddresses: 'visible' }` | |
 
 ## core/home.ts: home paths
@@ -108,6 +108,7 @@ For a set of values you already hold (a vault), hides every copy of each, whethe
 | `redactKnown` | `(text: string, index: KnownIndex) => { text: string; hits: Hits }` | Replaces each copy with the vault marker of its row. Markers already in the text are copied and never searched. |
 | `redactKnownDeep` | `(value: unknown, index: KnownIndex) => { value: unknown; hits: Hits }` | The same over an object or array, except that an object or array nested more than 12 levels deep is returned unchanged. |
 | `KnownSecret`, `KnownIndex`, `KnownIndexError`, `MIN_KNOWN_LENGTH` | `{ readonly uuid; readonly kind; readonly value }`, opaque, `Error` subclass, `8` | |
+| `KnownOptions` | `{ isReleased?: (secret: KnownSecret) => boolean; skipLabels?: boolean }` | From v0.5.0. What `buildKnownIndex` leaves out, both off by default; see below. |
 
 The index holds plaintext values in memory. Whoever builds it keeps them out of every output. These functions do not judge the context: every value in the index is hidden wherever it stands. From v0.5.0 `buildKnownIndex` takes `KnownOptions` to leave values out, both off by default. `isReleased(secret)` returns true for a value that an agent released with `scan/release.ts`: a release counts for one file, so compare the file the text comes from and the sha256 of the value with the rows of `listReleases()`. `skipLabels: true` leaves out a value made only of words from a fixed list that name a secret or stand in for one, such as `password`, `client-secret` or `your_api_key`; a password that is made only of those words then stays visible.
 
@@ -404,6 +405,7 @@ The readers behind the tool passwords of `redact` (from v0.5.0). They say where 
 - `VaultEntry`: The interface of one value to store in the vault: the value, its type and its encoding.
 - `VaultMeta`: The interface of a vault row without its value: uuid, type, origin, encoding, first and last seen, and count.
 - `VaultRow`: The interface of a vault row: the metadata plus the stored value.
+- `ReleasedRow`: The interface of one release on record, as `listReleases` returns it: `origin` (the file path), `value_sha256`, `released_at` (the date) and `reason`.
 - `VaultError`: The error class of vault failures, with a fixed message that never holds a value.
 - `Vault`: The interface of an open vault, with methods to look up, insert, read, list, remove and close rows.
 - `Encoding`: The type of a vault value encoding; only raw is accepted.
