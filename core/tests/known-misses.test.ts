@@ -463,6 +463,17 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     }
     check("hidden with a space between them", !redact("x --password " + value + " https://ann:" + inner + "@h.example/x end").text.includes(value))
   })
+
+  test("KNOWN MISS name-behind-a-colon: <word>:password: <v> leaves <v> visible, with a semicolon, a comma or a blank before the name it is hidden", () => {
+    const value = fake(j("Wn6", "fH2vD9", "xS5cPy", "8E"))
+    const first = fake(j("Kb3", "tG7wM4", "zU9rNa", "6C"))
+    for (const before of ["see note", "machine h login ann password " + first]) for (const quote of ["", "\""]) {
+      const shows = (between: string): boolean => redact(before + between + "password: " + quote + value + quote + " end").text.includes(value)
+      check("shown behind a colon", shows(":"))
+      for (const between of [";", ",", " "]) check("hidden behind " + JSON.stringify(between), !shows(between))
+    }
+  })
+
   test("KNOWN DEFECT TRDD-PJ5HZQ8W terminal-code-gaps: a cursor move splits a token, and an assignment or a URL right after a cursor or mode code stays visible", () => {
     const esc = String.fromCharCode(27)
     const colour = esc + "[31m"

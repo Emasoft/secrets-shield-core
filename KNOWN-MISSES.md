@@ -641,6 +641,14 @@ Hidden instead: Both with a space, a comma or a line end between them; both when
 Card: TRDD-3NELS1QH
 Test: KNOWN MISS value-before-a-glued-secret: password=<v> with a URL password or another assignment glued to it leaves <v> visible, with a space between them it is hidden
 
+## name-behind-a-colon
+
+Reason: (c) a bound kept for a reason named in the entry: a secret name is read at the start of the text and behind a blank, a quote or one of ; | ( { [ , but not behind a colon, where most names are parts of a path, a scope or a URL (INLINE_NAME_VALUE in core/patterns.ts).
+Shape: <word>:password: <v> or <word>:password: "<v>" in the middle of a line, also behind another secret (machine h login u password <w>:password: <v>): <v> stays visible, in v0.4.0 too.
+Hidden instead: The same with a semicolon, a comma or a blank in place of the colon.
+Card: TRDD-3NELS1QH
+Test: KNOWN MISS name-behind-a-colon: <word>:password: <v> leaves <v> visible, with a semicolon, a comma or a blank before the name it is hidden
+
 ## short-unquoted-braille
 
 Reason: (c) a bound kept for a reason named in the entry: the last rule of looksSecret in core/patterns.ts hides an unquoted value with no digit only from 16 characters, and braille holds no digit; the owner answer of 2026-12-19 on secrets-shield-core#16 opened this case as its own design card, and no code is written until the owner approves its design.

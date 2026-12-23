@@ -1,6 +1,6 @@
 import { describe, expect, test } from "claude-code/testing"
 
-import { mark, redact, redactDeep, redactJsonLine } from "../patterns"
+import { mark, redact, redactDeep, redactJsonLine, redactText } from "../patterns"
 import { measureLinear } from "./load/timing"
 
 // WHY this file exists: a password given to a command-line tool, in a netrc entry, to `config set` or in a URL query has no secret name beside it, so it stayed visible (TRDD-ZY42VOQ1, core issue 7).
@@ -59,6 +59,16 @@ describe("a password given to a command-line tool is hidden", () => {
     const url = `https://h.example/x?token=${two}`
     for (const name of ["token=", "password=", "x api_key=", "--password ", "--password=", "x token: "]) for (const between of [":", "-"]) {
       expect(redact(`${name}${one}${between}${url} end`)).toEqual({ text: `${name}[JANITOR-REDACTED:assignment] end`, hits: { assignment: 1 } })
+    }
+    // The value of the netrc entry takes the name of the assignment behind it.
+    for (const between of ["", ";", ","]) for (const quote of ["", "\""]) {
+      const text = `machine h login ann password ${one}${between}password: ${quote}${two}${quote} end`
+      for (const out of [redact(text).text, redactText(JSON.stringify({ c: text })).text]) expect([out.includes(one), out.includes(two)]).toEqual([false, false])
+    }
+    // The same in the raw text of a JSON string, where the quotes are written with a backslash: redactText reads that text first.
+    for (const name of ["token=", "x api_key: ", "--password=", "x --password "]) {
+      const line = JSON.stringify({ c: `${name}"${one}:${url}" end` })
+      for (const out of [redactText(line).text, redactJsonLine(line).text]) expect([out.includes(one), out.includes(two)]).toEqual([false, false])
     }
     // Two values that do not share a place keep a marker each.
     expect(redact(`x token=${one} ${url} end`).text).toBe("x token=[JANITOR-REDACTED:assignment] https://h.example/x?token=[JANITOR-REDACTED:assignment] end")

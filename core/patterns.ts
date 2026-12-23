@@ -740,6 +740,10 @@ function redactConnectionStrings(text: string, hits: Hits, found: Map<string, st
 const INLINE_NAME_VALUE = /(?<![^\s;|({\[,\x22\x27\x60])(([A-Za-z_][A-Za-z0-9_.-]*)(?:=|:[ \t]*))(?:\x22([^\x22\x5c\r\n]+)\x22|\x27([^\x27\x5c\r\n]+)\x27|\x60([^\x60\x5c\r\n]+)\x60|([^\s\x22\x27\x60\x5c;&|<>(){}\[\],#]+))/g
 // Long CLI flags: `--password=<v>` and `--password <v>` (the space form never takes a value that starts with `-`, so `--password -v` is a flag followed by a flag). The `--` sits at the start, after whitespace or after a quote.
 const INLINE_LONG_FLAG = /(?<![^\s\x22\x27\x60])(--([A-Za-z][A-Za-z0-9_-]*)(?:=|[ \t]+(?!-)))(?:\x22([^\x22\x5c\r\n]+)\x22|\x27([^\x27\x5c\r\n]+)\x27|\x60([^\x60\x5c\r\n]+)\x60|([^\s\x22\x27\x60\x5c;&|<>(){}\[\],#]+))/g
+// `name=\"<v>\"` and `--password \"<v>\"`, as the raw text of a JSON string holds them. Read by redactToolContexts only. WHY: redactText runs over the raw line first, and a marker set there keeps the later read of the
+// decoded strings, where the two patterns above match, from hiding the rest of the value. redact() alone does not read this form anywhere else.
+const INLINE_WRITTEN_QUOTE = /(?<![^\s;|({\[,\x22\x27\x60])(([A-Za-z_][A-Za-z0-9_.-]*)(?:=|:[ \t]*)\x5c+)\x22([^\x22\x5c\r\n]+)\x5c+\x22/g
+const INLINE_FLAG_WRITTEN_QUOTE = /(?<![^\s\x22\x27\x60])(--([A-Za-z][A-Za-z0-9_-]*)(?:=|[ \t]+)\x5c+)\x22([^\x22\x5c\r\n]+)\x5c+\x22/g
 // A bearer value in quotes (`Authorization: Bearer "<token>"`): the bearerToken and bearerBare rules take no quote, so a quoted token stayed visible (core issue 7). Group 2 is the token; a marker already there is skipped by applyRule.
 const BEARER_QUOTED: Rule = { kind: 'bearer-token', pattern: /\bBearer[ \t]+([\x22\x27])([A-Za-z0-9._~+/=-]{16,})\1/g, group: 2 }
 
@@ -827,6 +831,9 @@ function lastBefore(intervals: ReadonlyArray<[number, number]>, at: number): [nu
   return intervals[low - 1]
 }
 
+/** An assignment that hideInline hides: where its name starts, and where its value stands. */
+type Assigned = { name: number; start: number; end: number }
+
 /**
  * For a value found at [start, end) in `text`: the part of it to hide. In a part of a line that is JSON (with `isWhole`, when the whole text is one document) a value never goes past the end of the string it starts in, and
  * between two strings only a number can be one; undefined when nothing is left. In any other text the value comes back as it is.
@@ -865,7 +872,7 @@ function withinString(text: string, isWhole: boolean): (start: number, end: numb
  * lookbehind of the next match still reads the original text. Every resume point is past the previous match start, so the loop ends.
  * WHY an identifier-shaped value is hidden but never recorded in `found` (spec amendment 1): propagation would hide every copy of a code identifier such as `item2Token` across the whole text.
  */
-function hideInline(text: string, re: RegExp, hits: Hits, found: Map<string, string>, flag: boolean, isWalked: boolean, spans?: Array<[number, number]>): string {
+function hideInline(text: string, re: RegExp, hits: Hits, found: Map<string, string>, flag: boolean, isWalked: boolean, assigned?: Assigned[]): string {
   re.lastIndex = 0
   const within = withinString(text, isWalked)
   let out = ''
@@ -882,7 +889,7 @@ function hideInline(text: string, re: RegExp, hits: Hits, found: Map<string, str
     const isWhole = span !== undefined && Object.is(span[1], start + value.length)
     const shown = span === undefined ? '' : text.slice(span[0], span[1])
     if (span !== undefined && (isWhole || hides(shown))) {
-      spans?.push([span[0], span[1]])
+      assigned?.push({ name: m.index, start: span[0], end: span[1] })
       hits.assignment = (hits.assignment ?? 0) + 1
       if (propagates(shown) && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(shown)) found.set(shown, 'assignment')
       out += text.slice(last, valueStart) + quote + mark('assignment') + (isWhole ? quote : '')
@@ -1089,16 +1096,19 @@ function redactToolContexts(text: string, hits: Hits, found: Map<string, string>
     const span = within(value.start, value.end)
     if (span !== undefined && (Object.is(span[1], value.end) || toolContextHides(text, { ...value, start: span[0], end: span[1] }))) spans.push(span)
   }
-  // WHY the assignment values that such a value stands in: the pass for them runs later and does not read a value that holds a marker. In `token=<v>:https://h/?token=<w>` it would leave the first secret, which v0.4.0 hid.
+  // WHY the assignments that such a value overlaps: the pass for them runs later and reads neither a value that holds a marker nor one whose name is gone. v0.4.0 hid the first secret of `token=<v>:https://h/?token=<w>` and the
+  // second one of `machine h password <v>;password: <w>`.
   if (spans.length > 0) {
-    const assigned: Array<[number, number]> = []
+    const assigned: Assigned[] = []
     hideInline(text, INLINE_NAME_VALUE, {}, new Map(), false, false, assigned)
     hideInline(text, INLINE_LONG_FLAG, {}, new Map(), true, false, assigned)
+    hideInline(text, INLINE_WRITTEN_QUOTE, {}, new Map(), false, false, assigned)
+    hideInline(text, INLINE_FLAG_WRITTEN_QUOTE, {}, new Map(), true, false, assigned)
     const own = mergeSpans([...spans])
     let next = 0
     // Both lists are in order, so each is read once.
-    for (const [start, end] of mergeSpans(assigned)) {
-      while (next < own.length && own[next]![1] <= start) next++
+    for (const { name, start, end } of assigned.sort((a, b) => a.name - b.name)) {
+      while (next < own.length && own[next]![1] <= name) next++
       if (next < own.length && own[next]![0] < end) spans.push([start, end])
     }
   }
