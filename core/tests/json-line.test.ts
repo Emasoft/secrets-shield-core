@@ -4,7 +4,8 @@
 // The fakes are built at run time from generated bodies; a vendor prefix or a PEM marker is split in the source, and no assertion prints a value.
 import { describe, expect, test } from 'claude-code/testing'
 
-import { countOf, mapJsonLineStrings, propagates, redact, redactJsonLine } from '../patterns'
+import { countOf, mapJsonLineNumbers, mapJsonLineStrings, propagates, redact, redactJsonLine } from '../patterns'
+import { measureLinear } from './load/timing'
 
 const j = (...parts: string[]) => parts.join('')
 const BASE62 = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
@@ -374,4 +375,9 @@ describe('mapJsonLineStrings', () => {
     const out = mapJsonLineStrings(JSON.stringify({ k: 'v' }), s => (s === 'v' ? 'v"\\\n' : s))
     expect(JSON.parse(out)).toEqual({ k: 'v"\\\n' })
   })
+})
+
+test("mapJsonLineNumbers reads long runs of blanks, digits and documents in strings in linear time", { timeoutMs: 60000 }, () => {
+  const shapes: Array<(n: number) => string> = [n => JSON.stringify({ a: " ".repeat(n) }), n => JSON.stringify({ a: "\n".repeat(n) }), n => `{"a":${"1".repeat(n)}}`, n => JSON.stringify({ a: "[1".repeat(Math.ceil(n / 2)) })]
+  for (const make of shapes) expect(measureLinear(text => mapJsonLineNumbers(text, number => number).length, make, 16 * 1024, 128 * 1024).verdict).toBe("linear")
 })

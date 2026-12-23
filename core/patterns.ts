@@ -1847,7 +1847,8 @@ function mapJsonNumbers(doc: string, depth: number, f: (number: string) => strin
     out += between(doc.slice(last, start))
     last = end
     // WHY the test on the token first: most strings hold no document, and decoding each one twice would double the cost of the line.
-    const decoded: string = depth < JSON_NESTING_DEPTH && /^"\s*(?:\\[nrt]|\s)*[{[]/.test(token) ? JSON.parse(token) : ""
+    // One flat class, wider than written blanks: isJsonDocument decides. A repeated group is slow in this engine from 64K rounds on (JSON_ESCAPE_BOUND).
+    const decoded: string = depth < JSON_NESTING_DEPTH && /^"[\\nrt\s]*[{[]/.test(token) ? JSON.parse(token) : ""
     const next = isJsonDocument(decoded) ? mapJsonNumbers(decoded, depth + 1, f) : decoded
     out += next === decoded ? token : JSON.stringify(next)
   }
