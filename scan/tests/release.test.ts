@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { buildKnownIndex, redactKnown } from '../../core/known.ts'
-import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Database } from 'bun:sqlite'
@@ -202,6 +202,26 @@ describe('what keeps the row', () => {
     expect(await release({ id, roots: [root], dryRun: false })).toMatchObject({ filesRestored: 0, deleted: false, rowKept: 'no-marker-found' })
     expect(hasRow(id)).toBe(true)
   })
+
+  // Found by reading the code (TRDD-JUCQD6QL): the walk skips a binary file as one that no redact ever wrote to, and the origin can become one later.
+  test('an origin file that became binary after the redaction keeps the row while it holds the marker', async () => {
+    const id = vaulted('a.env', FALSE_POSITIVE)
+    writeFileSync(at('copy.txt'), marker(id))
+    writeFileSync(at('a.env'), '\0' + marker(id))
+    for (const dryRun of [true, false]) expect(await release({ id, roots: [root], dryRun })).toMatchObject({ filesRestored: 1, deleted: false, rowKept: 'origin-holds-marker', skipped: { binary: 1 } })
+    expect(hasRow(id)).toBe(true)
+    // The same for an origin that is a symlink now: the walk does not follow it.
+    writeFileSync(join(base, 'moved.env'), marker(id))
+    rmSync(at('a.env'))
+    symlinkSync(join(base, 'moved.env'), at('a.env'))
+    writeFileSync(at('copy.txt'), marker(id))
+    expect(await release({ id, roots: [root], dryRun: false })).toMatchObject({ filesRestored: 1, deleted: false, rowKept: 'origin-holds-marker', skipped: { symlink: 1 } })
+    rmSync(at('a.env'))
+    // As text again, the marker can be put back, and then the row goes.
+    writeFileSync(at('a.env'), marker(id))
+    expect(await release({ id, roots: [root], dryRun: false })).toMatchObject({ filesRestored: 1, deleted: true, rowKept: null })
+    expect(read('a.env')).toContain(FALSE_POSITIVE)
+  }, SLOW)
 
   test('a wrong root records no release for the origin file; a release that was there before stays', async () => {
     const id = vaulted('a.env', FALSE_POSITIVE)

@@ -6,7 +6,7 @@
 
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path'
-import { newTotals, restoreUnder, type Context } from './restore.ts'
+import { headHasNul, newTotals, restoreUnder, type Context } from './restore.ts'
 import { openVault, resolveVaultDir, UUID_RE, VAULT_FILE, valueSha256, VaultError, type ReleasedRow, type Vault } from './vault.ts'
 
 const USAGE = 'usage: bun release.ts <uuid> <root>... [--apply] [--reason text] | bun release.ts --list | bun release.ts --forget <origin> <sha256>'
@@ -100,6 +100,15 @@ function mayHoldMarker(origin: string, id: string): boolean {
   }
 }
 
+// Whether the walk of a root leaves out the origin file although the root covers its path. WHY: a binary file and a symlink are harmless skips because no redact writes to one, but the origin was a plain text file when the marker was written and can have become either since; its marker is then still there, and the row must stay.
+function isLeftOutByWalk(origin: string): boolean {
+  try {
+    return realpathSync(origin) !== origin || headHasNul(origin) !== false
+  } catch {
+    return true
+  }
+}
+
 async function release(options: ReleaseOptions): Promise<ReleaseResult> {
   const { id, dryRun = true, reason = '' } = options
   // WHY the id is never echoed: a malformed one can be pasted text that holds a secret.
@@ -131,7 +140,7 @@ async function release(options: ReleaseOptions): Promise<ReleaseResult> {
     let rowKept: RowKept | null = null
     if (totals.markersLeft > 0) rowKept = 'markers-left'
     else if (Object.keys(skipped).some((name) => !HARMLESS_SKIPS.has(name))) rowKept = 'files-skipped'
-    else if (!isCovered && mayHoldMarker(row.origin, id)) rowKept = 'origin-holds-marker'
+    else if ((!isCovered || isLeftOutByWalk(row.origin)) && mayHoldMarker(row.origin, id)) rowKept = 'origin-holds-marker'
     // WHY a run that restored nothing keeps the row: it cannot tell a value that is already back from a wrong root, and the row may be the only copy.
     else if (totals.markersRestored === 0) rowKept = 'no-marker-found'
     else if (dryRun) rowKept = 'dry-run'

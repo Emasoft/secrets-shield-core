@@ -95,8 +95,8 @@ function fdHeadHasNul(fd: number): boolean {
   return head.subarray(0, readSync(fd, head, 0, BINARY_PROBE_BYTES, 0)).includes(0)
 }
 
-// The binary test for a file argument over the size limit (the walker is not used for a single file). null: the file could not be read.
-function headHasNul(abs: string): boolean | null {
+// The binary test for a file argument over the size limit (the walker is not used for a single file), and for the origin file of a release (release.ts). null: the file could not be read.
+export function headHasNul(abs: string): boolean | null {
   let fd: number | null = null
   try {
     fd = openSync(abs, 'r')

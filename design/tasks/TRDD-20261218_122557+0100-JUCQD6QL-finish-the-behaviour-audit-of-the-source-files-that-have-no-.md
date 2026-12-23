@@ -4,7 +4,7 @@ title: Finish the behaviour audit of the source files that have no report
 column: todo
 status: tasked
 created: 2026-12-18T12:25:57+0100
-updated: 2026-12-19T01:28:31+0100
+updated: 2026-12-23T04:53:53+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: audit
@@ -24,6 +24,7 @@ Only 4 of 27 source files under core and scan have an audit report (core/rows.ts
 ## Approval log
 
 - 2026-12-18T12:25:57+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-23: audited by reading: scan/release.ts, the restore code it uses, scan/vault.ts. Probed with a test vault: a root in another letter case or Unicode form (fine, the real path is used), an origin file that became binary or a symlink after the redaction (DEFECT, fixed): the walk skips such a file as harmless, so with a copy elsewhere the vault row was deleted while the origin still held its marker, and the value could not be put back there. Found in 0.5.0-rc5, new code of 0.5.0. Seen and left: a run killed in the middle with a root that does not hold the origin leaves the release of the origin on record; a marker in another binary file is not looked for (documented). Not audited yet: scan/worker.ts and scan/scan.ts since 2026-12-19, core/shell-words.ts, core/tool-commands.ts, core/tool-contexts.ts, and core/patterns.ts since 2026-12-18.
 
 ## Retry 2026-12-18
 
