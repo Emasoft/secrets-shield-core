@@ -1,7 +1,7 @@
 // Keys that touch a run of x, and values whose quote never closes: found by the janitor on 0.5.0-rc3 (secrets-shield-core#7).
 import { describe, expect, test } from "claude-code/testing"
 
-import { mark, redact } from "../patterns"
+import { mark, redact, redactJsonLine, redactText } from "../patterns"
 import { measureLinear } from "./load/timing"
 
 // Every fake is assembled at run time, so no line of this file reads as a secret.
@@ -61,5 +61,29 @@ describe("the quote of a value that never closes stays in the text", () => {
   })
   test("a value with a second quote in it is still hidden whole", () => {
     expect(redact(`password=\x22${body(8)}\x22${body(8)}`).text).toBe(`password=${mark("assignment")}`)
+  })
+})
+
+describe("provider keys with nothing between them (TRDD-TAZDN7T1)", () => {
+  const glue = keys.filter(([name]) => name !== "JWT")
+  test("each pair, and three of them, behind a blank, a sign and a written tab, through every entry point", () => {
+    for (const [first, a] of glue) for (const [second, b] of glue) for (const [before, after] of [["x ", " end"], ["(", ")"], ["a;\t", "\n"]] as const) for (const text of [before + a + b + after, before + a + b + a + after]) {
+      const line = JSON.stringify({ c: text })
+      for (const out of [redact(text).text, redactText(line).text, redactJsonLine(line).text]) expect(`${first} ${second} ${out.includes(a.slice(-14)) || out.includes(b.slice(-14))}`).toBe(`${first} ${second} false`)
+    }
+  })
+  test("each key has its own marker and count, and a second pass changes nothing", () => {
+    const [github, npm] = ["gh" + "p_" + body(36), "np" + "m_" + body(36)]
+    const once = redact(`x ${github}${npm}${github} end`)
+    expect(once).toEqual({ text: `x ${mark("github-token")}${mark("npm-token")}${mark("github-token")} end`, hits: { "github-token": 2, "npm-token": 1 } })
+    expect(redact(once.text)).toEqual({ text: once.text, hits: {} })
+  })
+  test("one key whose body holds another name stays one key, and ordinary words with such letters stay", () => {
+    const inside = "sk-" + "proj-" + body(24) + "hf_" + body(20)
+    expect(redact(`x ${inside} end`)).toEqual({ text: `x ${mark("openai-key")} end`, hits: { "openai-key": 1 } })
+    for (const text of ["task-disk-risk-analysis-of-the-desk-lamp-and-the-task-list-of-today", "my_half_hf_shelf_hf_task_disk_and_more_words_here_hf_"]) expect(redact(text)).toEqual({ text, hits: {} })
+  })
+  test("many names in one run take linear time", { timeoutMs: 60000 }, () => {
+    for (const unit of ["sk-", `sk-${body(20)}`, `${("gh" + "p_" + body(36)).repeat(2)} `]) expect(measureLinear(text => redact(text).text.length, n => unit.repeat(Math.ceil(n / unit.length)), 16 * 1024, 128 * 1024).verdict).toBe("linear")
   })
 })

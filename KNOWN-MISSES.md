@@ -537,14 +537,6 @@ Hidden instead: The bare JSON line, which redactJsonLine hides.
 Card: TRDD-TAZDN7T1
 Test: KNOWN DEFECT TRDD-TAZDN7T1 digit-free-bearer: a Bearer value of letters only, nested in a JSON string, stays visible through redact, redactAll, redactAnsi and redactJsonLine after a line-number prefix, and redactJsonLine hides it on the bare line
 
-## glued-ghp-tokens
-
-Reason: (d) an open defect, to be fixed (TRDD-TAZDN7T1).
-Shape: Two GitHub tokens (ghp_ and letters or digits) written one right after the other with no separator. The github rule takes the first token and the ghp of the second, so the body of the second, from its underscore on, stays visible through redact. It happens with no terminal code, and also when a colour code cuts each token.
-Hidden instead: Each token standing alone, as in see <token> here, hidden by redact.
-Card: TRDD-TAZDN7T1
-Test: KNOWN DEFECT TRDD-TAZDN7T1 glued-ghp-tokens: two github tokens glued with no separator leave the body of the second visible through redact, each token standing alone is hidden
-
 ## invisible-character-splits-token
 
 Reason: (d) an open defect, to be fixed (TRDD-264LU2EZ).

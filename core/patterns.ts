@@ -1247,9 +1247,78 @@ export function openKeyChars(value: unknown): number {
   return total
 }
 
+// Where a provider key starts, wherever it stands in a run of key characters.
+const KEY_NAME = /gh[pousr]_|github_pat_|xox[abposr]-|(?:sk|rk)_(?:live|test)_|whsec_|sk-|hf_|AKIA|ASIA|AIza|GOCSPX-|ya29\.|do[opr]_v1_|npm_|dckr_(?:pat|oat)_|pypi-AgE|SG\.|gl[a-z]{2,6}-/g
+const KEY_RUN = /[A-Za-z0-9_.-]{40,}/g
+
+// The rules of the keys, matching at one place only, so a rule for another kind of key fails on its first letter.
+const KEYS_AT = TOKENS.filter(rule => !/^(?:private-key|ssh-public-key|xml-password|bearer-token)$/.test(rule.kind)).map(rule => ({ ...rule, pattern: new RegExp(rule.pattern.source, rule.pattern.flags.replace("g", "y")) }))
+// WHY bounds: a run can hold thousands of names (`sk-sk-sk-`), and each pair of them is a possible key. No key of these rules is longer than an access token of Google.
+const MOST_NAMES = 16
+const LONGEST_KEY = 2400
+type Key = { kind: string; start: number; end: number }
+
+/** The longest provider key that starts at the start of `piece`, or undefined. */
+function keyAtStart(piece: string): { kind: string; length: number } | undefined {
+  let best: { kind: string; length: number } | undefined
+  for (const rule of KEYS_AT) {
+    rule.pattern.lastIndex = 0
+    const m = rule.pattern.exec(piece)
+    if (m === null) continue
+    const length = (rule.group === undefined ? m[0] : (m[rule.group] ?? "")).length
+    if (length === m[0].length && length > (best?.length ?? 0)) best = { kind: rule.kind, length }
+  }
+  return best
+}
+
+/** `run` from the name number `at` on as complete keys with nothing between them, cut at the first name where that works; the last one ends where its rule ends. */
+function keysFrom(run: string, names: readonly number[], at: number, known: Map<number, Key[] | undefined>): Key[] | undefined {
+  if (known.has(at)) return known.get(at)
+  const start = names[at]!
+  let keys: Key[] | undefined
+  for (let n = at + 1; n < names.length && names[n]! - start <= LONGEST_KEY && keys === undefined; n++) {
+    const key = keyAtStart(run.slice(start, names[n]))
+    if (key === undefined || start + key.length !== names[n]) continue
+    const rest = keysFrom(run, names, n, known)
+    if (rest !== undefined) keys = [{ kind: key.kind, start, end: names[n]! }, ...rest]
+  }
+  if (keys === undefined) {
+    const key = keyAtStart(run.slice(start, start + LONGEST_KEY))
+    if (key !== undefined) keys = [{ kind: key.kind, start, end: start + key.length }]
+  }
+  known.set(at, keys)
+  return keys
+}
+
+/**
+ * Hides provider keys with nothing between them (`<key><key>`), each with its own marker (TRDD-TAZDN7T1).
+ * WHY before every other rule: the rule of the first key reads on into the name of the second one (`ghp` of `ghp_`), and the rest of that key then stood behind a marker without a name and stayed visible; a key
+ * of a fixed length was not found at all, because a letter follows it.
+ * WHY only when each part is a complete key and they reach as far as the first rule alone does: the body of a key can hold the letters of another name, and a wrong cut would leave a piece that no rule takes.
+ */
+function hideGluedKeys(text: string, hits: Hits, found: Map<string, string>): string {
+  return text.replace(KEY_RUN, (run, at: number) => {
+    const names = [...run.matchAll(KEY_NAME)].map(m => m.index)
+    if (names.length < 2 || names.length > MOST_NAMES) return run
+    // The first key must start a word, as in its own rule, or stand right behind a written escape (`\\t` in the raw text of a JSON line).
+    const first = names.findIndex(start => !/\w$/.test(text.slice(Math.max(0, at + start - 6), at + start)) || /\\(?:[bfnrt]|u[0-9A-Fa-f]{4})$/.test(text.slice(Math.max(0, at + start - 6), at + start)))
+    const keys = first === -1 ? undefined : keysFrom(run, names, first, new Map())
+    if (keys === undefined || keys.length < 2) return run
+    const start = names[first]!
+    const end = keys[keys.length - 1]!.end
+    if (end < start + (keyAtStart(run.slice(start, start + LONGEST_KEY))?.length ?? 0)) return run
+    for (const key of keys) {
+      hits[key.kind] = (hits[key.kind] ?? 0) + 1
+      const secret = run.slice(key.start, key.end)
+      if (propagates(secret)) found.set(secret, key.kind)
+    }
+    return run.slice(0, start) + keys.map(key => mark(key.kind)).join("") + run.slice(end)
+  })
+}
+
 /** Every rule and pass over `text`, counting into `hits` and recording each hidden value that propagates() accepts in `found`. `isWalked`: the text is a JSON document whose strings went through this function one by one. */
 function redactInto(text: string, hits: Hits, found: Map<string, string>, isWalked = false): string {
-  let out = text
+  let out = hideGluedKeys(text, hits, found)
   for (const rule of TOKENS) out = applyRule(out, rule, hits, found)
   // Right after the provider tokens, so every provider rule wins first and its own kind stays; before the URL passwords, which never see a session value.
   out = redactGitlabSessionWindows(out, hits, found)

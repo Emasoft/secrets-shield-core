@@ -4,7 +4,7 @@ title: Glued provider keys and a digit-free bearer in escaped JSON stay visible
 column: todo
 status: tasked
 created: 2026-12-18T16:54:28+0100
-updated: 2026-12-23T18:54:24+0100
+updated: 2026-12-23T22:39:18+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -38,3 +38,7 @@ redactDeep also leaves a glued sk- key visible (probed 2026-12-18 on v050). reda
 ## Janitor suite
 
 2026-12-23: its test 'two tokens glued after an escaped tab in a JSON line are hidden as before' fails on this library: <t>;TAB<t><t> with GitHub tokens through redactText shows the two glued ones, in v0.4.0 too. The copy of the janitor hides them there because it finds copies of the first value. To be fixed with this card, before the janitor switches.
+
+## Glued keys
+
+2026-12-23, branch next: provider keys with nothing between them are hidden, each with its own marker (hideGluedKeys). 4,320 cases of 12 kinds of key in pairs and threes: a piece of 12 characters showed in 2,280 before and in none now, none got worse; the test of the janitor passes. Still open on this card: a key glued to an ordinary letter or an underscore (x_sk-..., needs the owner, it would hide words such as risk- and disk-), and the digit-free bearer in escaped JSON.
