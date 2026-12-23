@@ -52,6 +52,17 @@ describe("a password given to a command-line tool is hidden", () => {
     stays("curl -o out.txt https://api.example.com:8443/v1")
   })
 
+  // Found by reading the reader (TRDD-JUCQD6QL): an option without a value took the word login for its value, and curl flags that were not listed ended the search for u.
+  test("docker options before login, with and without a value, and every curl short flag without a value before u", () => {
+    for (const options of ["-D", "--debug", "--tls", "--tlsverify", "-D --tls", "--config /tmp/d", "-c ctx", "--context ctx", "-H tcp://h:2376", "--host tcp://h:2376", "-l debug", "--log-level debug", "--log-level=debug", "--tlscacert /tmp/ca --tlscert /tmp/c --tlskey /tmp/k", "-D --config /tmp/d", "-DH tcp://h:2376"]) hides(v => `docker ${options} login -u me -p ${v} registry.example.com`, word)
+    for (const flag of "01234 6aBfgGiIjJklLMnNOpqRsSvVZ#".replace(/\s/g, "")) hides(v => `curl -${flag}u admin:${v} https://example.com`, word)
+    hides(v => `curl -nsSfLu admin:${v} https://example.com`)
+    // These flags take the rest of the word as their value: a file named u, a header, a request method.
+    for (const flag of "AbcdeHmoTXx") stays(`curl -${flag}u admin:${word} https://example.com`)
+    stays("docker -D run -p 8080:80 nginx")
+    stays("docker --debug compose -p myproject1 up")
+  })
+
   test("a user name hidden first does not take the colon of its marker", () => {
     const token = j("gh", "p_", "aB3dE5gH7j".repeat(4).slice(0, 36))
     const done = redact(`curl -u ${token}:${pw} https://api.example.com`)

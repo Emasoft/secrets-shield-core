@@ -39,8 +39,8 @@ const maybeProse: Read = (text, word, at, open) => {
   return value === undefined ? undefined : { ...value, prose: true }
 }
 
-// -u and -U (the proxy), also after short flags that take no value (`-sSu`).
-const CURL_USER = /^-[sSLkvifgGIOJN46#]*[uU]/
+// -u and -U (the proxy), also after short flags that take no value (`-sSu`, `-nu`). WHY every such flag is listed: one that is not ends the search, and the password after u stayed visible.
+const CURL_USER = /^-[0-46aBfgGiIjJklLMnNOpqRsSvVZ#]*[uU]/
 const CURL_USER_LONG = /^--(?:proxy-)?user(?:=|$)/
 const OPENSSL_CIPHER = /^(?:enc|aes|des|bf|blowfish|camellia|rc[245]|cast|seed|idea|aria|sm4|chacha)/
 // Long options written with one dash by mistake, and the options of find (`find /var/lib/mysql -print`); `-p` glued to the rest would read as a password.
@@ -79,8 +79,10 @@ function takes(tool: string, sub: string, raw: string): Take | undefined {
   return raw.startsWith("-p") && raw.length > 2 && !MYSQL_NOT_PASSWORD.test(bare(raw)) && !PORT_MAPPING.test(bare(raw)) ? { read: asIs, at: 2 } : undefined
 }
 
+// The options of docker itself that take the next word; any other one before the subcommand is a switch. WHY a list: `docker -D login -p <v>` read the word login as the value of -D, and the password stayed visible.
+const DOCKER_VALUE_OPTION = /^(?:--(?:config|context|host|log-level|tlscacert|tlscert|tlskey)|-D*[cHl])$/
 /** Whether the word after the option `raw` can be its value, so it is not the subcommand. WHY sshpass has a list: the command it runs follows its options, and only -f, -d and -P take a value. */
-const takesValue = (tool: string, raw: string): boolean => (tool === "sshpass" ? /^-[fdP]$/.test(raw) : raw.startsWith("-") && !raw.includes("="))
+const takesValue = (tool: string, raw: string): boolean => (tool === "sshpass" ? /^-[fdP]$/.test(raw) : tool === "docker" ? DOCKER_VALUE_OPTION.test(raw) : raw.startsWith("-") && !raw.includes("="))
 
 /** What one tool named in a command has read so far. `ports`: a later command of the same line takes -p for a port. */
 type Reading = { sub: string; afterFlag: boolean; pending: Read | undefined; ended: boolean; ports: boolean }
