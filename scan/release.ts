@@ -14,7 +14,7 @@ const INTERNAL = 'the release stopped on an internal error'
 // The size limit of restore.ts: a text file over it is not read, and the run is then incomplete.
 const MAX_BYTES = 1024 * 1024 * 1024
 const SHA256_RE = /^[0-9a-f]{64}$/
-// The skips that cannot hide a marker of ours. WHY: the redact never writes to a binary file and never follows a symlink, so neither can hold a marker it wrote, and a tree with one image would otherwise never be complete. Any other reason keeps the vault row.
+// The skips that keep no row. WHY: the redact never writes to a binary file and never follows a symlink, so neither held a marker when it was written, and a tree with one image would otherwise never be complete. A file can become either later: for the origin file isLeftOutByWalk looks again, a copy in another file is not looked for. Any other reason keeps the vault row.
 const HARMLESS_SKIPS: ReadonlySet<string> = new Set(['binary', 'symlink', 'special', 'missing'])
 
 /** A refused or failed release: its message is fixed text. A vault failure is a VaultError, also fixed text. */
