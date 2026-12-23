@@ -30,7 +30,7 @@ Conventions that hold for every function below:
 
 Behaviour a consumer can rely on:
 
-- An assignment is read when the name says secret (`password`, `token`, `api_key`, names ending in `password`, `passwd` or `passphrase`, `SSHPASS`, `REDISCLI_AUTH`, and a bare `session` only with a long key-shaped value) and the value looks like a secret. At the start of a line, these values are left: placeholders (`changeme`, `<your-token>`), values that are only `[JANITOR-REDACTED:...]` markers, values starting with `=`, and numbers of up to 7 digits. A quoted value is otherwise hidden when it has 3 or more characters and no space. An unquoted value is hidden only when it has no space and none of `( ) [ ] { } ; ,`, is not identifiers joined by dots (`self.token`), and has 16 or more characters, or 6 or more with a digit. So a long identifier or a path with a digit can be hidden. A storage or account key name that holds no other secret word hides only a value of 40 or more base64 characters that mixes upper case, lower case and digits.
+- An assignment is read when the name says secret (`password`, `token`, `api_key`, names ending in `password`, `passwd` or `passphrase`, `SSHPASS`, `REDISCLI_AUTH`, and a bare `session`, `sessionid` or `sessid` only with a value of 40 or more base64 characters that mixes upper case, lower case and digits) and the value looks like a secret. At the start of a line, these values are left: placeholders (`changeme`, `<your-token>`), values that are only `[JANITOR-REDACTED:...]` markers, values starting with `=`, and numbers of up to 7 digits. A quoted value is otherwise hidden when it has 3 or more characters and no space. An unquoted value is hidden only when it has no space and none of `( ) [ ] { } ; ,`, is not identifiers joined by dots (`self.token`), and has 16 or more characters, or 6 or more with a digit. So a long identifier or a path with a digit can be hidden. A storage or account key name that holds no other secret word hides only a value of 40 or more base64 characters that mixes upper case, lower case and digits.
 - A pair is also read in the middle of a line (`cd app; DB_PASSWORD=<v> npm start`, `--password=<v>`, `--password <v>`), with the exceptions listed under `inline-code-shape` in `KNOWN-MISSES.md`.
 - A cookie value is hidden in a `Cookie:` or `Set-Cookie:` header, under a `Cookie` key, and in the `-b` / `--cookie` argument of `curl`, when the cookie name is secret or is `session`, `sessionid`, `sessid`, `phpsessid` or `jsessionid`. The cookie pass leaves pagination tokens, placeholders and values under 3 characters, but an older assignment rule still hides a value that looks like a secret (one with a digit, for example) under names such as `page_token`, `next_token`, `prev_token`, `nextPageToken` and `continuation_token`. The cookie forms left visible are listed in `KNOWN-MISSES.md`.
 - From v0.5.0 a password is also hidden where only its place tells what it is (secrets-shield-core#7). From 3 characters on: after `sshpass -p`, `docker login -p` or `--password`, `curl -u`, `-U`, `--user` or `--proxy-user` (only the part after the colon), `openssl` with a cipher command and `-k` or `-K`, `openssl -pass`, `-passin` or `-passout` with `pass:`, and `-p<v>` or `--password=<v>` of the `mysql` and `mariadb` tools (`-p <name>` names a database and is left), also inside quotes, inside a string of JSON or source code, quoted on its own or in pieces, with escaped signs or blanks, after a path and over lines joined by a backslash; and the `password` of a netrc entry that has a `login` before it, plain or quoted. A quote that opens the password and never closes hides the rest of its line. When the name is a secret name and the value looks like a secret: `config set <name> <v>` and `configure set <name> <v>` (aws, npm, yarn), and a URL query parameter, plain up to the next `&` or `#`, or quoted. Left visible: a value that starts with `$`, `{`, `%` or `<` (after `-p` and `-u` in single quotes and with the sign escaped too), a placeholder, a mask, a plain long option such as `--password-stdin`, a port after `ssh -p`, and an unquoted sentence word such as `with`, `the` or `argument` after `docker login -p` or `--password`. A command split into a list of separate strings is not read. The bounds are in `tool-argument-list` in `KNOWN-MISSES.md`.
@@ -189,7 +189,7 @@ Undoes a false positive (from v0.5.0). Unlike `restore.ts` it is made for an age
 | `releaseFalsePositive` | `(options: ReleaseOptions) => Promise<ReleaseResult>` | Given the `id` of a vault marker and absolute `roots` (folders, hidden and gitignored files included, or files), puts the value back in every file under them that holds that marker, records that the value is not a secret in those files, and deletes the vault row. The file the marker was made in is recorded too when it lies under a root; when it does not, nothing is recorded for it, so a mistyped root releases nothing. `dryRun` is true by default: it writes no file and no row, and the counts say what a real run would restore. The row is kept, and `rowKept` says why, when a marker was left, a file that may hold one was skipped, the file it was made in lies outside the roots and still holds it, or no marker was found. `otherIdsWithSameValue` counts the ids of other files that hold the same value: each needs its own release. |
 | `listReleases` | `() => Promise<ReleasedRow[]>` | Every release on record: file path, sha256 of the value, date, reason. |
 | `forgetRelease` | `(origin: string, sha256: string) => Promise<boolean>` | Takes a release back, so the next `--redact` hides the value in that file again. False when there is no such release. |
-| `ReleaseOptions`, `ReleaseResult`, `ReleaseError` | types and an `Error` subclass | A refused or failed release throws a `ReleaseError` or a vault error, both fixed text. |
+| `ReleaseOptions`, `ReleaseResult`, `RowKept`, `ReleaseError` | types and an `Error` subclass | A refused or failed release throws a `ReleaseError` or a vault error, both fixed text. `RowKept` is the type of `rowKept`: `dry-run` (nothing else keeps the row, a real run would delete it), `markers-left`, `files-skipped`, `origin-holds-marker`, `no-marker-found`, or `delete-unconfirmed` (the vault could not confirm the delete because a scan was running; run `bun scan/vault.ts delete <uuid>` again). |
 
 - `bun scan/release.ts <uuid> <root>... [--apply] [--reason text]`: a dry run without `--apply`. One JSON line. Exit 0 released (or a dry run that would), 1 the vault row is kept, 2 usage or fatal error.
 - `bun scan/release.ts --list` and `bun scan/release.ts --forget <origin> <sha256>`.
@@ -239,6 +239,23 @@ These names are exported by the source files but are not described elsewhere in 
 - `TERMINAL_CODE`: `RegExp` (global). The terminal codes that `redact` reads through; what it matches and what it does not is in the section "core/patterns.ts: secrets" above, under "Behaviour a consumer can rely on".
 - `stripTerminalCodes`: `(text: string) => { clean: string; at: number[] }`. Removes every `TERMINAL_CODE` match; `at[i]` is the index in `text` of the character `clean[i]`.
 - `hasTerminalCode`: `(text: string) => boolean`. Tests whether `text` holds a `TERMINAL_CODE` match; a text with neither an ESC byte nor a backslash is answered without running the pattern.
+
+### core/tool-contexts.ts, core/tool-commands.ts and core/shell-words.ts
+
+The readers behind the tool passwords of `redact` (from v0.5.0). They say where a candidate stands and hide nothing; `core/patterns.ts` decides.
+
+- `toolValues`: Returns every value of a text that stands where a tool option, a netrc entry, a `config set` command or a URL query takes a password, in no fixed order.
+- `ToolValue`: The type of one such value: a `Span`, the name of the option or parameter when it has one, and `sure`, which is true when the place alone says that it is a password.
+- `toolPasswords`: Returns the password arguments of the command-line tools (`sshpass`, `docker login`, `curl`, `openssl`, `mysql` and `mariadb` tools) in a text.
+- `Word`: The type of one shell word: its start and end, the insides of its quoted pieces and groups, and whether quotes were read as grouping.
+- `Span`: The type of one value: its start and end, the quote around it, and `prose`, which is true when it can also be the next word of a sentence.
+- `isQuote`: Tests whether a character is a double quote, a single quote or a backtick.
+- `startsWord`: Tests whether a name found at an index is not the end of a longer name.
+- `runEnd`: Returns where a run of characters that a sticky pattern matches ends.
+- `skipBlanks`: Returns the index after the blanks and the escaped line ends at an index.
+- `readWord`: Reads the shell word that starts at an index.
+- `valueAt`: Returns the value at an index of a word: the inside of a quoted piece, or the run up to a quote, whitespace or the end of the word.
+- `joinedValueAt`: Returns the password at an index of a word through every piece that a shell joins, or `undefined` when there is none.
 
 ### core/rules/ai.ts
 
@@ -369,10 +386,16 @@ These names are exported by the source files but are not described elsewhere in 
 - `sweepPlan`: Adds a stretch for each other copy, in the literal parts of a plan (core markers included, old shield markers never), of each matched value that `propagates` accepts. A value it rejects, such as a short one, is not swept, so its other copies stay unmarked.
 - `vaultEntries`: Returns one vault entry per distinct value of a plan and, for each stretch, the index of its entry.
 - `withoutHome`: Returns the pass set without the home pass, which the worker runs last on the final text.
+- `dropReleased`: Returns a plan without the stretches whose whole value was released for the file, and how many it left out.
+- `stretchHits`: Counts the stretches of a plan by kind.
 
 ### scan/restore.ts
 
 - `restoreAllowed`: Returns true when restore may run, that is when a vault folder is set or stdin is a terminal.
+- `restoreUnder`: Restores the markers in one file, or in every file under one folder, as its `Context` says, adds the counts to `Context.totals` and returns the counters of the file walk. `restore.ts` and `release.ts` both use it.
+- `Context`: The interface of one restore run: the open vault, the root, whether markers of other files count, the totals, where records go, and for `release.ts` one uuid, a dry run and a list of the written files.
+- `Totals`: The interface of the counts of one restore run: files and markers restored, moved or left, and the skipped files by reason.
+- `newTotals`: Returns new `Totals` with every count at zero.
 
 ### scan/vault.ts
 
@@ -387,6 +410,9 @@ These names are exported by the source files but are not described elsewhere in 
 - `accountHome`: Returns the home folder of the current account, read by uid from the system user database (dscl on macOS, getent on Linux), never from HOME, or throws a VaultError, as it does on any other platform.
 - `openVault`: Opens or creates vault.db in the vault folder, sets WAL mode and secure delete, creates the table when it is missing, and returns the vault.
 - `resolveVaultDir`: Returns the vault folder without creating it: the .secrets_shield folder under the account home, or, in tests only, the folder named by the environment variable, which must lie inside the system temp folder (any other value throws a VaultError).
+
+- `UUID_RE`: A regular expression that tests whether a whole string is a lowercase v4 uuid.
+- `valueSha256`: Returns the sha256 of a value (UTF-8, lowercase hex), the form in which a released value is stored and compared.
 
 ### scan/version.ts
 
