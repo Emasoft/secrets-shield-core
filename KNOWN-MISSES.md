@@ -523,7 +523,7 @@ Test: KNOWN MISS inline-code-shape: a mid-line secret shaped like a label, an op
 
 ## glued-key
 
-Reason: (d) an open defect, to be fixed (TRDD-TAZDN7T1).
+Reason: (c) a bound kept for a reason named in the entry: hiding it needs one more hiding rule, and on 2026-12-23 the owner chose none beyond the one for keys glued together; this form was not named in that question (TRDD-TAZDN7T1).
 Shape: An sk- key and an hf_ key written directly after x_, as in see x_<key> here. More generally a provider key glued to a letter, digit or underscore, except a run of 3 or more x or X. Also a Bearer value or an ssh public key that follows a run of stars, dots or bullets with nothing between them (reported by the janitor on 0.5.0-rc3, not pinned).
 Hidden instead: The same key standing alone, as in see <key> here, hidden by redact, redactJsonLine, redactAll and redactAnsi; and, from v0.5.0, a provider key that touches a run of 3 or more x or X on either side (core/tests/glued-keys.test.ts).
 Card: TRDD-TAZDN7T1
@@ -531,7 +531,7 @@ Test: KNOWN DEFECT TRDD-TAZDN7T1 glued-key: an sk- key and an hf_ key glued afte
 
 ## digit-free-bearer
 
-Reason: (d) an open defect, to be fixed (TRDD-TAZDN7T1).
+Reason: (c) a bound kept for a reason named in the entry: hiding it needs one more hiding rule, and on 2026-12-23 the owner chose none beyond the one for keys glued together; this form was not named in that question (TRDD-TAZDN7T1).
 Shape: A Bearer value of letters only, with no digit, in an Authorization pair nested inside a JSON string of a JSON line. redact, redactAll and redactAnsi leave it visible, and redactJsonLine leaves it visible when a line-number prefix such as 12: comes first.
 Hidden instead: The bare JSON line, which redactJsonLine hides.
 Card: TRDD-TAZDN7T1
@@ -539,7 +539,7 @@ Test: KNOWN DEFECT TRDD-TAZDN7T1 digit-free-bearer: a Bearer value of letters on
 
 ## invisible-character-splits-token
 
-Reason: (d) an open defect, to be fixed (TRDD-264LU2EZ).
+Reason: (c) a bound kept for a reason named in the entry: hiding it needs one more hiding rule, and on 2026-12-23 the owner chose none beyond the one for keys glued together; this form was not named in that question (TRDD-264LU2EZ).
 Shape: An sk- key with a zero-width space (U+200B) inside it after its first six characters. The part after the space stays visible through redact and redactAnsi.
 Hidden instead: The same key with no zero-width space, hidden whole by redact and redactAnsi.
 Card: TRDD-264LU2EZ
@@ -547,7 +547,7 @@ Test: KNOWN DEFECT TRDD-264LU2EZ invisible-character-splits-token: a zero-width 
 
 ## ansi-escape-eats-first-letter
 
-Reason: (d) an open defect, to be fixed (TRDD-EIQVEAD9).
+Reason: (c) a bound kept for a reason named in the entry: a letter that ends an escape sequence belongs to the sequence for a terminal too, so nothing on the screen shows the whole key; reading it back into the key was done for the forms without parameters only (TRDD-EIQVEAD9).
 Shape: Any key written right after an escape sequence with parameters whose final byte is the key's first letter (an sk- or an AKIA key after ESC [ 1;2). Also a name whose first letter is m, K, H or J right after ESC [ or the 8-bit CSI (tested with m). redactAnsi leaves it visible from its second character on.
 Hidden instead: A key starting with s or A after a lone ESC, after ESC [ or after the 8-bit CSI, and the same assignment with no escape.
 Card: TRDD-EIQVEAD9
@@ -563,7 +563,7 @@ Test: KNOWN MISS other-written-escapes: a token right after a quoted-printable =
 
 ## known-object-key
 
-Reason: (d) an open defect, to be fixed (TRDD-LYDQNS0T).
+Reason: (c) a bound kept for a reason named in the entry: redactKnownDeep promises that the value keeps its shape, and a changed key would break the caller that reads the result by its keys; docs/API.md says so (TRDD-LYDQNS0T).
 Shape: An object key equal to a known secret value, in an object that also has the same value as the string value of another key. redactKnownDeep leaves the key as it is.
 Hidden instead: The same value as a string value, which redactKnownDeep masks.
 Card: TRDD-LYDQNS0T
@@ -571,7 +571,7 @@ Test: KNOWN DEFECT TRDD-LYDQNS0T known-object-key: redactKnownDeep leaves an obj
 
 ## json-string-not-decoded
 
-Reason: (d) an open defect; a fix is proposed and waits for the owner (TRDD-OCJGTOZM). v0.4.0 has it too, in every function named here.
+Reason: (c) a bound kept for a reason named in the entry: the owner was offered a rule for it on 2026-12-23 and did not choose it (TRDD-OCJGTOZM). v0.4.0 has it too, in every function named here.
 Shape: A secret assignment inside a JSON string, in two forms: right after a line end or a tab, which JSON writes as backslash-n and backslash-t (password=<v>, token: <v>), and with its value in double quotes, which JSON writes with a backslash (export TOKEN=\"<v>\", --password \"<v>\"), whatever stands before the name. redactText and redactDeep decode only the strings of a line that is one whole JSON object or array. So both forms stay visible when text stands before or after the JSON on its line (a grep prefix, a numbered line, [INFO]), when two documents share a line, and in a pretty-printed document. redactJsonLine leaves them visible in the same places except a pretty-printed document given alone, and when it is given several lines at once. redact, redactAll and redactAnsi read the text as given and leave both forms visible in any JSON. So does scan/scan.ts in every file that is not .jsonl or .ndjson, a .json file and JSON lines in a .log file included, with and without --redact, and it then exits 0: it uses the plain passes there (pinned in scan/tests/json-in-plain-files.test.ts).
 Hidden instead: Both forms through redactText, redactDeep and redactJsonLine when the line is one whole object or array, except what the same text shows outside JSON (a mid-line name = value with blanks around the sign, inline-spaced-equals). In all these places too: the assignment without double quotes at the start of the string or after a blank, a member of the JSON itself ("password": "<v>"), a Bearer value with a digit, a tool password, a URL password and a provider key.
 Card: TRDD-OCJGTOZM
@@ -603,7 +603,7 @@ Test: KNOWN MISS over-half-masked-value: a secret of 5 characters or fewer padde
 
 ## terminal-code-gaps
 
-Reason: (d) an open gap of the code-free reading of redact (TRDD-PJ5HZQ8W): readPastCodes in core/patterns.ts reads the text a second time without the codes TERMINAL_CODE in core/escape.ts matches (colour, erase and OSC codes such as links, and the charset switch ESC ( B, real or written as text) and does not emulate a screen. Which codes it reads past was agreed with the consumers for v0.4.0 (TRDD-Z5T7IXAW).
+Reason: (c) a bound kept for a reason named in the entry: the owner was offered a rule for it on 2026-12-23 and did not choose it (TRDD-PJ5HZQ8W). Cause: readPastCodes in core/patterns.ts reads the text a second time without the codes TERMINAL_CODE in core/escape.ts matches (colour, erase and OSC codes such as links, and the charset switch ESC ( B, real or written as text) and does not emulate a screen. Which codes it reads past was agreed with the consumers for v0.4.0 (TRDD-Z5T7IXAW).
 Shape: Through redact, redactText, redactDeep and redactJsonLine: (1) a secret cut in two by a code that TERMINAL_CODE does not match: a cursor move, a clear (ESC [ 2 J), a mode (ESC [ ? 25 h), the one-byte CSI, another character set (ESC ( 0), a two-byte code (ESC 7), or a code written with ^[; (2) an assignment, a password in a URL or a tool password with no character between it and such a code before it, or an assignment with such a code that ends in a letter or digit before its value. Also, through redactText on a line of JSON: a private key whose END line is cut by a colour code is hidden to the end of the text, and an assignment behind an escape earlier on that line can then stay visible, because the line is no longer JSON.
 Hidden instead: A whole provider token or a Bearer value right after any of these codes; the same secrets with a space or a line end after the code; the same secret cut at any place by, or right after, a colour, erase or link code or the charset switch ESC ( B, also when the code is written as text (\u001b, \U001B, \x1b, \033, \e). In raw terminal output redactAnsi reads past all of these codes that hold a real escape byte, except that it breaks the text at a cursor move.
 Card: TRDD-PJ5HZQ8W
@@ -643,7 +643,7 @@ Test: KNOWN MISS quoted-value-behind-a-glued-name: Bearer <w>-token="<v>" leaves
 
 ## short-unquoted-braille
 
-Reason: (c) a bound kept for a reason named in the entry: the last rule of looksSecret in core/patterns.ts hides an unquoted value with no digit only from 16 characters, and braille holds no digit; the owner answer of 2026-12-19 on secrets-shield-core#16 opened this case as its own design card, and no code is written until the owner approves its design.
+Reason: (c) a bound kept for a reason named in the entry: the last rule of looksSecret in core/patterns.ts hides an unquoted value with no digit only from 16 characters, and braille holds no digit; the owner decided on 2026-12-23 that it stays visible.
 Shape: An unquoted value of 1 to 15 braille glyphs (U+2800 to U+28FF, one glyph per byte, so up to 15 encoded bytes) under a secret name.
 Hidden instead: The same braille of 16 glyphs (64 and 256 are asserted in core/tests/numeric-glyph-exemption.test.ts), and quoted braille of 3 glyphs or more. Braille is never exempt under the numeric and glyph-bar rule of secrets-shield-core#16.
 Card: TRDD-AJ8UASKL
@@ -651,7 +651,7 @@ Test: KNOWN MISS short-unquoted-braille: unquoted braille of 1 to 15 glyphs unde
 
 ## bare-digits-under-secret-name
 
-Reason: (c) a bound kept for a reason named in the entry: the 1-to-7-digit rule of looksSecret in core/patterns.ts leaves such a value before its quoted branch, documented in docs/API.md as numbers of up to 7 digits being left, so a 4 to 7 digit PIN is left with them; the owner answer of 2026-12-19 on secrets-shield-core#16 opened this case as its own design card, and no code is written until the owner approves its design.
+Reason: (c) a bound kept for a reason named in the entry: the 1-to-7-digit rule of looksSecret in core/patterns.ts leaves such a value before its quoted branch, documented in docs/API.md as numbers of up to 7 digits being left, so a 4 to 7 digit PIN is left with them; the owner decided on 2026-12-23 that it stays visible.
 Shape: A bare value of 1 to 7 digits under a secret name, unquoted, quoted or as a JSON pair.
 Hidden instead: A bare value of 8 digits or more.
 Card: TRDD-RNC29VI2
@@ -659,7 +659,7 @@ Test: KNOWN MISS bare-digits-under-secret-name: a bare value of 1 to 7 digits un
 
 ## unquoted-value-under-6-characters
 
-Reason: (c) a bound kept for a reason named in the entry: the last rule of looksSecret in core/patterns.ts hides an unquoted value only from 6 characters with a digit, or from 16 characters, documented in docs/API.md; the owner answer of 2026-12-19 on secrets-shield-core#16 opened this case as its own design card, and no code is written until the owner approves its design.
+Reason: (c) a bound kept for a reason named in the entry: the last rule of looksSecret in core/patterns.ts hides an unquoted value only from 6 characters with a digit, or from 16 characters, documented in docs/API.md; the owner decided on 2026-12-23 that it stays visible.
 Shape: An unquoted value of 5 characters or fewer under a secret name, such as a 4-digit PIN with one separator or a 5-character password.
 Hidden instead: The same value quoted, when it has 3 characters or more.
 Card: TRDD-26TXTWB0

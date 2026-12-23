@@ -1,10 +1,10 @@
 ---
 trdd-id: C5VCXD6H
 title: Audit findings on token boundaries, bearer line breaks and lone key headers
-column: human_review
-status: tasked
+column: complete
+status: archived
 created: 2026-12-18T11:54:04+0100
-updated: 2026-12-18T23:07:28+0100
+updated: 2026-12-23T23:36:49+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -32,6 +32,7 @@ Any fix changes output, so it needs a minor version and the consumers' confirmat
 ## Approval log
 
 - 2026-12-18T11:54:04+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-23T23:36:49+0100 — COMPLETE by main-agent@secrets-shield-core. acceptance checklist met, 2026-12-23.
 
 ## Further checks 2026-12-18
 
@@ -40,3 +41,12 @@ Audit still open. 23 of 27 source files have no report, core/patterns.ts among t
 A retry of the folder audit was started later the same day as background job b1vrey44q. See card JUCQD6QL.
 Both bridge leads probed on v050. Line splitting: 2 MB took 1.0 s and 8 MB 2.5 s, so no more than linear growth was seen. Closed reader: the bridge exits 0 with an empty stderr, so lost output is not signalled; confirmed, not changed. Finding 1 is tracked by TRDD-TAZDN7T1. Findings 2 and 3 are over-hiding and stay under the hide-all ruling unless the user says otherwise.
 Narrower reading of the probe above: the reader cancelled stdout and the bridge exited 0 with empty stderr; loss of output was not observed. The line-split timing covered one long line only, not many short lines. For review: should the over-hiding of findings 2 and 3 stay?
+
+## Closed
+
+2026-12-23: findings 2 and 3 (hiding too much after an empty Bearer header and an unclosed key header) stay, as decided on 2026-12-19. Finding 1 is the entry glued-key in KNOWN-MISSES.md. The exit code of the bridge is TRDD-T7OEN4ZL.
+
+## Acceptance checklist
+
+- [x] Finding 1 is recorded in KNOWN-MISSES.md (glued-key), findings 2 and 3 stay as decided
+- [x] The two leads about the bridge were probed; the exit code has its own card, T7OEN4ZL

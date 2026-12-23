@@ -1,10 +1,10 @@
 ---
 trdd-id: TM1YY5VW
 title: Release decision for v0.4.0 waits on the owner
-column: human_review
-status: tasked
+column: complete
+status: archived
 created: 2026-12-19T02:38:23+0100
-updated: 2026-12-19T14:58:55+0100
+updated: 2026-12-23T23:36:46+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: audit
@@ -28,6 +28,7 @@ CORRECTION 2026-12-19 (main agent, after reading both issue bodies with gh): the
 JANITOR rc1 CONSUMER CHECKS 2026-12-19 (peer relay of a sonnet worker report in the janitor repo, reports/sonnet-worker/20261219_141804+0100-rc1-consumer-checks.md, not rerun by me; bridge run under sandbox-exec, fake values): tag v0.4.0-rc1 resolves to f8aa36b; bridge sha256 equals my claim, the published .sha256 and the GitHub asset digest (NOT checked: that the bundle is a build of f8aa36b). Installed janitor bridge (its checkout HEAD f9669ade4) vs rc1: rc1 hides every card shape tested except two. A written backslash-f is visible in both. The u0026 row was corrected by the janitor in a second message: with a hand-written line holding a real u0026 JSON escape before a fake token it is HIDDEN by both bridges through op jsonl, VISIBLE through plain redact(text) in both; the six literal characters as text are VISIBLE in both bridges and ops; an assignment after the escape (x=1 then the escape then token=) is VISIBLE in rc1 through op jsonl, with no raw-ampersand control, so escape versus mid-line assignment miss is unknown. Glued ghp tokens: second body stays visible in both. Nothing hidden by the installed bridge is visible in rc1. Exemption 14 on rc1: a bare constant under credentials.json with a comma is visible at 17, 23 and 24 characters and hidden at 25 and 30. Exemption 12: no change. My claim 'output without a context argument is unchanged' is FALSE against the janitor bridge: 3 of 200 fixed inputs differ (a ghp token wrapped in ESC[1;3Nm ... ESC[0m), all in the stricter direction, due to the terminal-code hook; the issue 19 condition must read 'unchanged except for terminal-code handling'. Not verified by the janitor: the context-argument path (rc1 exposes none), ESC with no final letter, bare m K H J, sk- and hf_ glued keys, over-50 percent cut tokens, ops all and ansi, load, timing. Janitor adoption stays held until the owner decides. My own re-hash of the downloaded assets matched 96ff8974. Pushed count 215 as of the last count; commit 74045df was local when written.
 AUTHORSHIP LEAD 2026-12-19 (main agent): commits 33a0c24, 642a956 and 84cfb89 were not made by me and not, by their reports, by the workers. The installed plugin claude-autocommit 1.1.0 (cache dir only read; whether it is enabled and its autoPush value NOT read, a settings read was refused) commits what is pending at the end of a turn, builds auto-commits in an index of its own, and its autoPush defaults to empty (never pushes). 84cfb89 appeared right after the docs worker finished. This is a lead, not proof. Consequences to check: (a) git hooks do not run on its commits (its README), so the pre-commit secret scan and UBS did not run on them; (b) commit subjects it writes can name the wrong card (642a956 names the issue 19 card but holds the 3NELS1QH note); (c) its autoPush setting must be empty before any later push. 84cfb89 holds docs/API.md, README.md and KNOWN-MISSES.md edits by the docs fix worker (report reports/sonnet-worker/20261219_1500-docs-fix.md); swallowedReading was added in 6851cd4 (2026-12-18) and is contained only in v0.4.0-rc1, so the 'from v0.4.0' tags in the docs hold. KNOWN-MISSES.md is also modified in the owner's main checkout: a later merge needs a plan.
 OWNER ANSWERS 2026-12-19 (real user input via AskUserQuestion): issue 17 = Design and build: design the rule that a token masked over 50 percent counts as already redacted, then implement it with tests (full key, short mask, 50-percent-or-more visible key and a padded real key stay flagged) and a mutation check. Issue 16 = Design first: a design card with bounds and tests, no code until the owner approves it. Push = Push them: push v050 (not main) with the local commits; the tag v0.4.0-rc1 stays on f8aa36b. These answers supersede the deferred status of issues 16 and 17 above.
+- 2026-12-23T23:36:46+0100 — COMPLETE by main-agent@secrets-shield-core. acceptance checklist met, 2026-12-23.
 
 ## Owner decisions
 
@@ -68,3 +69,12 @@ By the peer report: results over 1048576 characters, a library timeout, error or
 - STATUS CHANGE 2026-12-19: the two DECISION lines above about issues 12, 14 and 3, 11, 15 are PROPOSALS until the owner has seen them. They reverse part of the owner's AskUserQuestion ruling 'Hide all the janitor hides'; the janitor read only issue bodies, jev-auto-allow wanted 11 to 15 kept, and no consumer confirmed the exact form. Uncommitted in the v050 worktree: PLACEHOLDER gains the bracketed [redacted] and isConstantReference is back (core/patterns.ts), core/tests/redacted-placeholder.test.ts restored. Not applied: the issue 14 test edit in reference-and-template.test.ts (4 pass, 1 fail on the stale pin, by the worker's run) and two docs/API.md bullets. An adversarial review advises not committing this state: complete it with a negative test for the issue 14 shape in other file kinds, or revert the two code edits. The terminal-code fix does not depend on it.
 DECISION 2026-12-19 (main agent, reading the owner's 'decide by yourself' as covering it; reverses part of the owner's 'Hide all the janitor hides' ruling): narrowed exemptions for issues 12 and 14 are kept, commit 9f668fd, local only. 15, digest prefix and escape pair stay hidden. The janitor's source-files-only condition for 14 is NOT met (redact has no path). Neither consumer confirmed the exact form; both were messaged. Drop 14 if either objects.
 2026-12-19 later: line 62 is stale (the 12/14 edits are committed in 9f668fd and 0c6c5de, test pin fixed). Consumer answers, conditional, neither read code: janitor accepts 14 without the path condition if quoted, lowercase, no-underscore, other-key, no-comma and long digit-constants stay reported (all pinned except: no-underscore EMPTY stays visible via looksSecret, and a long all-caps underscore constant is exempt, no length cap; janitor asked if it wants a cap); 12 fine; 15, digest prefix, escape pair stay hidden. jev-auto-allow: keep both exemptions (a hit blocks auto-allow). Neither is the owner's approval. Terminal codes: URL password after a colour code already hidden whole by the url-password rule, code inside it dropped (limit recorded).
+
+## Closed
+
+2026-12-23: v0.4.0 was published as Latest after the owner left release decisions to the agent. The questions on this card are answered on their own cards.
+
+## Acceptance checklist
+
+- [x] v0.4.0 is published as Latest
+- [x] Each question asked on this card has an answer on its own card

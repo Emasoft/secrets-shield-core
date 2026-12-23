@@ -1,10 +1,10 @@
 ---
 trdd-id: NVBYKV9I
 title: Verify every statement of docs/API.md against the code
-column: testing
-status: tasked
+column: complete
+status: archived
 created: 2026-12-18T21:34:11+0100
-updated: 2026-12-23T04:44:04+0100
+updated: 2026-12-23T23:36:51+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: docs
@@ -24,6 +24,7 @@ The check of 2026-12-18 was partial: it recorded false statements but no verifie
 ## Approval log
 
 - 2026-12-18T21:34:11+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-23T23:36:51+0100 — COMPLETE by main-agent@secrets-shield-core. acceptance checklist met, 2026-12-23.
 
 ## Progress
 
@@ -41,3 +42,12 @@ Lines 1-60 verified 2026-12-18 (71 true, 3 false and fixed, 11 not checked), rep
 - 2026-12-23: every exported type compared with its entry (scripts in reports_dev/api-doc-check). Three were behind the code of 0.5.0 and are fixed: RedactReply had no outcome released, Vault did not name its release methods, and ReleaseOptions and ReleaseResult listed no fields. 29 more checks of the scan internals (redact.ts, writeguard.ts, fileset.ts, jsonl.ts, restore.ts) hold. The terminal guard of restore.ts had no test; it works and is pinned now (scan/tests/restore-guard.test.ts). The timing figures of redactAnsi were old; one sample on 0.5.0 is added. Resting on existing tests: linear time, the byte comparison of the node build, the large-file lane.
 - 2026-12-23, addition: the entry above left out two open items of the first one. Both are done now: the 14 rule entries that had no check of their own (Anthropic, OpenAI, AWS, GitLab session and registration, XML, npmrc, ssh public key, Slack) and the cookie sentences, 66 checks, all hold. Open: descriptions of scan internals that were read and not run, linear time, the byte comparison of the node build and the large-file lane, which rest on existing tests.
 - 2026-12-23, second addition: also missing from the open list were core/rows.ts, restore.ts --any-origin with its exit codes 1, 2 and 3, and the readers of core/shell-words.ts; 28 checks, all hold (test vault only). The guard test no longer starts restore.ts: it checks the rule and that main asks it first, and both parts were seen to fail. Limits of the checks: the rule entries were tested with matching samples; the ones checked in this last group have no sample that must not match. Open: linear time, the node build comparison and the large-file lane rest on existing tests; one-line descriptions of scan internals not named in this card were read only.
+
+## Closed
+
+2026-12-23: every statement has had a check, by running it or, for one-line descriptions of scan internals, by reading. Linear time, the node build comparison and the large-file lane rest on their existing tests.
+
+## Acceptance checklist
+
+- [x] Each statement of docs/API.md was checked, and what rests on existing tests only is named on this card
+- [x] Every export has an entry, kept by tools/tests/api-doc.test.ts

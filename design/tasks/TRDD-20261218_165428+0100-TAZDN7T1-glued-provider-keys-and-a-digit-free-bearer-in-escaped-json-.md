@@ -1,10 +1,10 @@
 ---
 trdd-id: TAZDN7T1
 title: Glued provider keys and a digit-free bearer in escaped JSON stay visible
-column: todo
+column: testing
 status: tasked
 created: 2026-12-18T16:54:28+0100
-updated: 2026-12-23T22:39:18+0100
+updated: 2026-12-23T23:34:37+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -30,6 +30,7 @@ Probed 2026-12-18 with fake values on v030-release. An sk- or hf_ key glued to a
 - 2026-12-22: the copies of the fixed-length rules took a placeholder (npm_ and 40 X) for a key with a run behind it, the one false hit on 335 MB of real files. A body that starts with 12 or more x or X is left by them now; the older rules keep their decisions on such tokens.
 - 2026-12-22: the search beside runs of x went over the whole text about three times more as soon as it held one xxx; a 16 MB file of code took 49.6 s of CPU against 19.6 s with v0.4.0 and ran into the time limit of the scanner, so it was not scanned. Only the piece around each run is read now: 21.6 s. Compared with ad4df9d on random texts the output is the same (37871 texts after one lost form, a run glued to the name aws_secret_access_key, was found by that comparison and fixed).
 - 2026-12-22: c3b2c5a lost one more form that ad4df9d hides, a run glued to Authorization: Basic <v>. The piece around a run now takes the value behind any name. 97485 random texts with three new seeds, these forms included, give the same output as ad4df9d. The cost of text full of x stays: 1 MB of x 9 times v0.4.0, of words such as placeholder_xxxx_value 5 times.
+- 2026-12-23T23:34:37+0100 — column → testing by main-agent@secrets-shield-core. built, waits for 0.6.0
 
 ## Probed shapes
 
@@ -42,3 +43,11 @@ redactDeep also leaves a glued sk- key visible (probed 2026-12-18 on v050). reda
 ## Glued keys
 
 2026-12-23, branch next: provider keys with nothing between them are hidden, each with its own marker (hideGluedKeys). 4,320 cases of 12 kinds of key in pairs and threes: a piece of 12 characters showed in 2,280 before and in none now, none got worse; the test of the janitor passes. Still open on this card: a key glued to an ordinary letter or an underscore (x_sk-..., needs the owner, it would hide words such as risk- and disk-), and the digit-free bearer in escaped JSON.
+
+## Owner answer
+
+2026-12-23 (AskUserQuestion, which new hiding rules may I add for 0.6.0): 'Keys glued together'. The rule may ship in 0.6.0 after the consumers have tested it.
+
+## Closed
+
+2026-12-23: keys glued together are done on branch next. The other two forms of this card, a key behind an ordinary letter and a digit-free Bearer in escaped JSON, stay as entries in KNOWN-MISSES.md. Waits for the release of 0.6.0.
