@@ -374,11 +374,13 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
       ['drawing set', token => `a${ESC}(0${token}`],
       ['restore cursor', token => `a${ESC}8${token}`],
       ['written clear', token => `a${BS}033[2J${token}`],
+      ['written clear, 8 digits', token => `a${BS}U0000001b[2J${token}`],
       ['written set', token => `a${BS}e(B${token}`],
       ['caret colour', token => `a^[[31m${token}`],
       // WHY: a code with no end must not take the first character of the escape behind it, or this token would show.
       ['unfinished code before backslash-n', token => `a${ESC}[31${BS}n${token}`],
       ['unfinished code before percent-22', token => `a${ESC}[31%22${token}`],
+      ['unfinished code before percent-c3', token => `a${ESC}[31%c3${token}`],
       ['escape byte before percent-22', token => `a${ESC}%22${token}`],
     ]
     // The rules are told apart by their pattern text only: running a shared /g RegExp directly keeps its lastIndex (rules/rule.ts).
