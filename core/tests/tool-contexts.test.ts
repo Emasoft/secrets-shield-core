@@ -80,12 +80,24 @@ describe("a password given to a command-line tool is hidden", () => {
       const line = JSON.stringify({ password: text, n: 1 })
       for (const out of [redact(text).text, redact(line).text, redactText(line).text, redactJsonLine(line).text]) expect([text, out.includes(one), out.includes(two)]).toEqual([text, false, false])
     }
-    // An assignment glued to the word Bearer takes it in the raw text of a JSON line, where a code between the two is written.
-    for (const name of ["token=", "--password ", "password: ", "sshpass -p ", "Bearer "]) for (const code of ["\x1b[31m", "\x1b[K", "\x1b(B", "\x1b]8;;http://h\x07", "\\u001b[31m"]) for (const glue of ["", ":"]) {
-      const text = `${name}${one}${code}${glue}Bearer "${two}" end`
-      const line = JSON.stringify({ c: text })
-      for (const out of [redactText(line).text, redactJsonLine(line).text]) expect([line, out.includes(two)]).toEqual([line, false])
+    // What stands glued before the word Bearer takes it in the raw text of a JSON line, where a code between the two, or inside the first secret, is written.
+    // Not a code inside the first secret with nothing before the word: there it reads as a part of the secret, in v0.4.0 too.
+    for (const name of ["token=", "--password ", "password: ", "sshpass -p ", "curl -u a:", "npm config set token ", "Bearer "]) for (const code of ["\x1b[31m", "\x1b[K", "\x1b(B", "\x1b]8;;http://h\x07", "\\u001b[31m"]) for (const [first, glue] of [[one + code, ""], [one + code, ":"], [one.slice(0, 9) + code + one.slice(9), ":"]] as const) {
+      const line = JSON.stringify({ c: `${name}${first}${glue}Bearer "${two}" end` })
+      for (const out of [redactText(line).text, redactJsonLine(line).text]) expect([line, out.includes(one), out.includes(one.slice(9)), out.includes(two)]).toEqual([line, false, false, false])
     }
+    // The quote that ends one value and opens the next key can also open a pair that has the next key as its value.
+    for (const code of ["", "\x1b[31m"]) {
+      const text = `"note": "${pair(one, "token")}: "${two.slice(0, 9)}${code}${two.slice(9)}" end`.replace(`"${one}": `, `"${one}":`)
+      for (const out of [redact(text).text, redactText(JSON.stringify({ c: text })).text, redactJsonLine(JSON.stringify({ c: text })).text]) expect([text, out.includes(two.slice(9))]).toEqual([text, false])
+    }
+    // An unquoted value takes the name glued to it; the quoted value behind that name is judged by it.
+    for (const code of ["", "\x1b[31m", "\x1b[K", "\x1b(B", "\x1b]8;;http://h\x07", "\\u001b[31m"]) for (const name of ["-token", "_authToken"]) for (const quote of ["\"", "\x27"]) {
+      const text = `x token=${one}${code}${name}=${quote}${two}${quote} end`
+      for (const out of [redact(text).text, redactText(JSON.stringify({ c: text })).text, redactJsonLine(JSON.stringify({ c: text })).text]) expect([text, out.includes(one), out.includes(two)]).toEqual([text, false, false])
+    }
+    // Not behind a name that is no secret, and not a value that is a reference.
+    expect(redact(`x token=${one}-label="plain words" end`).text).toBe("x token=[JANITOR-REDACTED:assignment]\"plain words\" end")
     // A quoted token away from the password keeps its own kind.
     expect(redact(`sshpass -p ${one} ssh h; echo Bearer "${two}"`).hits).toEqual({ assignment: 1, "bearer-token": 1 })
     // Two values that do not share a place keep a marker each.

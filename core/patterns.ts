@@ -636,8 +636,9 @@ function redactOverBoundJson(text: string, hits: Hits, found: Map<string, string
 }
 
 /**
- * `text.replace(re, hide)` for a pattern of jsonPair, whose last group is the end of the value, but the closing quote of a value is read again.
- * WHY: it can be the opening quote of the next key (`"api_key": "sshpass -p <v>"password": "<w>"`, a line that lost a comma or a piece), and a pair that ended there left <w> visible. The same retry as in redactOverBoundJson.
+ * `text.replace(re, hide)` for a pattern of jsonPair, whose last group is the end of the value, but no quote is spent on a pair that stays: the search goes on one character behind its start, and behind a hidden value with its closing quote.
+ * WHY: the quote that ends a value can open the next key (`"api_key": "sshpass -p <v>"password": "<w>"`, a line that lost a comma or a piece), and a pair that took it left <w> visible. WHY not only that quote: in
+ * `"a": "x "<v>":"token": "<w>"` it opens the pair `"<v>":"token"`, which stays, and has the key of <w> as its value. The same retry as in redactOverBoundJson, and linear for the same reason: a value ends at the next bare quote.
  */
 function replacePairs(text: string, re: RegExp, hide: (match: string, esc: string, name: string, sep: string, value: string, end: string) => string): string {
   let out = ""
@@ -645,8 +646,12 @@ function replacePairs(text: string, re: RegExp, hide: (match: string, esc: strin
   re.lastIndex = 0
   for (let m = re.exec(text); m !== null; m = re.exec(text)) {
     const end = m[5] ?? ""
-    const kept = end.endsWith("\"") ? 1 : 0
     const shown = hide(m[0], m[1] ?? "", m[2] ?? "", m[3] ?? "", m[4] ?? "", end)
+    if (shown === m[0]) {
+      re.lastIndex = m.index + 1
+      continue
+    }
+    const kept = end.endsWith("\"") ? 1 : 0
     out += text.slice(last, m.index) + shown.slice(0, shown.length - kept)
     last = m.index + m[0].length - kept
     re.lastIndex = last
@@ -888,6 +893,16 @@ function withinString(text: string, isWhole: boolean): (start: number, end: numb
   }
 }
 
+const QUOTED_VALUE = /(\\*)([\x22\x27\x60])([^\x22\x27\x60\\\r\n]+)\1\2/y
+/** The inside of the quoted value that starts at `at`, its quotes also written with backslashes, or undefined. */
+function quotedAt(text: string, at: number): [number, number] | undefined {
+  QUOTED_VALUE.lastIndex = at
+  const m = QUOTED_VALUE.exec(text)
+  if (m === null) return undefined
+  const start = at + m[1]!.length + 1
+  return [start, start + m[3]!.length]
+}
+
 /**
  * Hides the value of every match of `re` that inlineHides accepts (kind assignment). WHY an exec loop and not one replace (TRDD-0UVFDPQP): a match that is not hidden has already read
  * its value, and that value can hold the assignment to hide (`config: api_key=<v>`, `run: "API_KEY=<v> npm start"`), so a rejected match resumes right after its name and separator, where the
@@ -916,6 +931,19 @@ function hideInline(text: string, re: RegExp, hits: Hits, found: Map<string, str
       if (propagates(shown) && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(shown)) found.set(shown, 'assignment')
       out += text.slice(last, valueStart) + quote + mark('assignment') + (isWhole ? quote : '')
       last = isWhole ? end : span[1]
+      // WHY: an unquoted value reads on over a name glued to it (`token=<v>-token="<w>"`) and stops at the quote, and <w> then stood behind a marker with no name and stayed visible.
+      const glued = isWhole && quote === "" && value.endsWith("=") ? quotedAt(text, end) : undefined
+      if (glued !== undefined && inlineHides(value.slice(0, -1), text.slice(glued[0], glued[1]), true, "", false)) {
+        const inner = within(glued[0], glued[1])
+        if (inner !== undefined && Object.is(inner[1], glued[1])) {
+          assigned?.push({ name: m.index, start: glued[0], end: glued[1] })
+          hits.assignment = (hits.assignment ?? 0) + 1
+          const secret = text.slice(glued[0], glued[1])
+          if (propagates(secret)) found.set(secret, "assignment")
+          out += text.slice(last, glued[0]) + mark("assignment")
+          last = glued[1]
+        }
+      }
       re.lastIndex = last
     } else {
       re.lastIndex = valueStart
