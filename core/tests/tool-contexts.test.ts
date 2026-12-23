@@ -80,6 +80,12 @@ describe("a password given to a command-line tool is hidden", () => {
       const line = JSON.stringify({ password: text, n: 1 })
       for (const out of [redact(text).text, redact(line).text, redactText(line).text, redactJsonLine(line).text]) expect([text, out.includes(one), out.includes(two)]).toEqual([text, false, false])
     }
+    // An assignment glued to the word Bearer takes it in the raw text of a JSON line, where a code between the two is written.
+    for (const name of ["token=", "--password ", "password: ", "sshpass -p ", "Bearer "]) for (const code of ["\x1b[31m", "\x1b[K", "\x1b(B", "\x1b]8;;http://h\x07", "\\u001b[31m"]) for (const glue of ["", ":"]) {
+      const text = `${name}${one}${code}${glue}Bearer "${two}" end`
+      const line = JSON.stringify({ c: text })
+      for (const out of [redactText(line).text, redactJsonLine(line).text]) expect([line, out.includes(two)]).toEqual([line, false])
+    }
     // A quoted token away from the password keeps its own kind.
     expect(redact(`sshpass -p ${one} ssh h; echo Bearer "${two}"`).hits).toEqual({ assignment: 1, "bearer-token": 1 })
     // Two values that do not share a place keep a marker each.

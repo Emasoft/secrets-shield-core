@@ -764,9 +764,10 @@ const INLINE_LONG_FLAG = /(?<![^\s\x22\x27\x60])(--([A-Za-z][A-Za-z0-9_-]*)(?:=|
 // WHY a value in single quotes or backticks ends at a written quote of its own kind: stepping over it would make each `a=\'` of a long line read to the end of that line.
 const INLINE_WRITTEN_QUOTE = /(?<![^\s;|({\[,\x22\x27\x60])(([A-Za-z_][A-Za-z0-9_.-]*)(?:=|:[ \t]*)\x5c*)(?:\x22([^\x22\x5c\r\n]+)\x5c+\x22|\x27((?:[^\x27\x5c\r\n]|\x5c[^\x27\r\n])+)\x27|\x60((?:[^\x60\x5c\r\n]|\x5c[^\x60\r\n])+)\x60)/g
 const INLINE_FLAG_WRITTEN_QUOTE = /(?<![^\s\x22\x27\x60])(--([A-Za-z][A-Za-z0-9_-]*)(?:=|[ \t]+)\x5c*)(?:\x22([^\x22\x5c\r\n]+)\x5c+\x22|\x27((?:[^\x27\x5c\r\n]|\x5c[^\x27\r\n])+)\x27|\x60((?:[^\x60\x5c\r\n]|\x5c[^\x60\r\n])+)\x60)/g
-const BEARER_WRITTEN_QUOTE = /\bBearer[ \t]+\x5c*([\x22\x27])([A-Za-z0-9._~+/=-]{16,})\x5c*\1/g
 // A bearer value in quotes (`Authorization: Bearer "<token>"`): the bearerToken and bearerBare rules take no quote, so a quoted token stayed visible (core issue 7). Group 2 is the token; a marker already there is skipped by applyRule.
-const BEARER_QUOTED: Rule = { kind: 'bearer-token', pattern: /\bBearer[ \t]+([\x22\x27])([A-Za-z0-9._~+/=-]{16,})\1/g, group: 2 }
+// WHY the quotes can be written with backslashes, and why the word can stand right behind a written escape (`\u0007Bearer`, `\nBearer`): redactText runs over the raw line of JSON first. An assignment glued to the word
+// (`token=<v>Bearer \"<w>\"`) took it there, and the read of the decoded string then found a quoted value with no name.
+const BEARER_QUOTED: Rule = { kind: "bearer-token", pattern: /(?:\bBearer|(?<=\\(?:u[0-9A-Fa-f]{4}|[bfnrt]))Bearer)[ \t]+\\*([\x22\x27])([A-Za-z0-9._~+/=-]{16,})\\*\1/g, group: 2 }
 
 // WHY these four exceptions (secrets-shield-core#7): on 6267 real files the mid-line pass hid 14 values that are code or prose. Each is as narrow as the lines that showed it; what they leave visible is the entry inline-code-shape of ../KNOWN-MISSES.md.
 // They apply to this pass only: the line pass already hides the same pairs when they open a line, and that behaviour is released.
@@ -1126,7 +1127,7 @@ function redactToolContexts(text: string, hits: Hits, found: Map<string, string>
     hideInline(text, INLINE_WRITTEN_QUOTE, {}, new Map(), false, false, assigned)
     hideInline(text, INLINE_FLAG_WRITTEN_QUOTE, {}, new Map(), true, false, assigned)
     // A tool password can also take the word Bearer in front of a quoted token (`-p <v>:Bearer "<token>"`).
-    for (const m of text.matchAll(BEARER_WRITTEN_QUOTE)) {
+    for (const m of text.matchAll(BEARER_QUOTED.pattern)) {
       const start = m.index + m[0].indexOf(m[1]!) + 1
       assigned.push({ name: m.index, start, end: start + m[2]!.length })
     }
