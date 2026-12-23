@@ -7,7 +7,7 @@
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path'
 import { headHasNul, newTotals, restoreUnder, type Context } from './restore.ts'
-import { openVault, resolveVaultDir, UUID_RE, VAULT_FILE, valueSha256, VaultError, type ReleasedRow, type Vault } from './vault.ts'
+import { openVault, resolveVaultDir, UUID_RE, VAULT_FILE, VaultError, type ReleasedRow, type Vault } from './vault.ts'
 
 const USAGE = 'usage: bun release.ts <uuid> <root>... [--apply] [--reason text] | bun release.ts --list | bun release.ts --forget <origin> <sha256>'
 const INTERNAL = 'the release stopped on an internal error'
@@ -115,17 +115,15 @@ async function release(options: ReleaseOptions): Promise<ReleaseResult> {
   if (!UUID_RE.test(id)) throw new ReleaseError('the id is not a uuid')
   const roots = checkedRoots(options.roots)
   const { vault, vaultReal } = openExisting()
-  let undo = (): void => {}
   try {
     const row = vault.byUuid(id)
     if (row === null) throw new ReleaseError('the id is not in the vault')
     const otherIdsWithSameValue = vault.othersWithSameValue(id)
-    // WHY before any file is touched: a vault that cannot record the release (read-only, locked) then stops the run with every file as it was, and a scan running at the same time does not hide the value again.
     const isCovered = roots.some((root) => isUnder(row.origin, root))
-    const wasReleased = vault.isReleased(row.origin, row.value)
-    if (!dryRun) vault.release([row.origin], row.value, reason)
-    // WHY it is taken back at the end: a root that does not hold the origin file says nothing about it. Left on record, a mistyped root would make the next scan --redact leave the value readable there.
-    if (!dryRun && !isCovered && !wasReleased) undo = () => void vault.forgetReleased(row.origin, valueSha256(row.value))
+    // WHY only then: a root that does not hold the origin file says nothing about it. On record, a mistyped root would make the next scan --redact leave the value readable there.
+    const originPaths = isCovered || vault.isReleased(row.origin, row.value) ? [row.origin] : []
+    // WHY before any file is touched, and with an empty list too: a vault that cannot record the release (read-only, locked) then stops the run with every file as it was, and a scan running at the same time does not hide the value in the origin again.
+    if (!dryRun) vault.release(originPaths, row.value, reason)
     const totals = newTotals()
     const skipped: Record<string, number> = totals.skipped
     const restoredPaths: string[] = []
@@ -135,7 +133,7 @@ async function release(options: ReleaseOptions): Promise<ReleaseResult> {
       const stats = await restoreUnder(ctx, real, isDir, MAX_BYTES, vaultReal)
       for (const [name, count] of Object.entries(stats.skipped)) if (count > 0) skipped[name] = (skipped[name] ?? 0) + count
     }
-    const paths = [...new Set([...(isCovered || wasReleased ? [row.origin] : []), ...restoredPaths])]
+    const paths = [...new Set([...originPaths, ...restoredPaths])]
     if (!dryRun && paths.length > 0) vault.release(paths, row.value, reason)
     let rowKept: RowKept | null = null
     if (totals.markersLeft > 0) rowKept = 'markers-left'
@@ -165,11 +163,7 @@ async function release(options: ReleaseOptions): Promise<ReleaseResult> {
       otherIdsWithSameValue,
     }
   } finally {
-    try {
-      undo()
-    } finally {
-      vault.close()
-    }
+    vault.close()
   }
 }
 
@@ -228,7 +222,8 @@ async function command(argv: string[]): Promise<{ line: unknown; code: number }>
     else words.push(argv[i])
   }
   const [id, ...roots] = words
-  if (id === undefined || roots.length === 0) return fatal(USAGE)
+  // WHY an empty root is refused here: resolve('') is the current folder, so an unset shell variable would search, and write to, a folder nobody named.
+  if (id === undefined || roots.length === 0 || roots.includes('')) return fatal(USAGE)
   const result = await releaseFalsePositive({ id, roots: roots.map((root) => resolve(root)), dryRun, reason })
   return { line: result, code: result.deleted || result.rowKept === 'dry-run' ? 0 : 1 }
 }

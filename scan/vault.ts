@@ -145,7 +145,7 @@ export interface Vault {
   remove(uuid: string): boolean
   // How many other rows hold the same value as this row (0 for an unknown uuid). The value never leaves the database.
   othersWithSameValue(uuid: string): number
-  // Records, in one transaction, that this value is not a secret in each of these files. A repeat renews the date and the reason.
+  // Records, in one transaction, that this value is not a secret in each of these files. A repeat renews the date and the reason. With no file it records nothing and throws when a release could not be recorded.
   release(origins: readonly string[], value: string, reason: string): void
   isReleased(origin: string, value: string): boolean
   listReleased(): ReleasedRow[]
@@ -340,7 +340,11 @@ function wrap(db: Database, hasReleased: boolean): Vault {
       const now = new Date().toISOString()
       // WHY the value is cut out of the reason: the reason is free text of the caller and list output shows it, so a caller that quotes the value there would put it back in plain text.
       const safeReason = reason.replaceAll(value, () => '[value]')
-      const run = db.transaction(() => origins.forEach((origin) => put.run(origin, sha256, now, safeReason)))
+      const run = db.transaction(() => {
+        // WHY a delete that matches no row (an origin is never empty): with no origin the caller asks only whether a release could be recorded, and SQLite starts an empty transaction on a read-only file without an error. A write statement fails there even when it changes nothing.
+        if (origins.length === 0) released.drop.run('', sha256)
+        origins.forEach((origin) => put.run(origin, sha256, now, safeReason))
+      })
       try {
         run.immediate()
       } catch (error) {

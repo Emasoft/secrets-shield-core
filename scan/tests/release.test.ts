@@ -240,6 +240,53 @@ describe('what keeps the row', () => {
     expect((await listReleases()).map((row) => row.origin)).toContain(at('a.env'))
   })
 
+  test('a wrong root never puts the origin on record, not even while the run is going on', async () => {
+    const id = vaulted('a.env', FALSE_POSITIVE)
+    writeFileSync(at('a.env'), marker(id))
+    const elsewhere = join(base, 'elsewhere')
+    mkdirSync(elsewhere)
+    // Each copy costs the child a git call, so the run is long enough to be watched from here.
+    for (let i = 0; i < 40; i++) writeFileSync(join(elsewhere, `copy${i}.txt`), marker(id))
+    const child = Bun.spawn(['bun', RELEASE_TS, id, elsewhere, '--apply'], { cwd: base, env: childEnv(), stdout: 'ignore', stderr: 'ignore' })
+    let isRunning = true
+    void child.exited.then(() => (isRunning = false))
+    let looks = 0
+    while (isRunning) {
+      expect((await listReleases()).map((row) => row.origin)).not.toContain(at('a.env'))
+      looks++
+      await Bun.sleep(2)
+    }
+    expect(await child.exited).toBe(1)
+    expect(looks).toBeGreaterThan(5)
+    expect(await listReleases()).toHaveLength(40)
+  }, SLOW)
+
+  test('a vault that cannot be written stops a run with a wrong root too, before any file is touched', async () => {
+    const id = vaulted('a.env', FALSE_POSITIVE)
+    writeFileSync(at('a.env'), marker(id))
+    const elsewhere = join(base, 'elsewhere')
+    mkdirSync(elsewhere)
+    writeFileSync(join(elsewhere, 'copy.txt'), marker(id))
+    const folder = process.env[VAULT_DIR_ENV]!
+    for (const name of readdirSync(folder)) chmodSync(join(folder, name), 0o444)
+    chmodSync(folder, 0o555)
+    try {
+      await expect(releaseFalsePositive({ id, roots: [elsewhere], dryRun: false })).rejects.toBeInstanceOf(VaultError)
+    } finally {
+      chmodSync(folder, 0o755)
+      for (const name of readdirSync(folder)) chmodSync(join(folder, name), 0o644)
+    }
+    expect(readFileSync(join(elsewhere, 'copy.txt'), 'utf8')).toBe(marker(id))
+  })
+
+  test('an empty root argument is refused and does not mean the current folder', async () => {
+    const id = vaulted('a.env', FALSE_POSITIVE)
+    writeFileSync(at('a.env'), marker(id))
+    expect((await run(RELEASE_TS, [id, '', '--apply'])).code).toBe(2)
+    expect(read('a.env')).toContain(id)
+    expect(hasRow(id)).toBe(true)
+  }, SLOW)
+
   test('a recorded release answers isReleased of buildKnownIndex, for its file only', async () => {
     writeFileSync(at('a.txt'), `id=${FALSE_POSITIVE}\n`)
     withVault((vault) => vault.release([at('a.txt')], FALSE_POSITIVE, 'a build id'))
