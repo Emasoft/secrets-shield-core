@@ -4,7 +4,7 @@ title: Half a link code stays as text when an unquoted value ends at it
 column: backburner
 status: tasked
 created: 2026-12-23T12:05:00+0100
-updated: 2026-12-23T12:05:00+0100
+updated: 2026-12-23T12:30:18+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -24,3 +24,4 @@ When an unquoted assignment value ends at a link code (ESC ] 8 ;; address BEL), 
 ## Approval log
 
 - 2026-12-23T12:05:00+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-23: a second form, old too: https://<link code>...user@host. The URL password rule takes the address of the link code and its closing BEL into the password, so an open link code is left. Fix both together.
