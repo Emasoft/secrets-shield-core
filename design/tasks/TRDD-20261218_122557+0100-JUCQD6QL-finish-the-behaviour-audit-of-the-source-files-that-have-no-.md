@@ -4,7 +4,7 @@ title: Finish the behaviour audit of the source files that have no report
 column: todo
 status: tasked
 created: 2026-12-18T12:25:57+0100
-updated: 2026-12-23T05:45:30+0100
+updated: 2026-12-23T05:47:28+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: audit
@@ -31,6 +31,7 @@ Only 4 of 27 source files under core and scan have an audit report (core/rows.ts
 - 2026-12-23: the empty path fault is issue 20 of the repository, with a warning on the pages of v0.4.0 and v0.5.0-rc5; confirmed by a run on v0.4.0. tools/vendor_into.py took an empty --into as the current folder too and refuses it now. Reasons for the two other points of the old jsonl.ts report: encodedOffsets returns null for a content that ends in a lone backslash, and only a line that parsed reaches it; no code of this repository uses the nonce of jsonlHits together with one of planJsonl. scan/fileset.ts, scan/writeguard.ts and scan/jsonl.ts have no commit since 2026-12-19, scan/version.ts only the number.
 - 2026-12-23: core/tool-contexts.ts, core/tool-commands.ts and core/shell-words.ts read whole. Two misses found, both visible in v0.4.0 too, not fixed yet: (1) docker with a global option that takes no value before the subcommand (docker -D login -p <v>, also --debug, --tls, --tlsverify): takesValue in tool-commands.ts reads the word login as the value of the option; (2) curl with a short flag before u that CURL_USER does not list although it takes no value (a, B, j, l, M, n, p, q, R, Z, 0 to 3, for example curl -nu user:<v>). Decision (agent): collect the findings of the core audit and decide once on an rc6, because each change of core/ gives the bridge a new checksum. Still to audit: core/patterns.ts since 2026-12-18.
 - 2026-12-23: both misses are fixed, and there will be an rc6 (both sessions told not to start on rc5). docker: only the options that take a value do so (--config, -c, --context, -H, --host, -l, --log-level, --tlscacert, --tlscert, --tlskey). curl: every short flag without a value may stand before u. A strong password after --password was hidden before by its name in both versions. Left: openssl -v enc -k <v> stays visible; openssl takes no option there, so it is no valid command.
+- 2026-12-23: every change of core/ since v0.4.0 is read (patterns.ts, known.ts, pipeline.ts, redact_bridge.ts, unlabeled.ts, git-hash.ts and the three readers; ansi.ts, cards.ts and escape.ts have none). No defect beyond the two misses above. With that, every source file is either audited in 2026-12-18 and unchanged, or read now. Open: the two points of release.ts and the 13 old probe findings that were never checked.
 
 ## Retry 2026-12-18
 
