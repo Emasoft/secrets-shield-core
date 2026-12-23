@@ -2455,7 +2455,7 @@ describe('jwt rule runs in linear time with the same matches (TRDD-A7RII4DN)', (
 
   // A quadratic rule takes about 16x its 256 KB time at 1 MB, so on any hardware this case separates the old rule from the linear one;
   // the 256 KB cases above would pass the old rule on a machine about 3x faster than the one that measured 2.6 s there.
-  test('1 MB of eyJ- repeated and ending in .x is redacted in under a second', { timeoutMs: 30000 }, () => {
+  test('1 MB of eyJ- repeated and ending in .x is redacted in under a second', { timeoutMs: 120000 }, () => {
     const text = run(4 * KB256).slice(0, 4 * KB256 - 2) + '.x'
     expect(minMs(() => redact(text).text.length, 3).ms).toBeLessThan(1000)
     const { hits } = redact(text)
@@ -2464,14 +2464,15 @@ describe('jwt rule runs in linear time with the same matches (TRDD-A7RII4DN)', (
 
   // JavaScriptCore has silently missed matches of a long loop in this repo (TRDD-AGOEWF2E), so assert the hide, not only the time.
   const MB = 1024 * 1024
-  test('a valid JWT after a 1 MB eyJ- run is still hidden', () => {
+  // WHY timeoutMs: one run needs about 0.2 s of CPU, and took over 5 s (Bun's default limit) at a load of 150 on 14 cores.
+  test('a valid JWT after a 1 MB eyJ- run is still hidden', { timeoutMs: 60000 }, () => {
     const { text, hits } = redact(`${run(MB)}\n${tok}`)
     expect(hits.jwt).toBe(1)
     expect(text).not.toContain(tok)
     expect(text.endsWith(`\n${jwtMark}`)).toBe(true)
   })
 
-  test('a valid JWT that continues a 1 MB eyJ- run is hidden whole', () => {
+  test('a valid JWT that continues a 1 MB eyJ- run is hidden whole', { timeoutMs: 60000 }, () => {
     const { text, hits } = redact(`${run(MB)}.${tok.slice(tok.indexOf('.') + 1)}`)
     expect(hits.jwt).toBe(1)
     expect(text).toBe(jwtMark)
