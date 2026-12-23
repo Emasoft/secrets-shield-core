@@ -1137,6 +1137,23 @@ function toolContextHides(text: string, value: ToolValue): boolean {
   return rest.length >= 3 && !/^\\*["'`]?(?:[\s{%<]|\$(?!\\*["']))|\s$/.test(rest) && !PLACEHOLDER.test(rest) && !alreadyMasked(rest)
 }
 
+/** Every assignment, option and quoted Bearer token of `text`, in the order of their names, also where the quotes are written with backslashes. */
+function assignmentsIn(text: string): Assigned[] {
+  const assigned: Assigned[] = []
+  hideInline(text, INLINE_NAME_VALUE, {}, new Map(), false, false, assigned)
+  hideInline(text, INLINE_WRITTEN_QUOTE, {}, new Map(), false, false, assigned)
+  if (text.includes("--")) {
+    hideInline(text, INLINE_LONG_FLAG, {}, new Map(), true, false, assigned)
+    hideInline(text, INLINE_FLAG_WRITTEN_QUOTE, {}, new Map(), true, false, assigned)
+  }
+  // A tool password can also take the word Bearer in front of a quoted token (`-p <v>:Bearer "<token>"`).
+  if (text.includes("Bearer")) for (const m of text.matchAll(BEARER_QUOTED.pattern)) {
+    const start = m.index + m[0].indexOf(m[1]!) + 1
+    assigned.push({ name: m.index, start, end: start + m[2]!.length })
+  }
+  return assigned.sort((a, b) => a.name - b.name)
+}
+
 /** The passwords given to command-line tools, in netrc entries, to `config set` and in URL queries (TRDD-ZY42VOQ1, secrets-shield-core#7). */
 function redactToolContexts(text: string, hits: Hits, found: Map<string, string>): string {
   const within = withinString(text, false)
@@ -1149,22 +1166,19 @@ function redactToolContexts(text: string, hits: Hits, found: Map<string, string>
   // WHY the assignments that such a value overlaps: the pass for them runs later and reads neither a value that holds a marker nor one whose name is gone. v0.4.0 hid the first secret of `token=<v>:https://h/?token=<w>` and the
   // second one of `machine h password <v>;password: <w>`.
   if (spans.length > 0) {
-    const assigned: Assigned[] = []
-    hideInline(text, INLINE_NAME_VALUE, {}, new Map(), false, false, assigned)
-    hideInline(text, INLINE_LONG_FLAG, {}, new Map(), true, false, assigned)
-    hideInline(text, INLINE_WRITTEN_QUOTE, {}, new Map(), false, false, assigned)
-    hideInline(text, INLINE_FLAG_WRITTEN_QUOTE, {}, new Map(), true, false, assigned)
-    // A tool password can also take the word Bearer in front of a quoted token (`-p <v>:Bearer "<token>"`).
-    for (const m of text.matchAll(BEARER_QUOTED.pattern)) {
-      const start = m.index + m[0].indexOf(m[1]!) + 1
-      assigned.push({ name: m.index, start, end: start + m[2]!.length })
-    }
     const own = mergeSpans([...spans])
     let next = 0
-    // Both lists are in order, so each is read once.
-    for (const { name, start, end } of assigned.sort((a, b) => a.name - b.name)) {
-      while (next < own.length && own[next]![1] <= name) next++
-      if (next < own.length && own[next]![0] < end) spans.push([start, end])
+    // Only the lines that hold such a value are read: no pattern here takes a line end, and reading the whole text again for one value doubled the time of a source file.
+    for (let at = 0; at < own.length; ) {
+      const from = text.lastIndexOf("\n", own[at]![0] - 1) + 1
+      let to = text.indexOf("\n", own[at]![1])
+      if (to === -1) to = text.length
+      while (at < own.length && own[at]![0] < to) at++
+      // Both lists are in order, so each is read once.
+      for (const { name, start, end } of assignmentsIn(text.slice(from, to))) {
+        while (next < own.length && own[next]![1] <= from + name) next++
+        if (next < own.length && own[next]![0] < from + end) spans.push([from + start, from + end])
+      }
     }
   }
   return hideSpans(text, mergeSpans(spans), hits, found)
