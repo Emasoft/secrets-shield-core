@@ -98,8 +98,16 @@ describe("a password given to a command-line tool is hidden", () => {
     }
     // Not behind a name that is no secret, and not a value that is a reference.
     expect(redact(`x token=${one}-label="plain words" end`).text).toBe("x token=[JANITOR-REDACTED:assignment]\"plain words\" end")
+    // The word right behind a written escape, which ends in a letter or a digit.
+    for (const escape of ["\\n", "\\t", "\\u0007"]) expect(redact(`a${escape}Bearer \\"${two}\\" b`).text).toBe(`a${escape}Bearer \\"${mark("bearer-token")}\\" b`)
     // A quoted token away from the password keeps its own kind.
     expect(redact(`sshpass -p ${one} ssh h; echo Bearer "${two}"`).hits).toEqual({ assignment: 1, "bearer-token": 1 })
+    // Only the lines that hold such a value are read again, each at its own offset: text before, between and behind them, and several of them.
+    for (const eol of ["\n", "\r\n"]) {
+      const lines = ["first line", `x token=${one}:${url} end`, "", "between", `machine h login ann password ${one}password: ${two} end`, `sshpass -p ${one}:Bearer "${two}" end`, "last"]
+      const hiddenLines = ["first line", `x token=${M} end`, "", "between", `machine h login ann password ${M} ${M} end`, `sshpass -p ${M} "${M}" end`, "last"]
+      expect(redact(lines.join(eol)).text.split(eol)).toEqual(hiddenLines)
+    }
     // Two values that do not share a place keep a marker each.
     expect(redact(`x token=${one} ${url} end`).text).toBe("x token=[JANITOR-REDACTED:assignment] https://h.example/x?token=[JANITOR-REDACTED:assignment] end")
   })
