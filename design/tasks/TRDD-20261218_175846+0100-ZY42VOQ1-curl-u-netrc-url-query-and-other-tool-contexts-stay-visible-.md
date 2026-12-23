@@ -4,7 +4,7 @@ title: curl -u, netrc, URL query and other tool contexts stay visible (issue 7 s
 column: testing
 status: tasked
 created: 2026-12-18T17:58:46+0100
-updated: 2026-12-23T11:48:23+0100
+updated: 2026-12-23T12:06:49+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -55,6 +55,7 @@ The janitor session decided these on issue 7 and they are not written: URL query
 - 2026-12-23, correction to the rc4 entry: the 34.6 s and 35.9 s came from the file cut into 8 parts. The whole file in one process per version takes 39.0 s of CPU with v0.4.0 and 40.1 s with rc4 (single run, wall 348 s and 356 s, 946 findings each), so no slowdown shows there either. The CPU of the run that timed out was not recorded, and what it waited for was not measured.
 - 2026-12-23: open before 0.5.0: both consumers (ai-maestro-janitor and jev-auto-allow) have to confirm v0.5.0-rc6 (1f31912). This covers the output changes of TRDD-3NELS1QH too, whose card was archived although its text asks for that confirmation before release. To look at: a value that ends at a link code can take the ESC byte of the code with it and leave the rest of the code as text; whether rc5 does the same was not checked.
 - 2026-12-23: checked on v0.4.0, rc5 and rc6: when an unquoted value ends at a link code, all three hide the ESC byte with the value and leave the rest of the code as text (]8;;http://h and BEL). No part of the value shows. Old behaviour, cosmetic, so rc6 stays as it is while the consumers test it; to be fixed after 0.5.0 with TRDD-PJ5HZQ8W. The lines of the ordinary-text test that were not classified: each one read is a value behind the name of a secret, or a URL password, with words glued to it by codes, which are hidden with it.
+- 2026-12-23, correction to the last entry: it was wrong that only words glued to a hidden value are hidden with it. rc6 also hides separate values that rc5 left: a value behind the name of a secret, an option, a credential header or in a URL when a code stands before that name, and other copies of such a value. Over 656,513 random ordinary lines redact hides more than rc5 in 1,592; 74 that a script did not sort were read, and all fit. The leftover link code has its own card, V6AGQ5DC.
 
 ## Probe
 
