@@ -47,6 +47,9 @@ def git_text(git: str, root: Path, *args: str) -> str:
 
 
 def resolve_target(into_arg: str, dir_arg: str) -> tuple[Path, Path]:
+    # WHY an empty --into is refused: Path("") is the current folder, so an unset shell variable would vendor into a repo nobody named.
+    if into_arg == "":
+        sys.exit("vendor_into: --into is empty")
     into = Path(into_arg).resolve()
     if not into.is_dir():
         sys.exit(f"vendor_into: --into {into} is not an existing directory")
