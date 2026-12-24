@@ -414,6 +414,23 @@ describe("conditions that no other test needs", () => {
     cpu(50)
     expect(cpu(1000) / cpu(250)).toBeLessThan(12)
   })
+  test("a piece that lost a character and stands whole further on does not end the joining", () => {
+    const one = (i: number): string => `sshpass -pEY${ESC}]8;;\x07, ${ESC}(BCookie:session=${V}${i}${ESC}[J${W}${i}x\nline <${i}>`
+    for (const late of [`see ${ESC}]8;;\x07 done`, `${ESC}]8;;http://h.example/x\x07docs${ESC}]8;;\x07 for more`, "if [ 1 ];;\x07 x"]) for (const n of [1, 20]) {
+      const text = [...Array.from({ length: n }, (_, i) => one(i)), late].join("\n")
+      const out = unnest(redactText(nest(text, 1)).text, 1)
+      expect([late, n, shows(out, V, W)]).toEqual([late, n, false])
+      for (let i = 0; i < n; i++) expect(out).toContain(`line <${i}>`)
+      expect(shows(JSON.stringify(redactDeep({ note: text }).value), V, W)).toBe(false)
+    }
+  })
+  test("a written code right behind the end of a link, real or written, in a value that never closes", () => {
+    for (const text of [`token="${V}${ESC}]8;;http://h/a${ESC}\\\\u001b[0m${W}`, `token="${V}${ESC}]8;;http://h/a${ESC}\\\\u001b[0m`, ` --password EY${ESC}]8;;http://h/a${ESC}\\\\u001b[0m${W}' x`,
+      `token="${V}\\u001b]8;;http://h/a\\u001b\\\\\\u001b[0m${W}`]) {
+      expect([text, shows(redact(text).text, V, W)]).toEqual([text, false])
+      for (const depth of [1, 2, 3]) for (const read of [redactText, redactJsonLine]) expect([depth, shows(read(nest(text, depth)).text, V, W)]).toEqual([depth, false])
+    }
+  })
   test("a link code behind a hidden value stays whole", () => {
     for (const link of [`${ESC}]8;;\x07`, `${ESC}];;\x07`, `${ESC}]8;;https://h.example/a${ESC}\\`]) for (const [text, left] of [
       [`(password=${V}${link}) ok`, `(password=[JANITOR-REDACTED:assignment]${link}) ok`],

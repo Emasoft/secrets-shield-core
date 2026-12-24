@@ -1777,8 +1777,23 @@ function newSpans(before: string, after: string): Span[] {
 const SEARCHES_IN_VAIN = 200
 const NEAR = 2048
 const CODE_SPLIT = new RegExp("(" + TERMINAL_CODE.source + ")")
+/** For each character of `kept` the last place in `text` where it can stand with all characters behind it still finding theirs, or undefined when `kept` does not stand in `text` in this order. */
+function latestPlaces(text: string, kept: string): Int32Array | undefined {
+  const latest = new Int32Array(kept.length)
+  let place = text.length
+  for (let i = kept.length - 1; i >= 0; i--) {
+    const code = kept.charCodeAt(i)
+    do place--
+    while (place >= 0 && text.charCodeAt(place) !== code)
+    if (place < 0) return undefined
+    latest[i] = place
+  }
+  return latest
+}
+
 /**
- * The stretches of `text` that are hidden in `shown`, a redaction of it, each with the marks that stand for it, or undefined when a piece that stayed has no place. `text` without them is what `shown` shows, always.
+ * The stretches of `text` that are hidden in `shown`, a redaction of it, each with the marks that stand for it, or undefined when `shown` is no redaction of it: its characters without the marks do not stand in `text` in this order.
+ * `text` without them is what `shown` shows, always.
  * WHY not newSpans: readPastCodes writes one mark for a secret that codes cut, and leaves the codes. The rest of such a secret is a stretch of its own here, with no marks.
  */
 function stretchesOf(text: string, shown: string): Span[] | undefined {
@@ -1787,42 +1802,48 @@ function stretchesOf(text: string, shown: string): Span[] | undefined {
   let at = 0
   let budget = SEARCHES_IN_VAIN * text.length
   const parts = shown.split(MARK_SPLIT).flatMap((part, i) => (i % 2 === 1 ? [{ part, isMark: true }] : part.split(CODE_SPLIT).filter(piece => piece !== "").map(piece => ({ part: piece, isMark: false }))))
+  // WHY the latest places: a piece whose own place lost a character was found whole further on (`;;BEL ` of the next link), the pieces between had no place left, and all secrets of the string showed. No place behind the latest one is
+  // taken, so the characters that follow always find theirs.
+  const latest = latestPlaces(text, parts.map(({ part, isMark }) => (isMark ? "" : part)).join(""))
+  if (latest === undefined) return undefined
+  let done = 0
   for (const { part, isMark } of parts) {
     if (isMark) {
       marks.push(part)
       continue
     }
     // WHY in parts when it does not stand there whole: a character of a hidden value can go from the middle of a piece (`<v>ESC];;BEL,` is one word of the shell without its code). Without that the reading with it was dropped,
-    // and what only that one hides stayed visible. Any places will do: what stays is what both readings show, so it is never more than either shows. WHY a budget: a search that finds nothing reads the rest of the text. WHY not to give up behind it: 500 such places in one string showed all 500 secrets.
+    // and what only that one hides stayed visible. Any places in this order will do: what stays is what both readings show, so it is never more than either shows. WHY a budget: a search that finds nothing reads all it may read.
+    // WHY not to give up behind it: 500 such places in one string showed all 500 secrets.
     for (let rest = part; rest !== ""; ) {
+      // A mark stands for one character or more, when there is room for one.
+      const low = marks.length > 0 && at < latest[done]! ? at + 1 : at
+      const find = (size: number, end: number): number => {
+        const place = text.slice(low, Math.min(end, latest[done + size - 1]! + 1)).indexOf(rest.slice(0, size))
+        return place < 0 ? -1 : low + place
+      }
       let length = rest.length
-      let start = budget > 0 ? text.indexOf(rest, at) : -1
+      let start = budget > 0 ? find(length, text.length) : -1
       while (start < 0 && length > 1 && budget > 0) {
-        budget -= text.length - at
+        budget -= latest[done + length - 1]! + 1 - low
         length = Math.min(length >> 1, 32)
-        start = text.indexOf(rest.slice(0, length), at)
+        start = find(length, text.length)
       }
       // With the budget spent only what is near is searched, and at last one character: that search goes forward only, so all of them together read the text once.
       if (start < 0) {
-        const near = text.slice(at, at + NEAR)
-        for (length = Math.min(rest.length, 32); length > 1 && start < 0; ) {
-          start = near.indexOf(rest.slice(0, length))
-          if (start < 0) length >>= 1
-          else start += at
-        }
-        if (start < 0) start = text.indexOf(rest.charAt(0), at)
+        length = Math.min(rest.length, 32)
+        while (length > 1 && (start = find(length, low + NEAR)) < 0) length >>= 1
+        if (start < 0) start = text.indexOf(rest.charAt(0), low)
       }
-      if (start < 0) return undefined
-      while (length < rest.length && text.charAt(start + length) === rest.charAt(length)) length++
-      if (start > at) spans.push({ start: at, end: start, marks })
-      else if (marks.length > 0) return undefined
+      while (length < rest.length && start + length <= latest[done + length]! && text.charAt(start + length) === rest.charAt(length)) length++
+      if (start > at || marks.length > 0) spans.push({ start: at, end: start, marks })
       marks = []
       at = start + length
+      done += length
       rest = rest.slice(length)
     }
   }
-  if (at < text.length) spans.push({ start: at, end: text.length, marks })
-  else if (marks.length > 0) return undefined
+  if (at < text.length || marks.length > 0) spans.push({ start: at, end: text.length, marks })
   return spans
 }
 
@@ -1842,7 +1863,7 @@ function beforeCutLink(text: string, start: number, end: number): number {
 
 /**
  * `text` with everything hidden that `first` or `second`, two redactions of it, hides. A stretch that both have keeps the marks of `first`, unless `second` has more; marks that only `second` has are counted into `hits`.
- * When a piece of one stands nowhere, and in a text that held a mark before, it is `first`. Nothing shows that either of them hides, but for the start of a link code (beforeCutLink).
+ * When one of them is no redaction of `text` (see stretchesOf), and in a text that held a mark before, it is `first`. Nothing shows that either of them hides, but for the start of a link code (beforeCutLink).
  */
 function hideBoth(text: string, first: string, second: string, hits: Hits): string {
   if (second === text || second === first || text.search(MARK_SPLIT) >= 0) return first
