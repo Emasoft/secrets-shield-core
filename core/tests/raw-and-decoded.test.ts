@@ -349,3 +349,33 @@ describe("the second value of a string", () => {
     expect(redact(`password=${V}-x9\nC:\\${V}-x9`).text).toBe("password=[JANITOR-REDACTED:assignment]\nC:\\[JANITOR-REDACTED:assignment]")
   })
 })
+
+// Each of these fails when one condition of the code is taken out (mutations of 2026-12-24).
+describe("conditions that no other test needs", () => {
+  test("a value that ends in a dot or a dollar before a code written ^[ is a part of a name", () => {
+    for (const text of ["login(password=self.settings2.auth.^[[01;31m^[[K)", "token=ya29.$^[[33m ", "token=item2.^[[0m x"]) expect(redact(text)).toEqual({ text, hits: {} })
+  })
+  test("redactBlocks hides a value of plain text that a code cuts", () => {
+    const out = redactBlocks([{ type: "text", text: `x token=${ESC}[32m${V.slice(0, 7)}${ESC}[0m${V.slice(7)}` }])
+    expect(shows(JSON.stringify(out.content), V)).toBe(false)
+    expect(out.hits).toEqual({ assignment: 1 })
+  })
+  test("the end of a link in a document three or four deep", () => {
+    for (const depth of [1, 2, 3, 4]) for (const text of [`password=${ESC}]8;;u\x07${V}`, `password=\\u001b]8;;u\\u0007${V}`]) expect([depth, text, shows(redact(nest(text, depth)).text, V)]).toEqual([depth, text, false])
+  })
+  test("a key block over three members does not make redactText throw", () => {
+    const [begin, end] = [["-----BEGIN", "PRIVATE KEY-----"].join(" "), ["-----END", "PRIVATE KEY-----"].join(" ")]
+    const text = JSON.stringify({ a: begin, b: `${ESC}[0m${V.repeat(4)}`, c: end, d: `password=${W}${ESC}[0m x` })
+    for (const out of [redactText(text).text, JSON.stringify(redactBlocks([{ type: "text", text }])), JSON.stringify(redactDeep([text]))]) expect(shows(out, V, W)).toBe(false)
+  })
+  test("letters written as \\u00e9 in an inner document do not move the end of a string", () => {
+    // redact reads the raw line only, so no reading of the decoded string makes up for a wrong bound.
+    const line = JSON.stringify({ a: "x", b: JSON.stringify({ c: "\u00e9".repeat(9), d: `curl -u me:${V}`, n: 1 }) }).replaceAll("\u00e9", "\\u00e9")
+    const out = JSON.parse(redact(line).text) as { b: string }
+    expect(JSON.parse(out.b)).toEqual({ c: "\u00e9".repeat(9), d: "curl -u me:[JANITOR-REDACTED:assignment]", n: 1 })
+  })
+  test("a line of JSON is not read for tool passwords as one text", () => {
+    const line = JSON.stringify({ password: "password=", b: `${V}curl -u me:${ESC}[31mcurl -u me:${ESC}(Bpassword=`, e: " x  " })
+    expect((JSON.parse(redactText(line).text) as { b: string }).b).toContain(`curl -u me:${ESC}(B`)
+  })
+})
