@@ -684,7 +684,7 @@ Test: KNOWN MISS unquoted-value-under-6-characters: an unquoted value under 6 ch
 
 ## result-word-under-a-secret-name
 
-Reason: (c) a bound kept for a reason named in the entry: the report of secrets-shield-core#25; test scripts and schemas write such a word behind the name of a secret (`c ? "PASS" : "FAIL"`), and a closed list of them (PLAIN_WORD in core/patterns.ts) is no secret.
+Reason: (c) a bound kept for a reason named in the entry: the report of secrets-shield-core#25; test scripts and schemas write such a word behind the name of a secret (the two results of a condition, the type of a member), and a closed list of them (PLAIN_WORD in core/patterns.ts) is no secret.
 Shape: Through every entry point: a value that is, whole and in one case, one of the words of PLAIN_WORD (fail, failed, pass, passed, skip, skipped, ok, error in lower or upper case; string, number, boolean, integer, object, array in lower case) under the name of a secret, quoted or not. v0.4.0 hid the quoted ones of three letters or more.
 Hidden instead: Any other quoted word there, also behind a question mark; one of the words of three letters or more as a tool password (`sshpass -p`) or a cookie value, in a connection string and between XML tags.
 Card: TRDD-ZY42VOQ1

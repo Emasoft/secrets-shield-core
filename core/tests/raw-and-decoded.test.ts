@@ -261,7 +261,7 @@ describe("the raw reading of redactJsonLine", () => {
     const body = V.repeat(4)
     expect(JSON.parse(redactJsonLine(JSON.stringify({ a: `${begin}\n${body}${ESC}[0m`, b: "x" })).text)).toHaveProperty("b")
     expect(shows(redactText(JSON.stringify([begin, `${ESC}[0m${body}`, end, "x"])).text, V)).toBe(false)
-    redactText(`{"u":"a\\nhttps://bob:Ab${ESC}[0mcd7xK9@h.example/x"}`)
+    redactText(`{"u":"a\\nhttps://bob:${V.slice(0, 5)}${ESC}[0m${V.slice(5)}@h.example/x"}`)
   })
   test("redactBlocks: a short password behind a written line end", () => {
     const text = '{"out":"x\\npassword=' + V.slice(0, 7) + '"}'
