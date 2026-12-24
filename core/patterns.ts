@@ -1401,7 +1401,7 @@ const LONGEST_EXPRESSION = 300
 
 /**
  * Hides the strings of DEFAULT_VALUE behind the name of a secret.
- * WHY only a value with a digit, and with letters of both cases or 16 characters, that is no name (`base64` and `sha256` have a digit too), though the same word right behind the `=` is hidden: in 814 such places of real source trees nearly every string was the name of a variable, or a word such as `auto`, `dummy` or `openrouter`.
+ * WHY only a value with a digit, and with letters of both cases or 16 characters, that is no name (`base64` and `sha256` have a digit too), though the same word right behind the `=` is hidden: of 160 strings right behind an operator in a sample of real source trees 3 had a digit; the others were placeholders (`change-me`), results (`present`), names of variables and short words.
  */
 function redactDefaults(text: string, hits: Hits, found: Map<string, string>): string {
   if (!/\|\||\?|\bor\b|\belse\b/.test(text)) return text
