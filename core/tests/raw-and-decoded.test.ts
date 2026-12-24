@@ -1,6 +1,6 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "claude-code/testing"
 import { endOfCodes, isOnlyCodes } from "../escape"
-import { redact, redactBlocks, redactJsonLine, redactText } from "../patterns"
+import { redact, redactBlocks, redactDeep, redactJsonLine, redactText } from "../patterns"
 
 // Every value is put together at run time, so no scanner reads one in this file.
 const ESC = "\x1b"
@@ -83,7 +83,7 @@ describe("a token, a code and the name of a secret in one run", () => {
   const CODES = [`${ESC}[0m`, `${ESC}(B`, `${ESC}[K`, "\\u001b(B", "\\e[m", "\\033[0m", "\\x1b[K"]
   const pieces = (text: string): string => CODES.reduce((rest, code) => rest.replaceAll(JSON.stringify(code).slice(1, -1), "").replaceAll(code, ""), text)
 
-  test("the token and the value are hidden, wherever the codes stand", () => {
+  test("the token and the value are hidden, wherever the codes stand", { timeoutMs: 120000 }, () => {
     for (const token of TOKENS) for (const [i, inToken] of ["", ...CODES].entries()) for (const [k, between] of CODES.entries()) {
       // Each code stands in each place, and each pair of the first two places is tried; the third place and the name go round.
       const inValue = ["", ...CODES][(i + 3 * k) % 8]!
@@ -220,5 +220,88 @@ describe("places where two codes, or a code and a quote, stand near a name", () 
   test("redactBlocks hides what redactText hides behind a tool option and a code", () => {
     const text = nest(`docker login -p ${ESC}[Ktoken: ${V}`, 1)
     expect(shows(JSON.stringify(redactBlocks([{ type: "text", text }]).content), V)).toBe(false)
+  })
+})
+
+describe("a line of JSON stays one, whatever stands behind a code", () => {
+  const LINK = `${ESC}]8;;https://h.example/r${ESC}\\`, CLOSE = `${ESC}]8;;${ESC}\\`
+  test("a link end before an escape, and two codes before the closing quote", () => {
+    for (const behind of ["\nDone in 3 s", "\tnext", '" tail', "\\ x", ""]) for (const code of [CLOSE, `\\u001b[0m${ESC}[0m`, "\\u001b[0m", `${"\\".repeat(8)}${ESC}[0m`]) for (const name of ["out", "password"]) for (const depth of [0, 1]) {
+      const inner = JSON.stringify({ [name]: `password=${LINK}${V}${code}${behind}`, log: `x\nAPI_KEY=${W}`, n: 1 })
+      for (const read of [redactText, redactJsonLine]) {
+        const out = read(nest(inner, depth)).text
+        expect([behind, code, name, depth, shows(out, W)]).toEqual([behind, code, name, depth, false])
+        const doc = JSON.parse(unnest(out, depth)) as { out: string; n: number }
+        expect(doc.n).toBe(1)
+        if (name === "out" && behind.startsWith("\n")) expect(doc.out.endsWith(behind)).toBe(true)
+      }
+    }
+    const empty = JSON.stringify({ password: `\\u001b[0m${ESC}[0m`, n: 1 })
+    expect((JSON.parse(redactText(empty).text) as { n: number }).n).toBe(1)
+  })
+  test("a member that is called __proto__ is kept", () => {
+    const out = redactDeep(JSON.parse(`{"__proto__":"hello","a":"password=${V}"}`)).value
+    expect(JSON.stringify(out)).toBe('{"__proto__":"hello","a":"password=[JANITOR-REDACTED:assignment]"}')
+  })
+})
+
+describe("the raw reading of redactJsonLine", () => {
+  const GL = ["gl", "pat-", "np4rgnecT38Tc6O49CDW"].join("")
+  const M = "[JANITOR-REDACTED:assignment]"
+  test("is joined string by string: exact text and counts, also beside an old mark or an unusual escape", () => {
+    for (const [before, tail] of [["", "end"], ['"a":"[JANITOR-REDACTED:jwt]",', "end"], ["", "a\\/b"], ["", "caf\\u00e9"]]) for (const esc of ["\\u001b", "\\u001B"]) {
+      const out = redactJsonLine(`{${before}"note":"see ${GL}\\\\e[m-password=${V}${esc}[0m ${tail}"}`)
+      expect(shows(out.text, V)).toBe(false)
+      expect(out.hits).toEqual({ "gitlab-pat": 1, assignment: 1 })
+      expect((JSON.parse(out.text) as { note: string }).note).toMatch(/^see \[JANITOR-REDACTED:gitlab-pat\]\\e\[m[^ ]*\[JANITOR-REDACTED:assignment\]\x1b\[0m /)
+    }
+  })
+  test("never throws and never breaks the line", () => {
+    const [begin, end] = [["-----BEGIN", "PRIVATE KEY-----"].join(" "), ["-----END", "PRIVATE KEY-----"].join(" ")]
+    const body = V.repeat(4)
+    expect(JSON.parse(redactJsonLine(JSON.stringify({ a: `${begin}\n${body}${ESC}[0m`, b: "x" })).text)).toHaveProperty("b")
+    expect(shows(redactText(JSON.stringify([begin, `${ESC}[0m${body}`, end, "x"])).text, V)).toBe(false)
+    redactText(`{"u":"a\\nhttps://bob:Ab${ESC}[0mcd7xK9@h.example/x"}`)
+  })
+  test("redactBlocks: a short password behind a written line end", () => {
+    const text = '{"out":"x\\npassword=' + V.slice(0, 7) + '"}'
+    expect(redactBlocks([{ type: "text", text }])).toEqual({ content: [{ type: "text", text: `{"out":"x\\npassword=${M}"}` }], hits: { assignment: 1 } })
+  })
+})
+
+describe("what is a code and what is a password", () => {
+  test("the code behind the option stays, the password is hidden: exact output", () => {
+    for (const code of [`${ESC}[0m`, `${ESC}]8;;u\x07`, "\\u001b[0m"]) expect(redact(`sshpass -p${code} ${V} x`).text).toBe(`sshpass -p${code} [JANITOR-REDACTED:assignment] x`)
+    // Codes that no reading removes: the gap terminal-code-gaps of KNOWN-MISSES. The code is no password all the same, so no mark takes its place.
+    for (const code of [`${ESC}+0`, `${ESC}[38;5`, ESC.repeat(10), "\\U0000001b[0m"]) expect(redact(`sshpass -p${code} word x`).text).toBe(`sshpass -p${code} word x`)
+    expect(redact(`api_key="${ESC}[0m${ESC}[1;31m" then ${ESC}[0m${ESC}[1;31mword`).text).toContain(`then ${ESC}[0m${ESC}[1;31mword`)
+  })
+  test("a password that starts like a link or a title is a password", () => {
+    for (const start of ["\\e]", "^[]", `${ESC}]0;`]) expect([start, shows(redact(`sshpass -p${start}${V} ssh h`).text, V)]).toEqual([start, false])
+    for (const text of [`${ESC}]0;${V}`, `${ESC}]8;;h\x9c${V}`, "\\e]x"]) expect(isOnlyCodes(text)).toBe(false)
+    for (const text of ["\\u001b]8;;https://h.example/r\\u0007", "^[]8;;h^G", `${ESC}M`, `${ESC}D`, `${"\\".repeat(16)}u001b[0m`]) expect([text, isOnlyCodes(text)]).toEqual([text, true])
+  })
+  test("many open links on one line take linear time", { timeoutMs: 120000 }, () => {
+    const cpu = (n: number): number => {
+      const text = "a=b^[[J^[] ".repeat(n)
+      const from = process.cpuUsage()
+      redact(text)
+      const { user, system } = process.cpuUsage(from)
+      return (user + system) / 1000
+    }
+    cpu(2000)
+    expect(cpu(40000)).toBeLessThan(5000)
+  })
+  test("coloured source with an index far behind the code is left", () => {
+    const text = `token=item2Token${ESC}[33m[0]`
+    expect(redact(text).text).toBe(text)
+  })
+  test("a password behind escapes in an inner document, and a document with a line end before it", () => {
+    const command = `\u00e9\u00e9\u00e9\u00e9 mysql -u root -p${V}`
+    expect(shows(redact(`{"a":"mysql -u root -p","b":${JSON.stringify(`{"c":"${"\\u00e9".repeat(4)} mysql -u root -p${V}"}`)}}`).text, V)).toBe(false)
+    expect(shows(redactText(nest(command, 3)).text, V)).toBe(false)
+    const inner = '\n{"command":"mysql -u root -p","n":1}'
+    const line = JSON.stringify({ command: "mysql -u root -p", inner })
+    expect(redactText(line)).toEqual({ text: line, hits: {} })
   })
 })

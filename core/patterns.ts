@@ -247,13 +247,14 @@ const PAGE_NAME = /(^|_)(page|next|prev|previous)(_page)?_?token(_|$)|(^|_)(curs
 const PAGE_TOKEN_NAME = /(?:^|_)(?:page|next|prev|previous|next_page|prev_page|previous_page|continuation)_?token$/
 
 /**
- * Whether `value` is a paging position: the name says so and the value is base64 of plain text, such as `{"offset":100}` (secrets-shield-core#24). WHY not by the name alone: a rotated credential can be called NEXT_TOKEN.
- * WHY 16 characters: 12 random bytes are all printable once in about 146,000 values, and each further character makes it rarer.
+ * Whether `value` is a paging position: the name is one of a page token and the value is base64 of a JSON object, such as `{"offset":100}`, in which these rules find nothing (secrets-shield-core#24).
+ * WHY not by the name alone: a rotated credential can be called NEXT_TOKEN. WHY no colon between two words: `<user>:<password>` is written in base64 too.
  */
 function isPagePosition(name: string, value: string): boolean {
-  if (!/^[A-Za-z0-9+/_-]{16,}={0,2}$/.test(value) || !PAGE_TOKEN_NAME.test(snakeName(name))) return false
+  if (!/^[A-Za-z0-9+/_-]{16,2000}={0,2}$/.test(value) || !PAGE_TOKEN_NAME.test(snakeName(name))) return false
   try {
-    return /^[\x20-\x7e]+$/.test(atob(value.replace(/=+$/, "").replace(/-/g, "+").replace(/_/g, "/")))
+    const text = atob(value.replace(/=+$/, "").replace(/-/g, "+").replace(/_/g, "/"))
+    return /^\{[\x20-\x7e]*\}$/.test(text) && !/\w:\w/.test(text) && isJsonDocument(text) && countOf(redactJsonLine(text).hits) === 0
   } catch {
     return false
   }
@@ -662,15 +663,13 @@ function redactOverBoundJson(text: string, hits: Hits, found: Map<string, string
  * WHY: the quote that ends a value can open the next key (`"api_key": "sshpass -p <v>"password": "<w>"`, a line that lost a comma or a piece), and a pair that took it left <w> visible. WHY not only that quote: in
  * `"a": "x "<v>":"token": "<w>"` it opens the pair `"<v>":"token"`, which stays, and has the key of <w> as its value. The same retry as in redactOverBoundJson, and linear for the same reason: a value ends at the next bare quote.
  */
-// The `?` of a conditional: on the line of the pair, behind a blank or a closing bracket. WHY not any `?`: a sentence or a comment that ends in one can stand before a pair (`which one? "<name>": "<v>"`).
-const CHOICE = /[ \t)\]]\?[ \t]{0,8}\\*$/
-function replacePairs(text: string, re: RegExp, hide: (match: string, esc: string, name: string, sep: string, value: string, end: string, isChoice: boolean) => string): string {
+function replacePairs(text: string, re: RegExp, hide: (match: string, esc: string, name: string, sep: string, value: string, end: string) => string): string {
   let out = ""
   let last = 0
   re.lastIndex = 0
   for (let m = re.exec(text); m !== null; m = re.exec(text)) {
     const end = m[5] ?? ""
-    const shown = hide(m[0], m[1] ?? "", m[2] ?? "", m[3] ?? "", m[4] ?? "", end, CHOICE.test(text.slice(Math.max(0, m.index - 24), m.index)))
+    const shown = hide(m[0], m[1] ?? "", m[2] ?? "", m[3] ?? "", m[4] ?? "", end)
     if (shown === m[0]) {
       re.lastIndex = m.index + 1
       continue
@@ -710,11 +709,10 @@ function redactAssignments(text: string, hits: Hits, found: Map<string, string>)
     if (propagates(secret)) found.set(secret, "assignment")
     return `${lead}${name}${sep}${quote}${isOpen ? opened : ""}${mark("assignment")}${quote}${tail}`
   })
-  // `isChoice`: a `?` stands before the pair, so it is the two values of `c ? "TOKEN" : "<v>"` and no name says that <v> is a secret (secrets-shield-core#25). Its value is judged as an unquoted one, by its shape.
-  const hideJsonPair = (match: string, esc: string, name: string, sep: string, value: string, end: string, isChoice: boolean): string => {
+  const hideJsonPair = (match: string, esc: string, name: string, sep: string, value: string, end: string): string => {
     // A value that never closed (it ran to the end of the line) is judged as unquoted: without its closing quote
     // nothing says where it ends, so a short word such as `"password": "notasecret` is not hidden.
-    if (!isSecretName(name) || !looksSecret(value, end.endsWith('"') && !isChoice) || isPagePosition(name, value)) return match
+    if (!isSecretName(name) || !looksSecret(value, end.endsWith('"')) || isPagePosition(name, value)) return match
     // WHY: the same STRONG_NAME gate as the line pass above (TRDD-Q6LPJTPO).
     if (isStrongName(name) && !strongValue(value)) return match
     hits.assignment = (hits.assignment ?? 0) + 1
@@ -723,8 +721,8 @@ function redactAssignments(text: string, hits: Hits, found: Map<string, string>)
     return `${esc}"${name}${esc}"${sep}${esc}"${mark('assignment')}${end}`
   }
   // JSON_ESCAPED matches from the opening quote, so the backslash run in front of the pair is outside the match and is not written again (TRDD-U5O72MGA).
-  const hideEscapedPair = (match: string, esc: string, name: string, sep: string, value: string, end: string, isChoice: boolean): string => {
-    const hidden = hideJsonPair(match, esc, name, sep, value, end, isChoice)
+  const hideEscapedPair = (match: string, esc: string, name: string, sep: string, value: string, end: string): string => {
+    const hidden = hideJsonPair(match, esc, name, sep, value, end)
     return hidden === match ? match : hidden.slice(esc.length)
   }
   // WHY three statements and not a loop over the two patterns: the over-bound pass must run between them, and BEFORE JSON_PLAIN. With its
@@ -1519,8 +1517,13 @@ function prepareKnown(found: Map<string, string>): Known {
 // Copies are not counted in `hits`: they are the same secret, already counted once.
 function hideKnown(text: string, found: Map<string, string>): string {
   if (found.size === 0) return text
-  return hideKnownWith(text, prepareKnown(found))
+  // WHY kept: a walk calls this once per string with the same values, and preparing them each time made the time grow with strings times values. Values are only added, so the count tells whether there is a new one.
+  // WHY a WeakMap: the prepared values are raw secrets, and they must not outlive the call that found them.
+  let ready = preparedFor.get(found)
+  if (ready?.size !== found.size) preparedFor.set(found, (ready = { size: found.size, known: prepareKnown(found) }))
+  return hideKnownWith(text, ready.known)
 }
+const preparedFor = new WeakMap<Map<string, string>, { size: number; known: Known }>()
 
 function hideKnownWith(text: string, known: Known): string {
   if (known.values.length === 0) return text
@@ -1782,7 +1785,7 @@ function stretchesOf(text: string, shown: string): Span[] | undefined {
 
 /**
  * `text` with everything hidden that `first` or `second`, two redactions of it, hides. A stretch that both have keeps the marks of `first`, unless `second` has more; marks that only `second` has are counted into `hits`.
- * It never shows more than either of them: when the places of one are not certain, and in a text that held a mark before, it is `first`.
+ * When the places of one are not certain, and in a text that held a mark before, it is `first`.
  */
 function hideBoth(text: string, first: string, second: string, hits: Hits): string {
   if (second === text || second === first || text.search(MARK_SPLIT) >= 0) return first
@@ -1814,6 +1817,27 @@ function hideBoth(text: string, first: string, second: string, hits: Hits): stri
   return parts.join("") + text.slice(done)
 }
 
+/**
+ * hideBoth for each string of the JSON `doc` on its own. WHY not over the whole text: a changed string is written again with other escapes than it had (`\\/`, `\\u00e9`), so the places were lost, and one mark
+ * from an earlier redaction anywhere in the line left the whole line to `first`.
+ */
+function hideBothStrings(doc: string, first: string, second: string, hits: Hits): string {
+  if (second === doc || second === first || !isJsonDocument(second)) return first
+  const [own, one, other] = [stringSpans(doc), stringSpans(first), stringSpans(second)]
+  if (one.length !== own.length || other.length !== own.length) return first
+  const decode = (text: string, [start, end]: [number, number]): string => JSON.parse(text.slice(start, end)) as string
+  let out = ""
+  let last = 0
+  for (const [i, span] of one.entries()) {
+    const now = decode(first, span)
+    const next = hideBoth(decode(doc, own[i]!), now, decode(second, other[i]!), hits)
+    if (next === now) continue
+    out += first.slice(last, span[0]) + JSON.stringify(next)
+    last = span[1]
+  }
+  return out + first.slice(last)
+}
+
 export function countOf(hits: Hits): number {
   return Object.values(hits).reduce((sum, n) => sum + n, 0)
 }
@@ -1831,9 +1855,8 @@ export const mapStrings = (value: unknown, f: (text: string, key?: string) => st
     if (typeof node === 'string') return f(node, key)
     if (depth > 12 || node === null || typeof node !== 'object') return node
     if (Array.isArray(node)) return node.map(item => walk(item, depth + 1, key))
-    const out: Record<string, unknown> = {}
-    for (const [name, item] of Object.entries(node)) out[name] = walk(item, depth + 1, name)
-    return out
+    // WHY fromEntries: an assignment to `__proto__` sets the prototype, and the member was lost.
+    return Object.fromEntries(Object.entries(node).map(([name, item]) => [name, walk(item, depth + 1, name)]))
   }
   return walk(value, 0)
 }
@@ -2060,7 +2083,7 @@ export function redactJsonLine(line: string): { text: string; hits: Hits } {
   // WHY the raw line too, as it was, when it holds a code: a token rule takes the name behind a token and a code (`glpat-<token>\\\\e[m-password=<v>`), and in the raw line the name stands apart from the token.
   if (hasTerminalCode(line)) {
     const more: Hits = {}
-    const both = hideBoth(line, out, redactInto(line, {}, new Map(found), true), more)
+    const both = hideBothStrings(line, out, redactInto(line, {}, new Map(found), true), more)
     if (!Object.is(both, out) && isJsonDocument(both)) {
       out = both
       addHits(hits, more)
