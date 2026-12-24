@@ -1775,6 +1775,7 @@ function newSpans(before: string, after: string): Span[] {
 }
 // How many times the length of a text the searches for places in it can read in vain.
 const SEARCHES_IN_VAIN = 200
+const NEAR = 2048
 const CODE_SPLIT = new RegExp("(" + TERMINAL_CODE.source + ")")
 /**
  * The stretches of `text` that are hidden in `shown`, a redaction of it, each with the marks that stand for it, or undefined when a piece that stayed has no place. `text` without them is what `shown` shows, always.
@@ -1792,14 +1793,24 @@ function stretchesOf(text: string, shown: string): Span[] | undefined {
       continue
     }
     // WHY in parts when it does not stand there whole: a character of a hidden value can go from the middle of a piece (`<v>ESC];;BEL,` is one word of the shell without its code). Without that the reading with it was dropped,
-    // and what only that one hides stayed visible. Any places will do: what stays is what both readings show, so it is never more than either shows. WHY a budget: a search that finds nothing reads the rest of the text.
+    // and what only that one hides stayed visible. Any places will do: what stays is what both readings show, so it is never more than either shows. WHY a budget: a search that finds nothing reads the rest of the text. WHY not to give up behind it: 500 such places in one string showed all 500 secrets.
     for (let rest = part; rest !== ""; ) {
       let length = rest.length
-      let start = text.indexOf(rest, at)
+      let start = budget > 0 ? text.indexOf(rest, at) : -1
       while (start < 0 && length > 1 && budget > 0) {
         budget -= text.length - at
         length = Math.min(length >> 1, 32)
         start = text.indexOf(rest.slice(0, length), at)
+      }
+      // With the budget spent only what is near is searched, and at last one character: that search goes forward only, so all of them together read the text once.
+      if (start < 0) {
+        const near = text.slice(at, at + NEAR)
+        for (length = Math.min(rest.length, 32); length > 1 && start < 0; ) {
+          start = near.indexOf(rest.slice(0, length))
+          if (start < 0) length >>= 1
+          else start += at
+        }
+        if (start < 0) start = text.indexOf(rest.charAt(0), at)
       }
       if (start < 0) return undefined
       while (length < rest.length && text.charAt(start + length) === rest.charAt(length)) length++
@@ -1831,7 +1842,7 @@ function beforeCutLink(text: string, start: number, end: number): number {
 
 /**
  * `text` with everything hidden that `first` or `second`, two redactions of it, hides. A stretch that both have keeps the marks of `first`, unless `second` has more; marks that only `second` has are counted into `hits`.
- * When the places of one are not certain, and in a text that held a mark before, it is `first`.
+ * When a piece of one stands nowhere, and in a text that held a mark before, it is `first`. Nothing shows that either of them hides, but for the start of a link code (beforeCutLink).
  */
 function hideBoth(text: string, first: string, second: string, hits: Hits): string {
   if (second === text || second === first || text.search(MARK_SPLIT) >= 0) return first

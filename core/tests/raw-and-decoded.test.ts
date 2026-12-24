@@ -400,6 +400,20 @@ describe("conditions that no other test needs", () => {
       expect(out.split("middle").length).toBe(text.split("middle").length)
     }
   })
+  test("a thousand such places in one string, in linear time, with every line between them kept", { timeoutMs: 120000 }, () => {
+    const make = (n: number): string => Array.from({ length: n }, (_, i) => `line <${i}> of the log\nsshpass -pEY${i}${ESC}];;\x07, ${ESC}(BCookie:session=${V}${i}${ESC}[J${W}${i}x`).join("\n")
+    const cpu = (n: number): number => {
+      const line = nest(make(n), 1)
+      const from = process.cpuUsage()
+      const out = unnest(redactText(line).text, 1)
+      const { user, system } = process.cpuUsage(from)
+      expect([n, shows(out, V, W)]).toEqual([n, false])
+      expect(Array.from({ length: n }, (_, i) => i).filter(i => !out.includes(`line <${i}> of the log`))).toEqual([])
+      return (user + system) / 1000
+    }
+    cpu(50)
+    expect(cpu(1000) / cpu(250)).toBeLessThan(12)
+  })
   test("a link code behind a hidden value stays whole", () => {
     for (const link of [`${ESC}]8;;\x07`, `${ESC}];;\x07`, `${ESC}]8;;https://h.example/a${ESC}\\`]) for (const [text, left] of [
       [`(password=${V}${link}) ok`, `(password=[JANITOR-REDACTED:assignment]${link}) ok`],
