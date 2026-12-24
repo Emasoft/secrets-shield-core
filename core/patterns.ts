@@ -1773,7 +1773,8 @@ function newSpans(before: string, after: string): Span[] {
   }
   return spans
 }
-const LONGEST_IN_PARTS = 20_000
+// How many times the length of a text the searches for places in it can read in vain.
+const SEARCHES_IN_VAIN = 200
 const CODE_SPLIT = new RegExp("(" + TERMINAL_CODE.source + ")")
 /**
  * The stretches of `text` that are hidden in `shown`, a redaction of it, each with the marks that stand for it, or undefined when a piece that stayed has no place. `text` without them is what `shown` shows, always.
@@ -1783,6 +1784,7 @@ function stretchesOf(text: string, shown: string): Span[] | undefined {
   const spans: Span[] = []
   let marks: string[] = []
   let at = 0
+  let budget = SEARCHES_IN_VAIN * text.length
   const parts = shown.split(MARK_SPLIT).flatMap((part, i) => (i % 2 === 1 ? [{ part, isMark: true }] : part.split(CODE_SPLIT).filter(piece => piece !== "").map(piece => ({ part: piece, isMark: false }))))
   for (const { part, isMark } of parts) {
     if (isMark) {
@@ -1790,11 +1792,15 @@ function stretchesOf(text: string, shown: string): Span[] | undefined {
       continue
     }
     // WHY in parts when it does not stand there whole: a character of a hidden value can go from the middle of a piece (`<v>ESC];;BEL,` is one word of the shell without its code). Without that the reading with it was dropped,
-    // and what only that one hides stayed visible. Any places will do: what stays is what both readings show, so it is never more than either shows. WHY a bound: each part can cost a search of the whole text.
+    // and what only that one hides stayed visible. Any places will do: what stays is what both readings show, so it is never more than either shows. WHY a budget: a search that finds nothing reads the rest of the text.
     for (let rest = part; rest !== ""; ) {
       let length = rest.length
       let start = text.indexOf(rest, at)
-      while (start < 0 && length > 1 && text.length <= LONGEST_IN_PARTS) start = text.indexOf(rest.slice(0, (length = length >> 1)), at)
+      while (start < 0 && length > 1 && budget > 0) {
+        budget -= text.length - at
+        length = Math.min(length >> 1, 32)
+        start = text.indexOf(rest.slice(0, length), at)
+      }
       if (start < 0) return undefined
       while (length < rest.length && text.charAt(start + length) === rest.charAt(length)) length++
       if (start > at) spans.push({ start: at, end: start, marks })
@@ -1807,6 +1813,20 @@ function stretchesOf(text: string, shown: string): Span[] | undefined {
   if (at < text.length) spans.push({ start: at, end: text.length, marks })
   else if (marks.length > 0) return undefined
   return spans
+}
+
+// The start of a link code: its escape byte, real or written, the bracket and the number.
+const LINK_START = /(?:\x1b|\\{1,16}(?:[uU]001[bB]|x1[bB]|033|e))(?:\][0-9]{0,4})?$/
+/**
+ * Where the stretch from `start` to `end` ends when it took the start of a link code with it: before that code. WHY: a value without quotes ends at the `;` of the code. Its escape byte went with the value, and a terminal printed
+ * the rest as text (`]8;;`). Only the start of a code is shown again, never what stands before it.
+ */
+function beforeCutLink(text: string, start: number, end: number): number {
+  const cut = LINK_START.exec(text.slice(Math.max(start, end - 32), end))
+  if (cut === null) return end
+  const code = Math.max(start, end - 32) + cut.index
+  CODE_AT.lastIndex = code
+  return code > start && CODE_AT.test(text) && CODE_AT.lastIndex > end && text.slice(code, CODE_AT.lastIndex).includes("]") ? code : end
 }
 
 /**
@@ -1838,7 +1858,7 @@ function hideBoth(text: string, first: string, second: string, hits: Hits): stri
       }
     }
     parts.push(text.slice(done, group.start), ...(isMore ? group.other : group.own))
-    done = group.end
+    done = beforeCutLink(text, group.start, group.end)
   }
   return parts.join("") + text.slice(done)
 }

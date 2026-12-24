@@ -391,6 +391,21 @@ describe("conditions that no other test needs", () => {
       expect(unnest(out, depth)).toContain("Cookie:session=[JANITOR-REDACTED:assignment]")
     }
   })
+  test("also in a string of 200,000 characters, and many times in one, with the text between kept", { timeoutMs: 120000 }, () => {
+    const one = `sshpass -pEY${ESC}];;\x07, ${ESC}(BCookie:session=${V}${ESC}[J${W}`
+    for (const text of [`${"word ".repeat(40000)}${one}`, `${one}${" word".repeat(40000)}`, `${one}\nmiddle\n`.repeat(12)]) {
+      const out = unnest(redactText(nest(text, 1)).text, 1)
+      expect(shows(out, V, W)).toBe(false)
+      expect(out.split("word").length).toBe(text.split("word").length)
+      expect(out.split("middle").length).toBe(text.split("middle").length)
+    }
+  })
+  test("a link code behind a hidden value stays whole", () => {
+    for (const link of [`${ESC}]8;;\x07`, `${ESC}];;\x07`, `${ESC}]8;;https://h.example/a${ESC}\\`]) for (const [text, left] of [
+      [`(password=${V}${link}) ok`, `(password=[JANITOR-REDACTED:assignment]${link}) ok`],
+      [`${ESC}[1msee token=${V}${link}${ESC}[0m) ok`, `${ESC}[1msee token=[JANITOR-REDACTED:assignment]${link}${ESC}[0m) ok`],
+    ] as const) expect(unnest(redactText(nest(text, 1)).text, 1)).toBe(left)
+  })
   test("a token keeps the kind of its own rule when both readings hide it", () => {
     const line = JSON.stringify({ password: `${AWS}${ESC}[0m`, b: "x" })
     expect(redactText(line).hits).toEqual({ "aws-access-key": 1 })
