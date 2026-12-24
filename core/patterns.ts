@@ -1393,6 +1393,34 @@ function hideGluedKeys(text: string, hits: Hits, found: Map<string, string>): st
   })
 }
 
+// The name of an assignment, and behind an operator in its expression a string in quotes (also written `\\"`): `password = env.PW || "<v>"`, `??`, `or`, `else`, and both strings of `c ? "<a>" : "<b>"` (secrets-shield-core#26).
+const ASSIGNED_NAME = /(?<![\w.$-])([A-Za-z_][\w.-]*)["']?[ \t]*(?:=(?![=>~])|:(?![:=]))/g
+const DEFAULT_VALUE = /(\|\||\?\?|\bor\b|\belse\b|\?|:)[ \t]*\\*(["'`])([^"'`\\\s]{6,200})\\*\2/g
+// How far the expression is read. It ends sooner at a line end, `;`, `,`, `{` or `}`.
+const LONGEST_EXPRESSION = 300
+
+/**
+ * Hides the strings of DEFAULT_VALUE behind the name of a secret.
+ * WHY only a value with a digit, and with letters of both cases or 16 characters, that is no name (`base64` and `sha256` have a digit too), though the same word right behind the `=` is hidden: in 814 such places of real source trees nearly every string was the name of a variable, or a word such as `auto`, `dummy` or `openrouter`.
+ */
+function redactDefaults(text: string, hits: Hits, found: Map<string, string>): string {
+  if (!/\|\||\?|\bor\b|\belse\b/.test(text)) return text
+  const spans: Array<[number, number]> = []
+  for (const name of text.matchAll(ASSIGNED_NAME)) {
+    if (!isSecretName(name[1]!) || isStrongName(name[1]!)) continue
+    const from = name.index + name[0].length
+    const expression = /^[^\r\n;,{}]*/.exec(text.slice(from, from + LONGEST_EXPRESSION))![0]
+    for (const m of expression.matchAll(DEFAULT_VALUE)) {
+      const value = m[3]!
+      if (m[1] === ":" && !expression.slice(0, m.index).includes("?")) continue
+      if (!/\d/.test(value) || !((/[a-z]/.test(value) && /[A-Z]/.test(value)) || value.length >= 16) || /^[A-Z][A-Z0-9_]*$/.test(value) || !looksSecret(value, false) || isPagePosition(name[1]!, value)) continue
+      const start = from + m.index + m[0].indexOf(value, m[1]!.length)
+      spans.push([start, start + value.length])
+    }
+  }
+  return spans.length === 0 ? text : hideSpans(text, mergeSpans(spans), hits, found)
+}
+
 /** Every rule and pass over `text`, counting into `hits` and recording each hidden value that propagates() accepts in `found`. `isWalked`: the text is a JSON document whose strings went through this function one by one. */
 function redactInto(text: string, hits: Hits, found: Map<string, string>, isWalked = false, hasTools = true): string {
   // Not in the reading of v0.4.0, which had no rule for glued keys.
@@ -1404,7 +1432,7 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>, isWalk
   out = redactAssignments(out, hits, found)
   out = redactConnectionStrings(out, hits, found)
   // After the line, JSON and connection-string passes, so what they hid stays theirs and their context checks read the text as before (janitor#443).
-  if (hasTools) out = redactCallValues(out, hits, found)
+  if (hasTools) out = redactDefaults(redactCallValues(out, hits, found), hits, found)
   // WHY before the mid-line pass: that pass ends an unquoted value at `&`, `,` or `#`, and a value that then holds a marker is not read again, so the rest of a cookie value stayed visible.
   out = redactCookieHeaders(out, hits, found)
   out = redactCurlCookies(out, hits, found)
@@ -2165,7 +2193,7 @@ function mapJsonNumbers(doc: string, depth: number, f: (number: string) => strin
     // One flat class, wider than written blanks: isJsonDocument decides. A repeated group is slow in this engine from 64K rounds on (JSON_ESCAPE_BOUND).
     const decoded: string = depth < JSON_NESTING_DEPTH && /^"[\\nrt\s]*[{[]/.test(token) ? JSON.parse(token) : ""
     const next = isJsonDocument(decoded) ? mapJsonNumbers(decoded, depth + 1, f) : decoded
-    out += next === decoded ? token : JSON.stringify(next)
+    out += Object.is(next, decoded) ? token : JSON.stringify(next)
   }
   return out + between(doc.slice(last))
 }

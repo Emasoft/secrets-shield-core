@@ -476,9 +476,12 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     check("left on a line of JSON", redactJsonLine(JSON.stringify({ c: `NEXT_TOKEN=${page} run` })).text.includes(page))
     for (const name of ["API_TOKEN", "token", "password", "CURSOR_API_KEY", "CURSOR_TOKEN", "NEXT_TOKEN_SECRET"]) check(`hidden under ${name}`, !redact(`${name}=${page}`).text.includes(page))
   })
-  test("KNOWN DEFECT TRDD-4W9L14BF value-behind-an-expression: a password behind an operator or a condition is visible, right behind the sign it is hidden", () => {
-    const value = fake(j("Rk5vPd", "3mZq8T", "cW2h"))
-    for (const lead of ["env.PW || ", "env.PW ?? ", "ok ? ", 'ok ? "a" : ']) check(`visible: ${lead}`, redact(`password = ${lead}"${value}"`).text.includes(value))
+  test("KNOWN MISS word-behind-an-expression: a password without a digit behind an operator or a condition is visible, with a digit it is hidden", () => {
+    const value = fake(j("RkvPdq", "TmZqTx", "cWph"))
+    for (const lead of ["env.PW || ", "env.PW ?? ", "ok ? ", 'ok ? "a" : ', "get(x) or "]) {
+      check(`visible: ${lead}`, redact(`password = ${lead}"${value.slice(0, 12)}"`).text.includes(value.slice(0, 12)))
+      check(`hidden: ${lead}`, !redact(`password = ${lead}"${value.slice(0, 11)}7"`).text.includes(value.slice(0, 11)))
+    }
     check("hidden behind the sign", !redact(`password = "${value}"`).text.includes(value))
   })
   test("KNOWN MISS value-before-a-glued-secret: password=<v> with a URL password or another assignment glued to it leaves <v> visible, with a space between them it is hidden", () => {
