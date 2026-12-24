@@ -50,7 +50,7 @@ describe("a terminal code where a password is read", () => {
 
 describe("a value with a code right behind it", () => {
   test("is hidden before a cursor, clear or mode code, and the code stays", () => {
-    for (const code of [`${ESC}[2J`, `${ESC}[?25h`, `${ESC}[1C`, `${ESC}[3;1H`, `${ESC}(0`]) {
+    for (const code of [`${ESC}[2J`, `${ESC}[?25h`, `${ESC}[1C`, `${ESC}[3;1H`, `${ESC}(0`, "^[[2J", "^[[0m", "^[(0"]) {
       for (const head of ["password=", "cd app; DB_PASSWORD=", "tool --password ", "x: 1, token: "]) {
         for (const [name, read] of Object.entries(readers)) {
           const out = read(`${head}${V}${code} done`)
@@ -63,7 +63,7 @@ describe("a value with a code right behind it", () => {
   })
 
   test("an index and a call are still code", () => {
-    for (const text of [`token=item${V}[0]`, `token=item${V}(x)`, `token=item${V}${ESC}[33m(x)`]) expect(redact(text).text).toBe(text)
+    for (const text of [`token=item${V}[0]`, `token=item${V}(x)`, `token=item${V}${ESC}[33m(x)`, `token=item${V}^[[33m(x)`, `token=item${V}${ESC}[2J[0]`]) expect(redact(text).text).toBe(text)
   })
 
   test("is hidden before a bracket behind a code that v0.4.0 did not know", () => {
@@ -73,6 +73,38 @@ describe("a value with a code right behind it", () => {
         expect([code, tail, shows(out.text, V)]).toEqual([code, tail, false])
       }
     }
+  })
+})
+
+// The janitor's pair check on 0.5.0-rc7: 1,446 rows where v0.4.0 hid a value and rc7 showed it.
+describe("a token, a code and the name of a secret in one run", () => {
+  const TOKENS = [["AK", "IA", "4P6KYAJ5LFN4LWST"].join(""), ["gl", "pat-", "np4rgnecT38Tc6O49CDW"].join("")]
+  const VALUE = ["gkZ", "TbWR5", "TrwAW", "vvjoCOj"].join("")
+  const CODES = [`${ESC}[0m`, `${ESC}(B`, `${ESC}[K`, "\\u001b(B", "\\e[m", "\\033[0m", "\\x1b[K"]
+  const pieces = (text: string): string => CODES.reduce((rest, code) => rest.replaceAll(JSON.stringify(code).slice(1, -1), "").replaceAll(code, ""), text)
+
+  test("the token and the value are hidden, wherever the codes stand", () => {
+    for (const token of TOKENS) for (const [i, inToken] of ["", ...CODES].entries()) for (const [k, between] of CODES.entries()) {
+      // Each code stands in each place, and each pair of the first two places is tried; the third place and the name go round.
+      const inValue = ["", ...CODES][(i + 3 * k) % 8]!
+      const name = ["password=", "--password=", "password: "][(i + k) % 3]!
+      const text = `see ${token.slice(0, 9)}${inToken}${token.slice(9)}${between}${name}${VALUE.slice(0, 8)}${inValue}${VALUE.slice(8)} end`
+      for (const [reader, out] of Object.entries({ redact: redact(text), redactText: redactText(text), redactJsonLine: redactJsonLine(nest(text, 1)), nested: redactText(nest(text, 1)) })) {
+        const left = pieces(out.text)
+        expect([reader, text, shows(left, token, VALUE)]).toEqual([reader, text, false])
+        expect(left).toMatch(/see .* end/)
+      }
+    }
+  })
+
+  test("a name behind one dash and a written character set is hidden, as v0.4.0 did", () => {
+    for (const text of [`see ${TOKENS[0]}\\u001b(B-password=${VALUE}${ESC}[0m end`, `7\\u001b(B-password=${ESC}[m${VALUE}`]) for (const read of [redact, redactText]) expect(shows(read(text).text, VALUE)).toBe(false)
+    expect(shows(redact(nest(`\n${ESC}(B-password=${ESC}[m${VALUE}`, 1)).text, VALUE)).toBe(false)
+    expect(shows(redactJsonLine(nest(`see ${TOKENS[1]}\\e[m-password=${VALUE}${ESC}[0m end`, 1)).text, VALUE)).toBe(false)
+  })
+
+  test("a code inside the name of a secret does not part it", () => {
+    for (const code of CODES) for (const name of [`db_pass${code}word=`, `API${code}_KEY=`, `aws_secret${code}_token=`]) expect([name, shows(redact(`x ${name}${VALUE} y`).text, VALUE)]).toEqual([name, false])
   })
 })
 

@@ -17,12 +17,15 @@ export const TERMINAL_CODE = new RegExp(
   ].join('|'),
   'g',
 )
+// The codes that v0.4.0 knew: written ones with one backslash only, and no written link or character set. readPastCodes reads a text without these too, so that nothing v0.4.0 hid can show.
+export const V040_CODE =
+  /\x1b\[[0-9;:]*m|\x1b\[[0-9]*K|\x1b\][^\r\n\x07\x1b\x9c]*(?:\x07|\x1b\\|\x9c)|\x1b\(B|\\(?:[uU]001[bB]|x1[bB]|033|e)\[[0-9;:]*m|\\(?:[uU]001[bB]|x1[bB]|033|e)\[[0-9]*K/g
 // WHY: the pass must see the text a reader sees, and the index map is what puts each mark back on the raw input.
-export function stripTerminalCodes(text: string): { clean: string; at: number[] } {
+export function stripTerminalCodes(text: string, codes: RegExp = TERMINAL_CODE): { clean: string; at: number[] } {
   let clean = ''
   const at: number[] = []
   let from = 0
-  for (const code of text.matchAll(TERMINAL_CODE)) {
+  for (const code of text.matchAll(codes)) {
     const start = code.index ?? 0
     for (let i = from; i < start; i++) {
       clean += text[i]

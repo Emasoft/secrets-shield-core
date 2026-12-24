@@ -446,8 +446,8 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     const line = (text: string): string => redactText(JSON.stringify({ out: text })).text
     check("shown without a code", shown(token + name + value, value))
     check("shown with codes inside both", redact(cutToken + name + cutValue).text.includes(value.slice(3)))
-    // v0.4.0 hid this one by chance: it did not read past the written form of ESC ( B, and the rest of the token was a word of its own.
-    check("shown on a line of JSON", line(cutToken + name + cutValue).includes(value.slice(3)))
+    // v0.4.0 hid this one by chance: it did not read past the written form of ESC ( B, and the rest of the token was a word of its own. The reading without the codes that v0.4.0 knew keeps it hidden.
+    check("hidden on a line of JSON", !line(cutToken + name + cutValue).includes(value.slice(3)))
     for (const between of [" ", ESC + "[31m", ESC + "(B"]) {
       check("hidden with something between them", !redact(token + between + name + cutValue).text.includes(value.slice(3)))
       check("hidden with something between them on a line of JSON", !line(cutToken + between + name + cutValue).includes(value.slice(3)))

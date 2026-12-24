@@ -6,7 +6,7 @@ import { githubTokenClassic, githubTokenFineGrained, gitlabAgentToken, gitlabCic
 import { dockerPat, npmrcAuthToken, npmToken, pypiToken, sendgridKey, xmlPassword } from './rules/dev-services'
 import { bearerBare, bearerToken, jwt, jwtWide, privateKey, sshPublicKey } from './rules/key-material'
 import { slackAppToken, slackConfigAccessToken, slackConfigRefreshToken, slackToken, slackWebhook, stripeApiKey, stripeWebhookSecret } from './rules/messaging-payments'
-import { endOfCodes, hasTerminalCode, isOnlyCodes, stripTerminalCodes, TERMINAL_CODE } from './escape'
+import { endOfCodes, hasTerminalCode, isOnlyCodes, stripTerminalCodes, TERMINAL_CODE, V040_CODE } from './escape'
 import { toolValues, type ToolValue } from './tool-contexts'
 import type { Rule } from './rules/rule'
 
@@ -904,10 +904,11 @@ function quotedAt(text: string, at: number): [number, number] | undefined {
 }
 
 const CODE_AT = new RegExp(TERMINAL_CODE.source, "y")
-/** Whether a code of TERMINAL_CODE starts at `at`. */
-function startsWithCode(text: string, at: number): boolean {
+/** Whether the escape byte, or the `^` of an escape byte as cat -v prints it, at `at` opens a code that is not of TERMINAL_CODE and behind which no call or index goes on (`^[[33m(x)`). */
+function opensCode(text: string, at: number): boolean {
+  if (!/^(?:\x1b[[(]|\^\[[[(])/.test(text.slice(at, at + 3))) return false
   CODE_AT.lastIndex = at
-  return CODE_AT.test(text)
+  return !CODE_AT.test(text) && !/[[(]/.test(text.charAt(endOfCodes(text, at)))
 }
 
 /**
@@ -927,7 +928,7 @@ function hideInline(text: string, re: RegExp, hits: Hits, found: Map<string, str
     const taken = m[3] ?? m[4] ?? m[5] ?? m[6] ?? ''
     // WHY an escape byte at the end of an unquoted value is no part of it when a bracket follows: the two open a terminal code (`password=<v>ESC[?25h`), and the bracket read as the one of an index or a call, which left the value visible.
     // WHY not for a code of TERMINAL_CODE: the readings without codes judge what stands behind it, and `token=fetchToken2ESC[33m(x)`, coloured source, is a call.
-    const isCode = quote === "" && taken.endsWith("\x1b") && /[[(]/.test(text.charAt(m.index + m[0].length)) && !startsWithCode(text, m.index + m[0].length - 1)
+    const isCode = quote === "" && opensCode(text, m.index + m[0].length - 1)
     const value = isCode ? taken.slice(0, -1) : taken
     const end = m.index + m[0].length - (isCode ? 1 : 0)
     const valueStart = m.index + prefix.length
@@ -1522,7 +1523,8 @@ type Read = (text: string, hits: Hits, found: Map<string, string>) => string
 // 1. The text as it is.
 // 2. What the first one left, without codes: `<token>ESC[31m<secret that a code cuts>`, where a mark in the place of the token keeps the two apart.
 // 3. The whole text without codes, but with a space where a code stands between a word and the beginning of a secret: `word ESC[31m<token>` with no space in it, or two tokens that both have a code inside.
-// 4. The whole text without codes. A token cut late has a first piece that matches its rule alone. With only a mark left of it, nothing says that the rest belongs to it, and most of an API key could stay
+// 4. The text without the codes that v0.4.0 knew, when it holds others: a value that ends at the backslash of such a code, or a name behind one, is judged there as v0.4.0 judged it.
+// 5. The whole text without codes. A token cut late has a first piece that matches its rule alone. With only a mark left of it, nothing says that the rest belongs to it, and most of an API key could stay
 //    visible behind the colour code that grep --color puts around a match.
 function readPastCodes(text: string, hits: Hits, found: Map<string, string>, read: Read): string {
   if (!hasTerminalCode(text)) return read(text, hits, found)
@@ -1570,7 +1572,9 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
     readFree(rest.clean, i => places[rest.at[i]!]!)
   }
   const { clean, at } = stripTerminalCodes(text)
-  const apart = partAtCodes(text, clean, at)
+  const early = stripTerminalCodes(text, V040_CODE)
+  const earlier = early.clean === clean ? {} : readFree(early.clean, i => early.at[i]!)
+  const apart = partAtCodes(clean, at)
   const parted = apart === undefined ? {} : readFree(apart.clean, i => apart.at[i]!)
   const whole = readFree(clean, i => at[i]!)
   if (marks.size === 0) return plain
@@ -1581,7 +1585,7 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
   }
   // The readings of the whole text find mostly the same secrets, so a kind counts as its larger number, as in redactAnsi. A kind that only pieces had is not counted.
   const kinds = new Set([...marks.values()].flat())
-  for (const some of [counts, parted]) for (const [kind, n] of Object.entries(some)) if (whole[kind] !== undefined || kinds.has(mark(kind))) whole[kind] = Math.max(whole[kind] ?? 0, n)
+  for (const some of [counts, earlier, parted]) for (const [kind, n] of Object.entries(some)) if (whole[kind] !== undefined || kinds.has(mark(kind))) whole[kind] = Math.max(whole[kind] ?? 0, n)
   addHits(hits, whole)
   const parts: string[] = []
   for (let i = 0; i < text.length; ) {
@@ -1602,33 +1606,34 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
 // WHY limits on the runs: the test is made at each code that stands inside a word, and the run behind it can be the whole text.
 const BEGINS =
   /^(?:GOCSPX-|ya29\.|1\/\/0|AKIA|ASIA|gh[pousr]_|github_pat_|gl[a-z]{2,6}-|[sr]k[-_]|xapp-|xox[a-z][-.]|whsec_|AIza|eyJ|npm_|dckr_|pypi-|hf_|SG\.|Bearer[ \t]|(?:sshpass|docker|curl|openssl|mysql[a-z]*|mariadb[a-z-]*)(?:\.exe)?[ \t\x22\x27\x60\\]|config(?:ure)?[ \t]+set[ \t]|(?:machine|default)\s|(?:set-)?cookie["']?[ \t]{0,3}[=:]|(?:proxy-)?authorization["']?[ \t]{0,3}[=:]|[a-z][a-z0-9+.-]{0,30}:\/\/)/i
-const NAME_AND_SIGN = /^([A-Za-z_][A-Za-z0-9_.-]{0,60})["']?[ \t]{0,3}[=:]/
-// A code written with two backslashes or more, or a written character set or link.
-const BLIND_CODE = /^\\(?:\\|(?:[uU]001[bB]|x1[bB]|033|e)[(\]])/
-const BRACKETED = /^[A-Za-z0-9_.+/=-]*[[(]/
-function startsBeginning(text: string): boolean {
+const NAME_AND_SIGN = /^(-{0,2})([A-Za-z_][A-Za-z0-9_.-]{0,60})["']?[ \t]{0,3}[=:]/
+/** Whether a secret begins at `at` of `clean`; `isCut` tells whether a code stood right before a place. */
+function startsBeginning(clean: string, at: number, isCut: (place: number) => boolean): boolean {
+  const text = clean.slice(at, at + 96)
   if (BEGINS.test(text)) return true
   // WHY only the name of a secret: a code can stand inside a name, and a space before the rest of it would break the name.
   const named = NAME_AND_SIGN.exec(text)
-  return named !== null && isSecretName(named[1]!)
+  if (named === null || !isSecretName(named[2]!)) return false
+  // WHY not when a code further on in the name stands before the name of a secret too: `AKIA<8 letters>ESC[K<8 letters>ESC[mpassword=<v>` is a token and a name, and a space at the first code cut the token.
+  const start = named[1]!.length
+  for (let i = 1; i < start + named[2]!.length; i++) if (isCut(at + i) && isSecretName(named[2]!.slice(Math.max(0, i - start)))) return false
+  return true
 }
 
 /**
  * `clean`, the text without codes, with a space before each beginning that a removed code glued to the word before it, and the places of its characters (-1 for the space); undefined when there is none.
- * WHY also before a word that ends in a bracket, behind a code of BLIND_CODE: `password=<v>` right before `[` or `(` reads as an index or a call and stays. v0.4.0 did not know these codes, ended the value at their backslash and hid it.
  */
-function partAtCodes(text: string, clean: string, at: readonly number[]): { clean: string; at: number[] } | undefined {
+function partAtCodes(clean: string, at: readonly number[]): { clean: string; at: number[] } | undefined {
   const parts: string[] = []
   const places: number[] = []
   let done = 0
+  const isCut = (place: number): boolean => at[place] !== at[place - 1]! + 1
   const copy = (end: number): void => {
     parts.push(clean.slice(done, end))
     for (; done < end; done++) places.push(at[done]!)
   }
   for (let i = 1; i < clean.length; i++) {
-    if (at[i] === at[i - 1]! + 1 || !/[\w-]/.test(clean[i - 1]!)) continue
-    const behind = clean.slice(i, i + 96)
-    if (!startsBeginning(behind) && !(BRACKETED.test(behind) && BLIND_CODE.test(text.slice(at[i - 1]! + 1, at[i]!)))) continue
+    if (!isCut(i) || !/[\w-]/.test(clean[i - 1]!) || !startsBeginning(clean, i, isCut)) continue
     copy(i)
     parts.push(' ')
     places.push(-1)
@@ -1996,6 +2001,15 @@ export function redactJsonLine(line: string): { text: string; hits: Hits } {
   out = redactInto(parseable(out), hits, found, true)
   // WHY past the terminal codes (TRDD-Z5T7IXAW): a code in a JSON line is written as a backslash-u escape, so only the decoded string holds the real ESC that cuts a copy.
   out = mapJsonStrings(parseable(out), 0, s => hideRestPastCodes(s, hits, found))
+  // WHY the raw line too, as it was, when it holds a code: a token rule takes the name behind a token and a code (`glpat-<token>\\\\e[m-password=<v>`), and in the raw line the name stands apart from the token.
+  if (hasTerminalCode(line)) {
+    const more: Hits = {}
+    const both = hideBoth(line, out, redactInto(line, {}, new Map(found), true), more)
+    if (both !== out && isJsonDocument(both)) {
+      out = both
+      addHits(hits, more)
+    }
+  }
   if (Object.is(out, line)) return { text: line, hits }
   return { text: parseable(out), hits }
 }
