@@ -132,6 +132,40 @@ describe("a line of JSON is read raw and decoded, and what either reading hides 
     }
   })
 
+  test("a value that is nothing but a written code keeps the line JSON, with a member behind it", () => {
+    for (const code of ["\\u001b[m", "\\033[0m", "\\x1b[K", "\\u001b(B", `${ESC}[0m`]) for (const text of [code, `x ${code}`, `${code}${code}`, `sshpass -p${code}`]) {
+      for (const name of ["password", "api_key", "note"]) {
+        const line = JSON.stringify({ [name]: text, n: 1, inner: JSON.stringify({ [name]: text, token: V }) })
+        for (const read of [redactText, redactJsonLine]) {
+          const out = JSON.parse(read(line).text) as { n: number; inner: string }
+          expect(out.n).toBe(1)
+          expect(shows((JSON.parse(out.inner) as { token: string }).token, V)).toBe(false)
+        }
+      }
+    }
+  })
+
+  // An ordinary command: the password is asked for. Standing in both documents, it lost the rest of the inner one in 0.5.0-rc7.
+  test("an unfinished command in a document and in the one it carries takes nothing behind its string", () => {
+    for (const command of ["mysql -u root -p", "sshpass -p", "docker login -u me -p", "curl -u me:", "curl -u", "--password=", "npm config set token"]) for (const depth of [1, 2, 3]) {
+      const members = { cwd: "/tmp", token: V, n: 1 }
+      let line = JSON.stringify({ command, ...members })
+      for (let i = 0; i < depth; i++) line = JSON.stringify({ command, k: 1, inner: line })
+      for (const [name, read] of Object.entries(readers)) {
+        const out = read(line).text
+        expect([name, command, depth, shows(out, V)]).toEqual([name, command, depth, false])
+        let doc = JSON.parse(out) as Record<string, unknown>
+        for (let i = 0; i < depth; i++) doc = JSON.parse(doc.inner as string) as Record<string, unknown>
+        expect([name, depth, { ...doc, token: "" } as Record<string, unknown>]).toEqual([name, depth, { command, ...members, token: "" }])
+      }
+    }
+  })
+
+  test("a password in the inner document is hidden to its end and no further", () => {
+    const line = JSON.stringify({ command: "mysql -u root -p", inner: JSON.stringify({ command: `mysql -u root -p${V}`, n: 1 }) })
+    for (const read of Object.values(readers)) expect(JSON.parse((JSON.parse(read(line).text) as { inner: string }).inner)).toEqual({ command: "mysql -u root -p[JANITOR-REDACTED:assignment]", n: 1 })
+  })
+
   test("the blocks of a row are read the same way", () => {
     const text = nest(`Cookie: session=${V}${ESC}[2J${W}`, 2)
     const out = redactBlocks([{ type: "text", text }, { type: "tool_result", content: [{ type: "text", text }] }, { type: "tool_result", content: text }])

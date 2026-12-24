@@ -862,24 +862,45 @@ function lastBefore(intervals: ReadonlyArray<[number, number]>, at: number): [nu
 type Assigned = { name: number; start: number; end: number }
 
 /**
- * For a value found at [start, end) in `text`: the part of it to hide. In a part of a line that is JSON (with `isWhole`, when the whole text is one document) a value never goes past the end of the string it starts in, and
+ * The spans of the strings of the JSON `doc`, in order, with those of the documents that its strings carry in the place of such a string, down to JSON_NESTING_DEPTH. `placeOf` gives the place of a character of `doc` in the line.
+ * WHY the carried ones: `mysql -u root -p` is an unfinished command, and in `{"a":"mysql -u root -p","b":"{\\"a\\":\\"mysql -u root -p\\",\\"n\\":1}"}` the rest of the inner document was read as its password.
+ */
+function leafStrings(doc: string, placeOf: (index: number) => number, depth: number): Array<[number, number]> {
+  return stringSpans(doc).flatMap(([open, close]): Array<[number, number]> => {
+    const token = doc.slice(open, close)
+    if (depth < JSON_NESTING_DEPTH && token.includes("\\") && /^"\s*(?:\\[nrt]\s*)*[{[]/.test(token)) {
+      const decoded: string = JSON.parse(token)
+      if (isJsonDocument(decoded)) {
+        // The place in `doc` of each character of `decoded`: an escape stands for one character.
+        const places: number[] = []
+        for (let i = open + 1; i < close - 1; i += doc.charAt(i) !== "\\" ? 1 : doc.charAt(i + 1) === "u" ? 6 : 2) places.push(i)
+        return leafStrings(decoded, i => placeOf(places[i] ?? close - 1), depth + 1)
+      }
+    }
+    return [[placeOf(open), placeOf(close - 1) + 1]]
+  })
+}
+
+/**
+ * For a value found at [start, end) in `text`: the part of it to hide. In a part of a line that is JSON (with `isWhole`, when the whole text is one document) a value never goes past the end of the string it starts in, also in a document that a string carries, and
  * between two strings only a number can be one; undefined when nothing is left. In any other text the value comes back as it is.
  * WHY: a string that ends in `API_KEY=` or in an unfinished command closes with a quote that reads as the opening one of a value. The value then took the brackets, or the next string, and the JSON broke: redactJsonLine
- * refused the line, and redactText skipped the pass that reads its decoded strings.
+ * refused the line, and redactText skipped the pass that reads its decoded strings. `isTool`: the values are passwords given to a command.
  */
-function withinString(text: string, isWhole: boolean): (start: number, end: number) => [number, number] | undefined {
+function withinString(text: string, isWhole: boolean, isTool = false): (start: number, end: number) => [number, number] | undefined {
   let from = 0
   let to = -1
   let parts: Array<[number, number]> = []
   let strings: Array<[number, number]> = []
+  let line = ""
   return (start, end) => {
     if (start < from || start > to) {
       from = isWhole ? 0 : text.lastIndexOf("\n", start - 1) + 1
       const next = isWhole ? -1 : text.indexOf("\n", start)
       to = next === -1 ? text.length : next
-      const line = text.slice(from, to)
+      line = text.slice(from, to)
       parts = jsonParts(line)
-      strings = parts.flatMap(([open, close]) => stringSpans(line.slice(open, close)).map(([a, b]): [number, number] => [open + a, open + b]))
+      strings = parts.flatMap(([open, close]) => leafStrings(line.slice(open, close), i => open + i, 0))
     }
     const at = start - from
     const part = lastBefore(parts, at)
@@ -888,6 +909,8 @@ function withinString(text: string, isWhole: boolean): (start: number, end: numb
     const inside = lastBefore(strings, at - 1)
     if (inside === undefined || inside[0] < part[0]) return [start, end]
     const close = inside[1] - 1
+    // WHY a tool password is never the whole value of a member: its command would stand in another string (`"command":"curl -u"` and, further on, `"cwd":"/tmp"`).
+    if (isTool && at === line.indexOf("\x22", inside[0]) + 1 && /:\s*$/.test(line.slice(Math.max(0, inside[0] - 8), inside[0]))) return undefined
     if (at <= close) return at < close ? [start, Math.min(end, from + close)] : undefined
     return /^-?\d[\d.eE+-]*$/.test(text.slice(start, end)) ? [start, end] : undefined
   }
@@ -1168,7 +1191,7 @@ function assignmentsIn(text: string): Assigned[] {
 
 /** The passwords given to command-line tools, in netrc entries, to `config set` and in URL queries (TRDD-ZY42VOQ1, secrets-shield-core#7). */
 function redactToolContexts(text: string, hits: Hits, found: Map<string, string>): string {
-  const within = withinString(text, false)
+  const within = withinString(text, false, true)
   const spans: Array<[number, number]> = []
   for (const value of toolValues(text)) {
     if (!toolContextHides(text, value)) continue
@@ -1260,7 +1283,7 @@ export function openKeyChars(value: unknown): number {
 }
 
 /** Every rule and pass over `text`, counting into `hits` and recording each hidden value that propagates() accepts in `found`. `isWalked`: the text is a JSON document whose strings went through this function one by one. */
-function redactInto(text: string, hits: Hits, found: Map<string, string>, isWalked = false): string {
+function redactInto(text: string, hits: Hits, found: Map<string, string>, isWalked = false, hasTools = true): string {
   let out = text
   for (const rule of TOKENS) out = applyRule(out, rule, hits, found)
   // Right after the provider tokens, so every provider rule wins first and its own kind stays; before the URL passwords, which never see a session value.
@@ -1276,7 +1299,7 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>, isWalk
   // WHY before the mid-line pass: that pass cuts an unquoted value at `&`, `,` or `#`, and a value that then holds a marker is not read again, so the rest of a tool password stayed visible.
   // WHY not over a JSON document whose strings were walked: each string was read on its own before, so here it could only find a command that runs from one string into the next, which is none. It took the
   // quote and the brackets between two strings for a password (`"sshpass -p \\\\"}`), and the broken JSON made redactJsonLine refuse the line.
-  if (!isWalked) out = redactToolContexts(out, hits, found)
+  if (!isWalked && hasTools) out = redactToolContexts(out, hits, found)
   // WHY here (TRDD-0UVFDPQP, core issue 7): the mid-line assignments (`cd app; DB_PASSWORD=...`, `--password ...`) run after every pass that reads a whole line or a URL, so those keep their kinds, and before jwtWide, which must stay the last `out =` statement.
   out = redactInlineAssignments(out, hits, found, isWalked)
   // WHY jwtWide is the LAST pass and not a TOKENS entry (TRDD-6A3XW3VO): measured over 39072 contextual inputs (22 contexts x 8 tails x 222 tokens), jwtWide in
@@ -1512,10 +1535,13 @@ function hidePiece(piece: string, values: Known['values']): string {
 export function redact(text: string): { text: string; hits: Hits } {
   const hits: Hits = {}
   const found = new Map<string, string>()
-  return { text: readPastCodes(text, hits, found, (piece, counts, values) => hideKnown(redactInto(piece, counts, values), values)), hits }
+  return { text: readPastCodes(text, hits, found, readPieceAndKnown), hits }
 }
 
-type Read = (text: string, hits: Hits, found: Map<string, string>) => string
+// `hasTools`: with the rules for tool passwords.
+type Read = (text: string, hits: Hits, found: Map<string, string>, hasTools: boolean) => string
+const readPiece: Read = (text, hits, found, hasTools) => redactInto(text, hits, found, false, hasTools)
+const readPieceAndKnown: Read = (text, hits, found, hasTools) => hideKnown(readPiece(text, hits, found, hasTools), found)
 
 // WHY (TRDD-Z5T7IXAW): the rules read a secret as one run of characters, so a colour, erase or link code inside it or right before it kept it visible. The text is read as it is and without those codes, and what
 // any reading hides is hidden; a text without a code is read once and stays as it was. No code is removed, except inside a stretch the plain reading hides whole (a URL password).
@@ -1527,9 +1553,9 @@ type Read = (text: string, hits: Hits, found: Map<string, string>) => string
 // 5. The whole text without codes. A token cut late has a first piece that matches its rule alone. With only a mark left of it, nothing says that the rest belongs to it, and most of an API key could stay
 //    visible behind the colour code that grep --color puts around a match.
 function readPastCodes(text: string, hits: Hits, found: Map<string, string>, read: Read): string {
-  if (!hasTerminalCode(text)) return read(text, hits, found)
+  if (!hasTerminalCode(text)) return read(text, hits, found, true)
   const counts: Hits = {}
-  const plain = read(text, counts, found)
+  const plain = read(text, counts, found, true)
   const hidden = new Uint8Array(text.length)
   // The marks to write, by the place in `text` where their stretch starts.
   const marks = new Map<number, string[]>()
@@ -1539,10 +1565,10 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
     marks.set(span.start, span.marks)
   }
   /** Reads `clean` and hides in `text` what it finds; `placeOf` gives the place in `text` of a character of `clean`, or -1. Returns the counts of the reading. */
-  const readFree = (clean: string, placeOf: (index: number) => number): Hits => {
+  const readFree = (clean: string, placeOf: (index: number) => number, hasTools = true): Hits => {
     const free: Hits = {}
     const values = new Map(found)
-    const out = hideKnown(read(clean, free, values), values)
+    const out = hideKnown(read(clean, free, values, hasTools), values)
     if (Object.is(out, clean)) return free
     for (const span of newSpans(clean, out)) {
       const own = span.marks
@@ -1573,7 +1599,8 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
   }
   const { clean, at } = stripTerminalCodes(text)
   const early = stripTerminalCodes(text, V040_CODE)
-  const earlier = early.clean === clean ? {} : readFree(early.clean, i => early.at[i]!)
+  // WHY without the tool passwords, which v0.4.0 did not have: such a password takes a written code for a part of it, and on a raw line of JSON it ran past the quote that ends its string and broke the document inside.
+  const earlier = early.clean === clean ? {} : readFree(early.clean, i => early.at[i]!, false)
   const apart = partAtCodes(clean, at)
   const parted = apart === undefined ? {} : readFree(apart.clean, i => apart.at[i]!)
   const whole = readFree(clean, i => at[i]!)
@@ -1648,7 +1675,7 @@ function partAtCodes(clean: string, at: readonly number[]): { clean: string; at:
  */
 function hideRestPastCodes(text: string, hits: Hits, found: Map<string, string>): string {
   if (!hasTerminalCode(text)) return hideKnown(text, found)
-  return readPastCodes(text, hits, found, (piece, counts, values) => hideKnown(redactInto(piece, counts, values), values))
+  return readPastCodes(text, hits, found, readPieceAndKnown)
 }
 
 type Span = { start: number; end: number; marks: string[] }
@@ -1798,7 +1825,7 @@ export function redactDeep(value: unknown): { value: unknown; hits: Hits } {
     // WHY the header is put in front: under a `Cookie` or `set-cookie` key the pairs arrive without the text that makes them a cookie context.
     const header = key !== undefined && COOKIE_KEY.test(key) ? 'Cookie: ' : ''
     // WHY past the terminal codes here (TRDD-Z5T7IXAW): redactText and the tool results reach the rules through this walk. The header holds no code, so the slice still removes exactly it.
-    const out = readPastCodes(header + node, done, found, redactInto).slice(header.length)
+    const out = readPastCodes(header + node, done, found, readPiece).slice(header.length)
     if (countOf(done) === 0) return node
     addHits(hits, done)
     return out
@@ -1910,7 +1937,7 @@ function redactTokens(doc: string, depth: number, hits: Hits, found: Map<string,
 
 /** One decoded string of a JSON document through the rules, a member value then with its key. */
 function redactString(decoded: string, key: string | undefined, hits: Hits, found: Map<string, string>): string {
-  const hidden = readPastCodes(decoded, hits, found, redactInto)
+  const hidden = readPastCodes(decoded, hits, found, readPiece)
   // WHY the member pass runs on the already hidden text: judged on the raw decoded text, a value such as `_authToken=<value>"` is cut at the escaped quote and leaves a bare quote that breaks the line (TRDD-BAQB9SYO).
   return key === undefined ? hidden : redactMemberValue(key, hidden, hits, found)
 }
@@ -2005,7 +2032,7 @@ export function redactJsonLine(line: string): { text: string; hits: Hits } {
   if (hasTerminalCode(line)) {
     const more: Hits = {}
     const both = hideBoth(line, out, redactInto(line, {}, new Map(found), true), more)
-    if (both !== out && isJsonDocument(both)) {
+    if (!Object.is(both, out) && isJsonDocument(both)) {
       out = both
       addHits(hits, more)
     }
