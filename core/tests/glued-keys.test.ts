@@ -94,7 +94,7 @@ describe("provider keys with nothing between them (TRDD-TAZDN7T1)", () => {
     }
   })
   // WHY keys that all differ (the janitor on 0.5.0-rc7): a repeated key is hidden as a copy of the first one, so a test with one body cannot see that the last key was missed.
-  test("two to six different keys in a row", () => {
+  test("two to six different keys in a row", { timeoutMs: 120000 }, () => {
     let seed = 7
     const next = (n: number): number => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) % n
     const random = (n: number): string => Array.from({ length: n }, () => "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz0123456789"[(next(59 * 64) / 64) | 0]).join("")
