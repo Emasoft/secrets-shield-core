@@ -1,0 +1,33 @@
+---
+trdd-id: 4W9L14BF
+title: Small faults of redaction left after 0.5.0
+column: backburner
+status: tasked
+created: 2026-12-24T20:12:52+0100
+updated: 2026-12-24T20:12:52+0100
+current-owner: main-agent@secrets-shield-core
+created-by: main-agent@secrets-shield-core
+task-type: bugfix
+min-approval-requirement: none
+assignee: main-agent@secrets-shield-core
+mandate: true
+mandated-by: none
+approved: true
+approval-judge: main-agent@secrets-shield-core
+approval-datetime: 2026-12-24T20:12:52+0100
+---
+
+# Small faults of redaction left after 0.5.0
+
+Found by the reviews of 0.5.0-rc8 and by the janitor on 2026-12-24. All of them are in v0.4.0 too, except where noted. None blocks 0.5.0.
+
+1. A copy of a hidden value glued to a second secret: the copy pass runs last, so the second secret is hidden only by a second run.
+2. A link code right behind an unquoted value loses its ESC byte, and the rest prints as text. Behind a tool password a colour code can go as well (new in 0.5.0, v0.4.0 has no tool passwords). docs/API.md names both.
+3. redactDeep over many strings, each with a terminal code and its own secret: the CPU time grows with strings times values (1,600 strings of 68 characters: 2.9 s, v0.4.0 5.1 s).
+4. A password behind an expression (password = env.PW || "<v>", password = c ? "<a>" : "<b>") is not hidden by any version. It is secrets-shield-core#26. The rule is new. The main agent put it into 0.6.0 on 2026-12-24 under the owner's order of that day ("fix all issues and complete all TRDDs. decide yourself on the other things"); the owner had chosen only the glued keys for 0.6.0 on 2026-12-23 and can take it out again.
+5. A copy of a hidden value that starts with b, f, n, r, t or u and stands behind a single backslash takes the backslash with it, also in text that is no JSON (`C:\<v>`).
+6. leafStrings follows a document in a string down to JSON_NESTING_DEPTH. Deeper, an unfinished command (mysql -u root -p) still takes the rest of its inner document, as in 0.5.0-rc7 at every depth.
+
+## Approval log
+
+- 2026-12-24T20:12:52+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.

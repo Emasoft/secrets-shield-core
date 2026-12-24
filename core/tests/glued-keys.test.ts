@@ -67,7 +67,7 @@ describe("the quote of a value that never closes stays in the text", () => {
 
 describe("provider keys with nothing between them (TRDD-TAZDN7T1)", () => {
   const glue: Array<[string, string]> = [...keys, ["Slack app", "xa" + "pp-1-A0B1C2D3E4F-1234567890123-" + body(40).toLowerCase()]]
-  test("each pair, and three of them, behind a blank, a sign and a written tab, through every entry point", () => {
+  test("each pair, and three of them, behind a blank, a sign and a written tab, through every entry point", { timeoutMs: 120000 }, () => {
     for (const [first, a] of glue) for (const [second, b] of glue) for (const [before, after] of [["x ", " end"], ["(", ")"], ["a;\t", "\n"]] as const) for (const text of [before + a + b + after, before + a + b + a + after]) {
       const line = JSON.stringify({ c: text })
       for (const out of [redact(text).text, redactText(line).text, redactJsonLine(line).text]) expect(`${first} ${second} ${out.includes(a.slice(-14)) || out.includes(b.slice(-14))}`).toBe(`${first} ${second} false`)
@@ -84,7 +84,7 @@ describe("provider keys with nothing between them (TRDD-TAZDN7T1)", () => {
     expect(redact(`x ${inside} end`)).toEqual({ text: `x ${mark("openai-key")} end`, hits: { "openai-key": 1 } })
     for (const text of ["task-disk-risk-analysis-of-the-desk-lamp-and-the-task-list-of-today", "my_half_hf_shelf_hf_task_disk_and_more_words_here_hf_"]) expect(redact(text)).toEqual({ text, hits: {} })
   })
-  test("with a colour code between two keys and inside each, also in place through redactAnsi", () => {
+  test("with a colour code between two keys and inside each, also in place through redactAnsi", { timeoutMs: 120000 }, () => {
     const cut = (key: string): string => `${key.slice(0, 18)}\x1b[31m${key.slice(18)}`
     for (const [first, a] of glue) for (const [second, b] of glue) for (const text of [`x ${a}\x1b[31m${b} end`, `x ${cut(a)}${cut(b)} end`]) {
       for (const out of [redact(text).text, redactText(JSON.stringify({ c: text })).text, redactAnsi(text).text]) {

@@ -604,16 +604,17 @@ Test: KNOWN MISS over-half-masked-value: a secret of 5 characters or fewer padde
 ## terminal-code-gaps
 
 Reason: (c) a bound kept for a reason named in the entry: the owner was offered a rule for it on 2026-12-23 and did not choose it (TRDD-PJ5HZQ8W). Cause: readPastCodes in core/patterns.ts reads the text a second time without the codes TERMINAL_CODE in core/escape.ts matches (colour, erase and OSC codes such as links, and the charset switch ESC ( B, real or written as text) and does not emulate a screen. Which codes it reads past was agreed with the consumers for v0.4.0 (TRDD-Z5T7IXAW).
-Shape: Through redact, redactText, redactDeep and redactJsonLine: (1) a secret cut in two by a code that TERMINAL_CODE does not match: a cursor move, a clear (ESC [ 2 J), a mode (ESC [ ? 25 h), the one-byte CSI, another character set (ESC ( 0), a two-byte code (ESC 7), or a code written with ^[; (2) an assignment, a password in a URL or a tool password with no character between it and such a code before it, or an assignment with such a code that ends in a letter or digit before its value. Also, through redactText on a line of JSON: a private key whose END line is cut by a colour code is hidden to the end of the text, and an assignment behind an escape earlier on that line can then stay visible, because the line is no longer JSON.
-Hidden instead: A whole provider token or a Bearer value right after any of these codes; the same secrets with a space or a line end after the code; the same secret cut at any place by, or right after, a colour, erase or link code or the charset switch ESC ( B, also when the code is written as text (\u001b, \U001B, \x1b, \033, \e). In raw terminal output redactAnsi reads past all of these codes that hold a real escape byte, except that it breaks the text at a cursor move.
+Shape: Through redact, redactText, redactDeep and redactJsonLine: (1) a secret cut in two by a code that TERMINAL_CODE does not match: a cursor move, a clear (ESC [ 2 J), a mode (ESC [ ? 25 h), the one-byte CSI, another character set (ESC ( 0), a two-byte code (ESC 7), or a code written with ^[; (2) an assignment, a password in a URL or a tool password with no character between it and such a code before it, or an assignment with such a code that ends in a letter or digit before its value. Also, through redactText on a line of JSON: a private key whose END line is cut by a colour code is hidden to the end of the text, and an assignment behind an escape earlier on that line can then stay visible, because the line is no longer JSON. (3) The value of a quoted secret name that goes on behind a written code and an escaped quote (`"password":"<v>\\u001b[0m\" done"`): v0.4.0 hid <v>, and took the end of the string with it, so the line was no JSON.
+Not covered in either direction: a two-byte code or a link written with ^[ or, for the two-byte code, as text (^[7, ^[]8;;, \u001b7); a token or a value that touches one stays visible.
+Hidden instead: A whole provider token or a Bearer value right after any other of these codes; the same secrets with a space or a line end after the code; an assignment whose value stands right before any other of these codes, unless a bracket follows the code (`<v>^[[33m(x)` reads as a call); the same secret cut at any place by, or right after, a colour, erase or link code or the charset switch ESC ( B, also when the code is written as text (\u001b, \U001B, \x1b, \033, \e). In raw terminal output redactAnsi reads past all of these codes that hold a real escape byte, except that it breaks the text at a cursor move.
 Card: TRDD-PJ5HZQ8W
 Test: KNOWN DEFECT TRDD-PJ5HZQ8W terminal-code-gaps: a cursor move splits a token, and an assignment or a URL right after a cursor or mode code stays visible
 
 ## assignment-glued-to-a-token
 
 Reason: (c) a bound kept for a reason named in the entry: a token rule takes every letter behind the token, so the name of an assignment that stands directly behind it goes with it, and no name is left for the value. Text with terminal codes is read as the same text without them.
-Shape: password=<v> with nothing between it and a provider token before it, through every entry point. With codes too, when they stand inside the token and inside the value and none between the two. v0.4.0 hid that last form in one place by chance: redactText on a line of JSON, with ESC ( B in the token (6 of 17,820 combinations of two glued secrets and codes; no other combination hides less than v0.4.0 or 0.5.0-rc5).
-Hidden instead: The same with a space, a line end or a terminal code between the token and the name; the password of a URL directly behind a token.
+Shape: password=<v> with nothing between it and a provider token before it, through every entry point. With codes too, wherever they stand inside the token or the value, when none stands between the two. Also the rest of a key behind a code, when a second token stands directly before the key and the rest ends in a dash and the name of a secret before a sign (`<token>ESC(Bsk-ant-<..>ESC[K<25 characters>-seESC[mcret=`): the rest reads as a name. v0.4.0 hid it.
+Hidden instead: The same with a space, a line end or a terminal code between the token and the name; most of what v0.4.0 hid, which did not know every code as one (a written ESC ( B, a code with two backslashes or more), because the text is also read without only the codes that v0.4.0 knew; the password of a URL directly behind a token.
 Card: TRDD-3NELS1QH
 Test: KNOWN MISS assignment-glued-to-a-token: password=<v> directly behind a token stays visible, with no code in the text and with codes inside the token and the value, with a space or a code between them it is hidden
 
@@ -664,3 +665,27 @@ Shape: An unquoted value of 5 characters or fewer under a secret name, such as a
 Hidden instead: The same value quoted, when it has 3 characters or more.
 Card: TRDD-26TXTWB0
 Test: KNOWN MISS unquoted-value-under-6-characters: an unquoted value under 6 characters under a secret name is left, the same value quoted is hidden
+
+## result-word-under-a-secret-name
+
+Reason: (c) a bound kept for a reason named in the entry: the report of secrets-shield-core#25; test scripts and schemas write such a word behind the name of a secret (the two results of a condition, the type of a member), and a closed list of them (PLAIN_WORD in core/patterns.ts) is no secret.
+Shape: Through every entry point: a value that is, whole and in one case, one of the words of PLAIN_WORD (fail, failed, pass, passed, skip, skipped, ok, error in lower or upper case; string, number, boolean, integer, object, array in lower case) under the name of a secret, quoted or not. v0.4.0 hid the quoted ones of three letters or more.
+Hidden instead: Any other quoted word there, also behind a question mark; one of the words of three letters or more as a tool password (`sshpass -p`) or a cookie value, in a connection string and between XML tags.
+Card: TRDD-ZY42VOQ1
+Test: KNOWN MISS result-word-under-a-secret-name: a result or type word under a secret name is left, any other word there and the same word as a tool password are hidden
+
+## readable-paging-value
+
+Reason: (c) a bound kept for a reason named in the entry: the report of secrets-shield-core#24; a page position is often base64 of a small JSON object (isPagePosition in core/patterns.ts).
+Shape: Through every entry point: a value of 16 characters or more that is base64 or base64url of a JSON object in printable ASCII, in which the rules of this library find nothing and no string has a colon in it, under the name of a page token (NEXT_TOKEN, PAGE_TOKEN, nextPageToken, prev_token, continuation_token, with any prefix). A secret in that object under a name that is not known as one stays visible with it. v0.4.0 hid the value.
+Hidden instead: The same value under any other secret name; any other value under such a name in an assignment, a JSON pair or a call (in the query of a URL a page token is left whatever its value, as in v0.4.0), base64 of `<user>:<password>` or of an object with a password included.
+Card: TRDD-ZY42VOQ1
+Test: KNOWN MISS readable-paging-value: base64 of plain text under a paging name is left, random base64 there and the same value under another name are hidden
+
+## value-behind-an-expression
+
+Reason: (d) an open gap: the assignment passes take the value right behind the sign, and what stands there is a name or a condition; a rule for the strings behind it is new and needs the owner's decision (TRDD-4W9L14BF, item 4).
+Shape: Through every entry point: a password in quotes behind an operator, `password = env.PW || "<v>"`, with `??`, and both strings of `password = c ? "<a>" : "<b>"`. v0.4.0 did not hide them either.
+Hidden instead: The same string right behind the sign; a provider token in any of these places.
+Card: TRDD-4W9L14BF
+Test: KNOWN DEFECT TRDD-4W9L14BF value-behind-an-expression: a password behind an operator or a condition is visible, right behind the sign it is hidden

@@ -184,3 +184,9 @@ describe('the cookie passes are linear', () => {
     timed('curl "x ', 0)
   })
 })
+
+// A code span ends at its own backtick, so what follows it is no argument of the command in it.
+test('a curl command in backticks ends at the closing backtick', () => {
+  const text = 'see `curl http://h.example` -b session=' + ['Qz7L', 'm2Kd'].join('')
+  expect(redact(text).text).toBe(text)
+})

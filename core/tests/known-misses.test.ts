@@ -446,12 +446,40 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     const line = (text: string): string => redactText(JSON.stringify({ out: text })).text
     check("shown without a code", shown(token + name + value, value))
     check("shown with codes inside both", redact(cutToken + name + cutValue).text.includes(value.slice(3)))
-    // v0.4.0 hid this one by chance: it did not read past the written form of ESC ( B, and the rest of the token was a word of its own.
-    check("shown on a line of JSON", line(cutToken + name + cutValue).includes(value.slice(3)))
+    // v0.4.0 hid this one by chance: it did not read past the written form of ESC ( B, and the rest of the token was a word of its own. The reading without the codes that v0.4.0 knew keeps it hidden.
+    check("hidden on a line of JSON", !line(cutToken + name + cutValue).includes(value.slice(3)))
     for (const between of [" ", ESC + "[31m", ESC + "(B"]) {
       check("hidden with something between them", !redact(token + between + name + cutValue).text.includes(value.slice(3)))
       check("hidden with something between them on a line of JSON", !line(cutToken + between + name + cutValue).includes(value.slice(3)))
     }
+  })
+  test("KNOWN MISS result-word-under-a-secret-name: a result or type word under a secret name is left, any other word there and the same word as a tool password are hidden", () => {
+    const word = j("gor", "bly", "nak")
+    for (const name of ["PASS", "TOKEN", "password"]) {
+      for (const value of ["FAIL", "skipped", "string", "OK"]) for (const text of [`const k = x ? "${name}" : "${value}"`, `{"${name}": "${value}"}`]) for (const read of [redact, redactText, redactJsonLine]) {
+        check(`left: ${name} ${value}`, read(text).text === text)
+        const line = JSON.stringify({ c: text })
+        check(`left in a string of JSON: ${name} ${value}`, read(line).text === line)
+      }
+      for (const text of [`x ? "${name}" : "${word}"`, `{"${name}": "${word}"}`, `{"${name}": "Fail"}`]) check(`hidden: ${name}`, countOf(redact(text).hits) === 1)
+    }
+    check("hidden as a tool password", !redact("sshpass -p failed ssh h").text.includes("failed"))
+  })
+  test("KNOWN MISS readable-paging-value: base64 of plain text under a paging name is left, random base64 there and the same value under another name are hidden", () => {
+    const page = btoa(JSON.stringify({ offset: 100 })).replace(/=+$/, "")
+    const user = fake(j("Zt4nLc", "8yHg3D"))
+    const others = [fake(j("Zt4nLc", "8yHg3D", "sQj5Wm", "2VbX")), btoa(`admin:${user}`), btoa(JSON.stringify({ password: user })), btoa(`{"u":"admin:${user}"}`), btoa(`{"u":["admin:$${user}"]}`), btoa(`plain words and ${user}`)]
+    for (const name of ["NEXT_TOKEN", "PAGE_TOKEN", "nextPageToken", "continuation_token", "AWS_NEXT_TOKEN"]) for (const form of [(v: string) => `${name}=${v}`, (v: string) => `run ${name}=${v} x`, (v: string) => `{"${name}": "${v}"}`, (v: string) => JSON.stringify(`{"${name}":"${v}"}`), (v: string) => `setenv("${name}", "${v}")`]) {
+      check(`left: ${form("")}`, redact(form(page)).text === form(page))
+      for (const [i, other] of others.entries()) check(`hidden: ${form("")} ${i}`, !redact(form(other)).text.includes(other.slice(0, 12)))
+    }
+    check("left on a line of JSON", redactJsonLine(JSON.stringify({ c: `NEXT_TOKEN=${page} run` })).text.includes(page))
+    for (const name of ["API_TOKEN", "token", "password", "CURSOR_API_KEY", "CURSOR_TOKEN", "NEXT_TOKEN_SECRET"]) check(`hidden under ${name}`, !redact(`${name}=${page}`).text.includes(page))
+  })
+  test("KNOWN DEFECT TRDD-4W9L14BF value-behind-an-expression: a password behind an operator or a condition is visible, right behind the sign it is hidden", () => {
+    const value = fake(j("Rk5vPd", "3mZq8T", "cW2h"))
+    for (const lead of ["env.PW || ", "env.PW ?? ", "ok ? ", 'ok ? "a" : ']) check(`visible: ${lead}`, redact(`password = ${lead}"${value}"`).text.includes(value))
+    check("hidden behind the sign", !redact(`password = "${value}"`).text.includes(value))
   })
   test("KNOWN MISS value-before-a-glued-secret: password=<v> with a URL password or another assignment glued to it leaves <v> visible, with a space between them it is hidden", () => {
     const value = fake(j("Tb5", "yN8cX3", "rL7gKf", "2W"))

@@ -144,3 +144,24 @@ describe('redact_bridge: the same bytes under bun and, built, under node', () =>
     expect(res.h).toEqual({ 'payment-card': 1, email: 1 })
   })
 })
+
+// secrets-shield-core#23
+describe('op files: which paths name a file that usually holds secrets', () => {
+  test('one answer per path, in order, and the next request is still answered', async () => {
+    const paths = ['/w/.env', '/w/.env.example', '/w/src/a.ts', '/h/.ssh/id_ed25519', '/h/.aws/credentials', '']
+    const done = await run(['bun', BRIDGE], [JSON.stringify({ op: 'files', paths }), JSON.stringify({ op: 'files', paths: [] }), JSON.stringify({ t: 'x' })].join('\n') + '\n')
+    expect(done.code).toBe(0)
+    expect(done.out.trimEnd().split('\n').map(line => JSON.parse(line) as unknown)).toEqual([{ files: [true, false, false, true, true, false] }, { files: [] }, { t: 'x', h: {} }])
+  })
+  test('a path written in a longer way is the same file', async () => {
+    const paths = ['/h/.ssh//work_key', '/h/.aws//config', '/h/.kube/./config', '/h/.aws/x/../credentials', '/h/.aws/x/../config', '/h/.docker/config.json/', 'C:\\Users\\u\\.ssh\\\\work_key', '/h/.ssh/../notes', '/h/.ssh//known_hosts', '../a.ts', '/']
+    const done = await run(['bun', BRIDGE], JSON.stringify({ op: 'files', paths }) + '\n')
+    expect(JSON.parse(done.out)).toEqual({ files: [true, true, true, true, true, true, true, false, false, false, false] })
+  })
+  test('paths that are no array of strings are refused', async () => {
+    for (const paths of [undefined, 'x', [1], null, ['a', null]]) {
+      const done = await run(['bun', BRIDGE], JSON.stringify({ op: 'files', paths }) + '\n')
+      expect([done.code, done.out]).toEqual([2, '{"error":"paths is not an array of strings"}\n'])
+    }
+  })
+})
