@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { applyRule, countOf, isDottedName, isLowercaseSlug, isSecretFile, JSON_ESCAPE_BOUND, JSON_ESCAPED, label, mark, redact, redactBlocks, redactDeep, TOKEN_ORDER, URL_PASSWORD_BOUND, withhold } from '../patterns'
+import { applyRule, countOf, isDottedName, isLowercaseSlug, isSecretFile, JSON_ESCAPE_BOUND, JSON_ESCAPED, label, mark, redact, redactBlocks, redactDeep, TOKEN_ORDER, URL_PASSWORD_BOUND, withhold, redactJsonLine, redactText } from '../patterns'
 import { githubTokenClassic, githubTokenFineGrained } from '../rules/code-hosts'
 import { openaiKey48 } from '../rules/ai'
 import { pypiToken } from '../rules/dev-services'
@@ -335,6 +335,15 @@ describe('OpenAI sk- keys with a body of 20 or more characters are hidden, nothi
     expect(redact(`value: ${SK}task-planner-helper-notes end`).text).toBe(`value: ${mark('openai-key')} end`)
   })
 
+  // secrets-shield-core#27: git show --stat cuts a long file name from the left, here in the middle of "task".
+  test('a file name that is cut before its sk- is left, every other sk- value of words is hidden', () => {
+    const words = j('s', 'k-', 'list-carried-into-the-new-session')
+    const read = (text: string): string[] => [redact(text).text, redactText(text).text, JSON.parse(redactText(JSON.stringify({ a: text })).text).a, JSON.parse(redactJsonLine(JSON.stringify({ a: text })).text).a]
+    for (const text of [` ...${words}.md | 1 +`, `...${words}.md`, `x\n ...${words}.test.ts | 12 ++--`, `"\u2026${words}.md"`]) expect(read(text)).toEqual([text, text, text, text])
+    for (const text of [`${words}.md`, `...${words}`, `... ${words}.md`, `....${words}.md`, `key...${words}.md`, `...${words}. Next`, `...${words}9.md`, `...${words}-Ab.md`, `...${words}_x.md`, `...${words}-.md`]) for (const out of read(text)) {
+      expect([text, out.includes(words)]).toEqual([text, false])
+    }
+  })
   // WHY: a long kebab identifier led by sk- (a CSS class, an id slug, a flag) is also hidden whole; accepted over-hide, safe direction. The old rule left it visible, so this fails on the old rule.
   test('deliberate over-hide pin: a long kebab identifier led by sk- is hidden whole', () => {
     const slug = 'onboarding-step-two-modal-header-title-text-'.repeat(2)

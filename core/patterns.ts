@@ -316,6 +316,13 @@ export function propagates(value: string): boolean {
   if (isDottedName(value) && /^[A-Za-z]+$/.test(value.slice(value.lastIndexOf('.') + 1))) return false
   return (/[A-Za-z]/.test(value) && hasDigit) || value.length >= 16
 }
+/**
+ * Whether the sk- value at `at` is the rest of a file name that a tool cut (secrets-shield-core#27): `git show --stat` cuts a long name from the left, and `...sk-list-carried-over.md` is a name with "task" in it. Only that shape:
+ * three dots or an ellipsis at the start of a word, lower-case words joined by hyphens, a file extension. WHY not every sk- value of words only: a key that a person makes up for a proxy of their own can look like that.
+ */
+function isCutFileName(text: string, at: number, value: string): boolean {
+  return isLowercaseSlug(value) && !value.includes('_') && /^\.[a-z]/.test(text.slice(at + value.length, at + value.length + 2)) && /(?:^|[\s"'`])(?:\.{3}|\u2026)$/.test(text.slice(Math.max(0, at - 4), at))
+}
 /** Replaces each match of `rule` with its mark, counting into `hits`; a hidden value that propagates() accepts is recorded in `found`. Exported so tests can drive a synthetic rule. */
 export function applyRule(text: string, rule: Rule, hits: Hits, found?: Map<string, string>): string {
   return applyRuleFrom(text, rule, hits, found)
@@ -325,11 +332,10 @@ function applyRuleFrom(text: string, rule: Rule, hits: Hits, found?: Map<string,
   // String.prototype.replace with a /g pattern sets lastIndex to 0 before it starts, so a lastIndex left behind by
   // anyone who ran .test() or .exec() on this shared RegExp cannot make it skip text. Keep it a replace (no exec loop).
   return text.replace(rule.pattern, (match: string, ...groups: unknown[]) => {
+    const at = groups.find(value => Object.is(typeof value, "number")) as number
     // With `after`, only a match that starts right behind that character counts (applyAfterEscapes); with `orBefore` also one that ends right before it (applyBesideMasks).
-    if (after !== undefined) {
-      const at = groups.find(value => Object.is(typeof value, "number")) as number
-      if (text[at - 1] !== after && !(orBefore && text[at + match.length] === after)) return match
-    }
+    if (after !== undefined && text[at - 1] !== after && !(orBefore && text[at + match.length] === after)) return match
+    if (Object.is(rule, openaiKey48) && isCutFileName(text, at, match)) return match
     const group = rule.group ?? 0
     const secret = group === 0 ? match : String(groups[group - 1] ?? '')
     if (secret === '' || MARK.test(secret)) return match
@@ -1792,6 +1798,23 @@ function latestPlaces(text: string, kept: string): Int32Array | undefined {
 }
 
 /**
+ * `length`, or less when the first `length` characters of `text` end inside an escape (`\`, `\u00`) or between the halves of a character: then up to its start, but never 0. WHY: the backslash then stood for that of another
+ * escape, and of two readings joined one could keep the backslash and the other the letter: a JSON document inside the string was broken.
+ */
+function wholeLength(text: string, length: number): number {
+  let from = length
+  for (let open = length - 1; open >= Math.max(0, length - 5) && from === length; open--) {
+    if (text.charCodeAt(open) !== 92) continue
+    let run = open
+    while (run > 0 && text.charCodeAt(run - 1) === 92) run--
+    if ((open - run) % 2 === 0 && open + (text.charAt(open + 1) === "u" ? 6 : 2) > length) from = open
+    break
+  }
+  if ((text.charCodeAt(from - 1) & 0xfc00) === 0xd800) from--
+  return Math.max(1, from)
+}
+
+/**
  * The stretches of `text` that are hidden in `shown`, a redaction of it, each with the marks that stand for it, or undefined when `shown` is no redaction of it: its characters without the marks do not stand in `text` in this order.
  * `text` without them is what `shown` shows, always.
  * WHY not newSpans: readPastCodes writes one mark for a secret that codes cut, and leaves the codes. The rest of such a secret is a stretch of its own here, with no marks.
@@ -1826,16 +1849,17 @@ function stretchesOf(text: string, shown: string): Span[] | undefined {
       let start = budget > 0 ? find(length, text.length) : -1
       while (start < 0 && length > 1 && budget > 0) {
         budget -= latest[done + length - 1]! + 1 - low
-        length = Math.min(length >> 1, 32)
+        length = Math.min((length + 1) >> 1, 32) // up, so that two characters are tried: an escape
         start = find(length, text.length)
       }
       // With the budget spent only what is near is searched, and at last one character: that search goes forward only, so all of them together read the text once.
       if (start < 0) {
         length = Math.min(rest.length, 32)
-        while (length > 1 && (start = find(length, low + NEAR)) < 0) length >>= 1
+        while (length > 1 && (start = find(length, low + NEAR)) < 0) length = (length + 1) >> 1
         if (start < 0) start = text.indexOf(rest.charAt(0), low)
       }
       while (length < rest.length && start + length <= latest[done + length]! && text.charAt(start + length) === rest.charAt(length)) length++
+      if (length < rest.length) length = wholeLength(rest, length)
       if (start > at || marks.length > 0) spans.push({ start: at, end: start, marks })
       marks = []
       at = start + length
