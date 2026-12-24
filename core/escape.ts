@@ -6,13 +6,14 @@
 // WHY the charset switch (TRDD-Z5T7IXAW, ISSUE 18 SPEC 2026-12-19): tput sgr0 in xterm prints ESC ( B, and jev-auto-allow measured a token right after it left visible,
 // because the B glues to the token and no word boundary is left. Only that measured shape is stripped and re-appended like a colour code;
 // other designators are not matched (scope set by the main agent 2026-12-19). A (B without ESC is ordinary text such as (B) and is never matched.
-// WHY up to four backslashes: a JSON document inside a JSON string doubles each one, and one left between two pieces would cut the token again. WHY a bound: a run without one is read again from each of its places.
-const WRITTEN = String.raw`\\{1,4}(?:[uU]001[bB]|x1[bB]|033|e)`
+// WHY up to sixteen backslashes: a JSON document inside a JSON string doubles each one, and the walk goes four documents deep. One left behind cuts the token again, or stands before the quote that ends the string: the quote
+// then reads as a part of a password, and the document inside was broken. WHY a bound: a run without one is read again from each of its places.
+const WRITTEN = String.raw`\\{1,16}(?:[uU]001[bB]|x1[bB]|033|e)`
 export const TERMINAL_CODE = new RegExp(
   [
     String.raw`(?:\x1b|${WRITTEN})(?:\[[0-9;:]*m|\[[0-9]*K|\(B)`,
     String.raw`\x1b\][^\r\n\x07\x1b\x9c]*(?:\x07|\x1b\\|\x9c)`,
-    String.raw`${WRITTEN}\][^\\"\r\n\x07\x1b\x9c]*(?:\\{1,4}(?:[uU]0007|x07|007|a)|${WRITTEN}\\{1,8})`,
+    String.raw`${WRITTEN}\][^\\"\r\n\x07\x1b\x9c]*(?:\\{1,16}(?:[uU]0007|x07|007|a)|${WRITTEN}\\{1,32})`,
   ].join('|'),
   'g',
 )
@@ -34,6 +35,23 @@ export function stripTerminalCodes(text: string): { clean: string; at: number[] 
     at.push(i)
   }
   return { clean, at }
+}
+// One code of any kind (colour, cursor, mode, link, character set, two bytes), or its start where the text was cut, with the escape byte real, the one-byte CSI or written with up to eight backslashes.
+const ANY_CODE = /(?:\x1b|\\{1,16}(?:[uU]001[bB]|U0000001[bB]|x1[bB]|033|e)|\^\[)(?:\[[0-9;:?<=>!]*[@-~]?|\][^\r\n\x07\x1b\\]*(?:\x07|\x1b\\)?|[()*+#%][0-9A-Za-z]?|[0-9=>c])?|\x9b[0-9;:?<=>!]*[@-~]?/y
+/** Where the codes that stand at `at` end: `at` itself when there is none. */
+export function endOfCodes(text: string, at: number): number {
+  for (;;) {
+    ANY_CODE.lastIndex = at
+    if (!ANY_CODE.test(text)) return at
+    at = ANY_CODE.lastIndex
+  }
+}
+/**
+ * Whether `value` is terminal codes and nothing else. WHY (the janitor on 0.5.0-rc7): in `sshpass -p<code> <v>` the code stands where the password is read. Taken for one it was hidden, and in JSON inside JSON, where it is
+ * written with ten characters, looked for everywhere else: the marker in its place cut the next secret in two pieces that no rule takes.
+ */
+export function isOnlyCodes(value: string): boolean {
+  return value !== "" && endOfCodes(value, 0) === value.length
 }
 // WHY: a text without ESC cannot hold a terminal code, so the cheap includes test skips the pattern on most lines.
 // WHY the backslash too (TRDD-Z5T7IXAW): a written code (backslash-u001b, x1b, 033, e) holds no ESC byte, only a backslash, so a text with either one goes on to the pattern.
