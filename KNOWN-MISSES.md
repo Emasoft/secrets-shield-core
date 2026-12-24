@@ -680,3 +680,19 @@ Shape: An unquoted value of 5 characters or fewer under a secret name, such as a
 Hidden instead: The same value quoted, when it has 3 characters or more.
 Card: TRDD-26TXTWB0
 Test: KNOWN MISS unquoted-value-under-6-characters: an unquoted value under 6 characters under a secret name is left, the same value quoted is hidden
+
+## value-of-a-conditional
+
+Reason: (c) a bound kept for a reason named in the entry: the report of secrets-shield-core#25; in `c ? "TOKEN" : "<v>"` the first string is a value and no name, so <v> is judged by its shape, and a closed list of result and type words (PLAIN_WORD in core/patterns.ts) is no secret under any name.
+Shape: Through every entry point: a quoted <v> of 5 characters or fewer, or of 6 to 15 characters without a digit, behind `? "<secret name>" :`; and a secret that is one of the words of PLAIN_WORD, whole, under a secret name. v0.4.0 hid both.
+Hidden instead: The same <v> with 6 characters and a digit, or with 16 characters; the same pair without the `?`; one of the words as a tool password (`sshpass -p`) or a cookie value.
+Card: TRDD-ZY42VOQ1
+Test: KNOWN MISS value-of-a-conditional: a short word behind a question mark and a secret name, and a result word under a secret name, are left, with a digit or without the question mark the value is hidden
+
+## readable-paging-value
+
+Reason: (c) a bound kept for a reason named in the entry: the report of secrets-shield-core#24; a paging position is often base64 of a small document, and random bytes are printable text almost never (isPagePosition in core/patterns.ts).
+Shape: A secret of 16 characters or more that is base64 or base64url of printable ASCII text, under a paging name (NEXT_TOKEN, PAGE_TOKEN, nextPageToken, continuation_token). v0.4.0 hid it.
+Hidden instead: The same value under any other secret name; any other value under a paging name.
+Card: TRDD-ZY42VOQ1
+Test: KNOWN MISS readable-paging-value: base64 of plain text under a paging name is left, random base64 there and the same value under another name are hidden

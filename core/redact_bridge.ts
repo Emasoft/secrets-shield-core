@@ -6,6 +6,7 @@
 //   {"op": "both", "t": s, "homes": [...]}     -> redactText(s) first (the old plain walks, then the strings of each line that still is a JSON object or array read as redactJsonLine reads them), then redactHome on its output
 //   {"op": "jsonl", "t": s, "homes": [...], "passes": [...]} -> redactJsonLine(s) first, always (a secret behind a JSON escape too; a line that is not JSON goes through redact), then on each decoded string of its output: redactHome when "passes" is absent, else only the passes it names among "cards", "email", "home" (redactHome runs only when "home" is named), on the whole text when it is not JSON; the line stays valid JSON when it was
 //   {"op": "all", "t": s, "homes": [...], "passes": [...]} -> redactAll(s, homes, passes): every pass of the pipeline (pipeline.ts) in its own order; "passes" is optional (absent = all four) and, when present, a non-empty array of "secrets", "cards", "email", "home"
+//   {"op": "files", "paths": [...]}            -> {"files": [true | false, ...]}: isSecretFile for each path, by its name alone; no file is opened (secrets-shield-core#23)
 //   {"op": "ansi", "t": s}                     -> redactAnsi(s): terminal output with escape codes; each on-screen character of a secret becomes "*" and nothing moves
 // "unlabeled": true, in a request with no op and in "both", "jsonl" and "all", also hides long tokens that have no name (unlabeled.ts), checksums and commit ids included. Absent or false = off; "home" and "ansi" refuse it.
 // Response {"t": <redacted text>, "h": {<kind>: <count>}}; for "both", "jsonl" and "all" the counts of the passes are merged.
@@ -16,7 +17,7 @@
 
 import { redactAnsi } from "./ansi.ts"
 import { redactHome } from "./home.ts"
-import { addHits, mapJsonLineStrings, redact, redactJsonLine, redactText, type Hits } from "./patterns.ts"
+import { addHits, isSecretFile, mapJsonLineStrings, redact, redactJsonLine, redactText, type Hits } from "./patterns.ts"
 import { ALL_PASSES, isPass, redactAll, type Pass } from "./pipeline.ts"
 import { redactUnlabeled } from "./unlabeled.ts"
 
@@ -46,7 +47,12 @@ const handle = async (line: string): Promise<void> => {
   } catch {
     return fail("request line is not valid JSON")
   }
-  const fields = request as { t?: unknown; op?: unknown; homes?: unknown; passes?: unknown; unlabeled?: unknown } | null
+  const fields = request as { paths?: unknown; t?: unknown; op?: unknown; homes?: unknown; passes?: unknown; unlabeled?: unknown } | null
+  if (fields?.op === "files") {
+    const { paths } = fields
+    if (!(Array.isArray(paths) && paths.every((path) => typeof path === "string"))) return fail("paths is not an array of strings")
+    return write(JSON.stringify({ files: paths.map((path: string) => isSecretFile(path)) }) + "\n")
+  }
   const text = fields?.t
   if (typeof text !== "string") return fail("request has no string field t")
   const op = fields?.op

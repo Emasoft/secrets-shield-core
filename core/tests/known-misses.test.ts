@@ -453,6 +453,25 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
       check("hidden with something between them on a line of JSON", !line(cutToken + between + name + cutValue).includes(value.slice(3)))
     }
   })
+  test("KNOWN MISS value-of-a-conditional: a short word behind a question mark and a secret name, and a result word under a secret name, are left, with a digit or without the question mark the value is hidden", () => {
+    const word = j("gor", "bly", "nak")
+    for (const name of ["PASS", "TOKEN", "password"]) {
+      for (const value of ["FAIL", "string", word]) check(`left: ${name} ${value.length}`, redact(`const k = x ? "${name}" : "${value}"`).hits.assignment === undefined)
+      check(`hidden with a digit: ${name}`, !redact(`const k = x ? "${name}" : "${word}7"`).text.includes(word))
+      check(`hidden without the question mark: ${name}`, !redact(`{"${name}": "${word}"}`).text.includes(word))
+      check(`a result word is left: ${name}`, redact(`{"${name}": "FAIL"}`).text === `{"${name}": "FAIL"}`)
+    }
+    check("hidden as a tool password", !redact("sshpass -p failed ssh h").text.includes("failed"))
+  })
+  test("KNOWN MISS readable-paging-value: base64 of plain text under a paging name is left, random base64 there and the same value under another name are hidden", () => {
+    const page = btoa(JSON.stringify({ offset: 100 })).replace(/=+$/, "")
+    const random = fake(j("Zt4nLc", "8yHg3D", "sQj5Wm", "2VbX"))
+    for (const name of ["NEXT_TOKEN", "PAGE_TOKEN", "nextPageToken", "continuation_token"]) for (const form of [(v: string) => `${name}=${v}`, (v: string) => `run ${name}=${v} x`, (v: string) => `{"${name}": "${v}"}`, (v: string) => JSON.stringify(`{"${name}":"${v}"}`)]) {
+      check(`left: ${form("")}`, redact(form(page)).text === form(page))
+      check(`random hidden: ${form("")}`, !redact(form(random)).text.includes(random))
+    }
+    for (const name of ["API_TOKEN", "token", "password"]) check(`hidden under ${name}`, !redact(`${name}=${page}`).text.includes(page))
+  })
   test("KNOWN MISS value-before-a-glued-secret: password=<v> with a URL password or another assignment glued to it leaves <v> visible, with a space between them it is hidden", () => {
     const value = fake(j("Tb5", "yN8cX3", "rL7gKf", "2W"))
     const inner = fake(j("Vd9", "pZ4sJ6", "mQ1hBt", "7R"))

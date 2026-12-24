@@ -570,12 +570,12 @@ describe('a secret cut at any place is hidden whole', () => {
     const text = `password_tokens: ${url}${ESC}[0m:${url}${ESC}(B-password${COLOUR}.README.md null`
     for (const read of [redactJsonLine, redactText]) {
       const out = read(JSON.stringify({ command: text }))
-      // The second value is a part of the value of the first name too, so its address may go with it; the text behind the last code stays.
-      const { command } = JSON.parse(out.text) as { command: string }
-      expect(command.startsWith(`password_tokens: ${mark('assignment')}${ESC}[0m`)).toBe(true)
-      expect(command.endsWith(`${mark('assignment')}${ESC}(B${COLOUR} null`)).toBe(true)
-      expect(command).not.toContain('abc')
-      expect(Object.keys(out.hits)).toEqual(['assignment'])
+      const m = mark('assignment')
+      // WHY redactText hides the second address too: the reading without the codes that v0.4.0 knew takes the text behind the first code for a part of the value of `password_tokens`.
+      const second = read === redactText ? m : `:https://h.example/x?token=${m}`
+      expect((JSON.parse(out.text) as { command: string }).command).toBe(`password_tokens: ${m}${ESC}[0m${second}${ESC}(B${COLOUR} null`)
+      // One reading finds one of them, so redactText counts the kind once.
+      expect(out.hits).toEqual({ assignment: read === redactJsonLine ? 2 : 1 })
     }
   })
 

@@ -237,8 +237,27 @@ function strongValue(value: string): boolean {
   return /^[A-Za-z0-9+/]{40,}={0,2}$/.test(value) && /[A-Z]/.test(value) && /[a-z]/.test(value) && /\d/.test(value)
 }
 
+// WHY (secrets-shield-core#25): a test script chooses between two result words, the first of them also the name of a secret, and a schema gives a type word under such a name. A closed list, whole and in one case: any other short word can be a password.
+const PLAIN_WORD = /^(?:FAIL|FAILED|PASS|PASSED|SKIP|SKIPPED|OK|ERROR|fail|failed|pass|passed|skip|skipped|ok|error|string|number|boolean|integer|object|array)$/
+
+// Pagination and continuation names are not secrets. WHY `token` must follow page/next/prev: `next-auth.session-token` is a session cookie.
+const PAGE_NAME = /(^|_)(page|next|prev|previous)(_page)?_?token(_|$)|(^|_)(cursor|continuation|pagination|paging)(_|$)/
+
+/**
+ * Whether `value` is a paging position: the name says so and the value is base64 of plain text, such as `{"offset":100}` (secrets-shield-core#24). WHY not by the name alone: a rotated credential can be called NEXT_TOKEN.
+ * WHY 16 characters: 12 random bytes are all printable once in about 146,000 values, and each further character makes it rarer.
+ */
+function isPagePosition(name: string, value: string): boolean {
+  if (!/^[A-Za-z0-9+/_-]{16,}={0,2}$/.test(value) || !PAGE_NAME.test(snakeName(name))) return false
+  try {
+    return /^[\x20-\x7e]+$/.test(atob(value.replace(/=+$/, "").replace(/-/g, "+").replace(/_/g, "/")))
+  } catch {
+    return false
+  }
+}
+
 function looksSecret(value: string, isQuoted: boolean): boolean {
-  if (value === '' || MARK.test(value) || PLACEHOLDER.test(value) || alreadyMasked(value)) return false
+  if (value === '' || MARK.test(value) || PLACEHOLDER.test(value) || PLAIN_WORD.test(value) || alreadyMasked(value)) return false
   // A value partly made of markers (a token inside it was hidden first) is judged on what is left, so a secret written next to a token is not shown just because the token was hidden.
   const rest = value.replace(MARKS, '')
   // WHY Object.is and not === or !== at the compares of this file that UBS flagged (javascript.ctcompare.unsafe_secret_compare): their operands are strings, integers or undefined, never NaN or signed zero, so Object.is behaves exactly like ===. Do not turn them back without re-running UBS.
@@ -640,13 +659,13 @@ function redactOverBoundJson(text: string, hits: Hits, found: Map<string, string
  * WHY: the quote that ends a value can open the next key (`"api_key": "sshpass -p <v>"password": "<w>"`, a line that lost a comma or a piece), and a pair that took it left <w> visible. WHY not only that quote: in
  * `"a": "x "<v>":"token": "<w>"` it opens the pair `"<v>":"token"`, which stays, and has the key of <w> as its value. The same retry as in redactOverBoundJson, and linear for the same reason: a value ends at the next bare quote.
  */
-function replacePairs(text: string, re: RegExp, hide: (match: string, esc: string, name: string, sep: string, value: string, end: string) => string): string {
+function replacePairs(text: string, re: RegExp, hide: (match: string, esc: string, name: string, sep: string, value: string, end: string, isChoice: boolean) => string): string {
   let out = ""
   let last = 0
   re.lastIndex = 0
   for (let m = re.exec(text); m !== null; m = re.exec(text)) {
     const end = m[5] ?? ""
-    const shown = hide(m[0], m[1] ?? "", m[2] ?? "", m[3] ?? "", m[4] ?? "", end)
+    const shown = hide(m[0], m[1] ?? "", m[2] ?? "", m[3] ?? "", m[4] ?? "", end, /\?\s{0,8}\\*$/.test(text.slice(Math.max(0, m.index - 24), m.index)))
     if (shown === m[0]) {
       re.lastIndex = m.index + 1
       continue
@@ -675,7 +694,7 @@ function redactAssignments(text: string, hits: Hits, found: Map<string, string>)
     if (value.startsWith('=')) return match
     // WHY (secrets-shield-core#14): in a dict or object literal a quoted key whose value is a bare CONSTANT_NAME followed by a comma names another constant, it is not the secret. The same value in a YAML or .env line has no comma and stays hidden.
     if (isConstantReference(lead, name, quote, value, tail)) return match
-    if (!looksSecret(value, quote !== '')) return match
+    if (!looksSecret(value, quote !== '') || isPagePosition(name, value)) return match
     // WHY: a STRONG_NAME (`STORAGE_KEY`) is hidden only for a key-shaped value, not for `'todos-vuejs'` (TRDD-Q6LPJTPO).
     if (isStrongName(name) && !strongValue(value)) return match
     hits.assignment = (hits.assignment ?? 0) + 1
@@ -686,10 +705,11 @@ function redactAssignments(text: string, hits: Hits, found: Map<string, string>)
     if (propagates(secret)) found.set(secret, "assignment")
     return `${lead}${name}${sep}${quote}${isOpen ? opened : ""}${mark("assignment")}${quote}${tail}`
   })
-  const hideJsonPair = (match: string, esc: string, name: string, sep: string, value: string, end: string): string => {
+  // `isChoice`: a `?` stands before the pair, so it is the two values of `c ? "TOKEN" : "<v>"` and no name says that <v> is a secret (secrets-shield-core#25). Its value is judged as an unquoted one, by its shape.
+  const hideJsonPair = (match: string, esc: string, name: string, sep: string, value: string, end: string, isChoice: boolean): string => {
     // A value that never closed (it ran to the end of the line) is judged as unquoted: without its closing quote
     // nothing says where it ends, so a short word such as `"password": "notasecret` is not hidden.
-    if (!isSecretName(name) || !looksSecret(value, end.endsWith('"'))) return match
+    if (!isSecretName(name) || !looksSecret(value, end.endsWith('"') && !isChoice) || isPagePosition(name, value)) return match
     // WHY: the same STRONG_NAME gate as the line pass above (TRDD-Q6LPJTPO).
     if (isStrongName(name) && !strongValue(value)) return match
     hits.assignment = (hits.assignment ?? 0) + 1
@@ -698,8 +718,8 @@ function redactAssignments(text: string, hits: Hits, found: Map<string, string>)
     return `${esc}"${name}${esc}"${sep}${esc}"${mark('assignment')}${end}`
   }
   // JSON_ESCAPED matches from the opening quote, so the backslash run in front of the pair is outside the match and is not written again (TRDD-U5O72MGA).
-  const hideEscapedPair = (match: string, esc: string, name: string, sep: string, value: string, end: string): string => {
-    const hidden = hideJsonPair(match, esc, name, sep, value, end)
+  const hideEscapedPair = (match: string, esc: string, name: string, sep: string, value: string, end: string, isChoice: boolean): string => {
+    const hidden = hideJsonPair(match, esc, name, sep, value, end, isChoice)
     return hidden === match ? match : hidden.slice(esc.length)
   }
   // WHY three statements and not a loop over the two patterns: the over-bound pass must run between them, and BEFORE JSON_PLAIN. With its
@@ -806,7 +826,7 @@ function inlineHides(name: string, value: string, quoted: boolean, next: string,
     if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(value) && !/\d/.test(value)) return false
   }
   if (/^[\/~.]/.test(value) || (value.includes('/') && /\.[A-Za-z0-9]{1,8}$/.test(value))) return false
-  if (!looksSecret(value, quoted)) return false
+  if (!looksSecret(value, quoted) || isPagePosition(name, value)) return false
   return !(isStrongName(name) && !strongValue(value))
 }
 
@@ -1007,8 +1027,6 @@ const COOKIE_REST = /[^;\x22\x27\x60\x5c\r\n]*/y
 const COOKIE_KEY = /^(?:set-)?cookie$/i
 // Matched on the raw name: snakeName reads `sessionId` as `session_id`, which NOT_SECRET_NAME refuses.
 const COOKIE_SESSION_NAME = /^(?:session|sessionid|sessid|phpsessid|jsessionid)$/i
-// Pagination and continuation names are not secrets. WHY `token` must follow page/next/prev: `next-auth.session-token` is a session cookie.
-const PAGE_NAME = /(^|_)(page|next|prev|previous)(_page)?_?token(_|$)|(^|_)(cursor|continuation|pagination|paging)(_|$)/
 
 /** Reads the `;`-separated pairs at the start of `text` and adds `offset` + [start, end) of each value to hide to `spans`. */
 function cookiePairs(text: string, offset: number, spans: Array<[number, number]>): void {
@@ -1654,7 +1672,7 @@ function partAtCodes(clean: string, at: readonly number[]): { clean: string; at:
   const parts: string[] = []
   const places: number[] = []
   let done = 0
-  const isCut = (place: number): boolean => at[place] !== at[place - 1]! + 1
+  const isCut = (place: number): boolean => at[place]! > at[place - 1]! + 1
   const copy = (end: number): void => {
     parts.push(clean.slice(done, end))
     for (; done < end; done++) places.push(at[done]!)
