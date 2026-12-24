@@ -628,7 +628,7 @@ Test: KNOWN DEFECT TRDD-PJ5HZQ8W terminal-code-gaps: a cursor move splits a toke
 ## assignment-glued-to-a-token
 
 Reason: (c) a bound kept for a reason named in the entry: a token rule takes every letter behind the token, so the name of an assignment that stands directly behind it goes with it, and no name is left for the value. Text with terminal codes is read as the same text without them.
-Shape: password=<v> with nothing between it and a provider token before it, through every entry point. With codes too, when they stand inside the token and inside the value and none between the two.
+Shape: password=<v> with nothing between it and a provider token before it, through every entry point. With codes too, when they stand inside the token and inside the value and none between the two. Also the rest of a key behind a code, when a second token stands directly before the key and the rest ends in a dash and the name of a secret before a sign (`<token>ESC(Bsk-ant-<..>ESC[K<25 characters>-seESC[mcret=`): the rest reads as a name. v0.4.0 hid it.
 Hidden instead: The same with a space, a line end or a terminal code between the token and the name; what v0.4.0 hid, which did not know every code as one (a written ESC ( B, a code with two backslashes or more), because the text is also read without only the codes that v0.4.0 knew; the password of a URL directly behind a token.
 Card: TRDD-3NELS1QH
 Test: KNOWN MISS assignment-glued-to-a-token: password=<v> directly behind a token stays visible, with no code in the text and with codes inside the token and the value, with a space or a code between them it is hidden
@@ -684,7 +684,7 @@ Test: KNOWN MISS unquoted-value-under-6-characters: an unquoted value under 6 ch
 ## value-of-a-conditional
 
 Reason: (c) a bound kept for a reason named in the entry: the report of secrets-shield-core#25; in `c ? "TOKEN" : "<v>"` the first string is a value and no name, so <v> is judged by its shape, and a closed list of result and type words (PLAIN_WORD in core/patterns.ts) is no secret under any name.
-Shape: Through every entry point: a quoted <v> of 5 characters or fewer, or of 6 to 15 characters without a digit, behind `? "<secret name>" :`; and a secret that is one of the words of PLAIN_WORD, whole, under a secret name. v0.4.0 hid both.
+Shape: Through every entry point: a quoted <v> of 5 characters or fewer, or of 6 to 15 characters without a digit, behind `? "<secret name>" :` on one line, with a blank or a closing bracket before the question mark; and a secret that is one of the words of PLAIN_WORD, whole, under a secret name. v0.4.0 hid both.
 Hidden instead: The same <v> with 6 characters and a digit, or with 16 characters; the same pair without the `?`; one of the words as a tool password (`sshpass -p`) or a cookie value.
 Card: TRDD-ZY42VOQ1
 Test: KNOWN MISS value-of-a-conditional: a short word behind a question mark and a secret name, and a result word under a secret name, are left, with a digit or without the question mark the value is hidden
@@ -692,7 +692,7 @@ Test: KNOWN MISS value-of-a-conditional: a short word behind a question mark and
 ## readable-paging-value
 
 Reason: (c) a bound kept for a reason named in the entry: the report of secrets-shield-core#24; a paging position is often base64 of a small document, and random bytes are printable text almost never (isPagePosition in core/patterns.ts).
-Shape: A secret of 16 characters or more that is base64 or base64url of printable ASCII text, under a paging name (NEXT_TOKEN, PAGE_TOKEN, nextPageToken, continuation_token). v0.4.0 hid it.
+Shape: A secret of 16 characters or more that is base64 or base64url of printable ASCII text, under the name of a page token (NEXT_TOKEN, PAGE_TOKEN, nextPageToken, prev_token, continuation_token, with any prefix). v0.4.0 hid it.
 Hidden instead: The same value under any other secret name; any other value under a paging name.
 Card: TRDD-ZY42VOQ1
 Test: KNOWN MISS readable-paging-value: base64 of plain text under a paging name is left, random base64 there and the same value under another name are hidden

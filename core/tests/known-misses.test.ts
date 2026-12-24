@@ -461,6 +461,12 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
       check(`hidden without the question mark: ${name}`, !redact(`{"${name}": "${word}"}`).text.includes(word))
       check(`a result word is left: ${name}`, redact(`{"${name}": "FAIL"}`).text === `{"${name}": "FAIL"}`)
     }
+    // A question mark that ends a sentence or a line is no conditional.
+    for (const before of ["# which one?\n  ", "which one? ", "is it (this)?\n"]) check(`hidden behind a sentence: ${before}`, !redact(`${before}"password": "${word}", "n": 1`).text.includes(word))
+    for (const read of [redactText, redactJsonLine]) {
+      const line = JSON.stringify({ c: [["PASS", "FAIL"], ["TOKEN", "string"]].map(([yes, no]) => `f(c ? "${yes}" : "${no}", n);`).join(" ") })
+      check("the examples of the issue on a line of JSON", read(line).text === line)
+    }
     check("hidden as a tool password", !redact("sshpass -p failed ssh h").text.includes("failed"))
   })
   test("KNOWN MISS readable-paging-value: base64 of plain text under a paging name is left, random base64 there and the same value under another name are hidden", () => {
@@ -470,7 +476,9 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
       check(`left: ${form("")}`, redact(form(page)).text === form(page))
       check(`random hidden: ${form("")}`, !redact(form(random)).text.includes(random))
     }
-    for (const name of ["API_TOKEN", "token", "password"]) check(`hidden under ${name}`, !redact(`${name}=${page}`).text.includes(page))
+    check("left on a line of JSON", redactJsonLine(JSON.stringify({ c: `NEXT_TOKEN=${page} run` })).text.includes(page))
+    check("left in a call", redact(`setenv("NEXT_TOKEN", "${page}")`).text.includes(page))
+    for (const name of ["API_TOKEN", "token", "password", "CURSOR_API_KEY", "CURSOR_TOKEN", "NEXT_TOKEN_SECRET"]) check(`hidden under ${name}`, !redact(`${name}=${page}`).text.includes(page))
   })
   test("KNOWN MISS value-before-a-glued-secret: password=<v> with a URL password or another assignment glued to it leaves <v> visible, with a space between them it is hidden", () => {
     const value = fake(j("Tb5", "yN8cX3", "rL7gKf", "2W"))

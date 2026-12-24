@@ -243,12 +243,15 @@ const PLAIN_WORD = /^(?:FAIL|FAILED|PASS|PASSED|SKIP|SKIPPED|OK|ERROR|fail|faile
 // Pagination and continuation names are not secrets. WHY `token` must follow page/next/prev: `next-auth.session-token` is a session cookie.
 const PAGE_NAME = /(^|_)(page|next|prev|previous)(_page)?_?token(_|$)|(^|_)(cursor|continuation|pagination|paging)(_|$)/
 
+// The names of isPagePosition: a page token and nothing else in the name but a prefix. WHY not PAGE_NAME: `CURSOR_API_KEY` is the key of a service.
+const PAGE_TOKEN_NAME = /(?:^|_)(?:page|next|prev|previous|next_page|prev_page|previous_page|continuation)_?token$/
+
 /**
  * Whether `value` is a paging position: the name says so and the value is base64 of plain text, such as `{"offset":100}` (secrets-shield-core#24). WHY not by the name alone: a rotated credential can be called NEXT_TOKEN.
  * WHY 16 characters: 12 random bytes are all printable once in about 146,000 values, and each further character makes it rarer.
  */
 function isPagePosition(name: string, value: string): boolean {
-  if (!/^[A-Za-z0-9+/_-]{16,}={0,2}$/.test(value) || !PAGE_NAME.test(snakeName(name))) return false
+  if (!/^[A-Za-z0-9+/_-]{16,}={0,2}$/.test(value) || !PAGE_TOKEN_NAME.test(snakeName(name))) return false
   try {
     return /^[\x20-\x7e]+$/.test(atob(value.replace(/=+$/, "").replace(/-/g, "+").replace(/_/g, "/")))
   } catch {
@@ -659,13 +662,15 @@ function redactOverBoundJson(text: string, hits: Hits, found: Map<string, string
  * WHY: the quote that ends a value can open the next key (`"api_key": "sshpass -p <v>"password": "<w>"`, a line that lost a comma or a piece), and a pair that took it left <w> visible. WHY not only that quote: in
  * `"a": "x "<v>":"token": "<w>"` it opens the pair `"<v>":"token"`, which stays, and has the key of <w> as its value. The same retry as in redactOverBoundJson, and linear for the same reason: a value ends at the next bare quote.
  */
+// The `?` of a conditional: on the line of the pair, behind a blank or a closing bracket. WHY not any `?`: a sentence or a comment that ends in one can stand before a pair (`which one? "<name>": "<v>"`).
+const CHOICE = /[ \t)\]]\?[ \t]{0,8}\\*$/
 function replacePairs(text: string, re: RegExp, hide: (match: string, esc: string, name: string, sep: string, value: string, end: string, isChoice: boolean) => string): string {
   let out = ""
   let last = 0
   re.lastIndex = 0
   for (let m = re.exec(text); m !== null; m = re.exec(text)) {
     const end = m[5] ?? ""
-    const shown = hide(m[0], m[1] ?? "", m[2] ?? "", m[3] ?? "", m[4] ?? "", end, /\?\s{0,8}\\*$/.test(text.slice(Math.max(0, m.index - 24), m.index)))
+    const shown = hide(m[0], m[1] ?? "", m[2] ?? "", m[3] ?? "", m[4] ?? "", end, CHOICE.test(text.slice(Math.max(0, m.index - 24), m.index)))
     if (shown === m[0]) {
       re.lastIndex = m.index + 1
       continue
@@ -930,7 +935,8 @@ function withinString(text: string, isWhole: boolean, isTool = false): (start: n
     if (inside === undefined || inside[0] < part[0]) return [start, end]
     const close = inside[1] - 1
     // WHY a tool password is never the whole value of a member: its command would stand in another string (`"command":"curl -u"` and, further on, `"cwd":"/tmp"`).
-    if (isTool && at === line.indexOf("\x22", inside[0]) + 1 && /:\s*$/.test(line.slice(Math.max(0, inside[0] - 8), inside[0]))) return undefined
+    // WHY only in a line that is JSON as a whole: in `curl -u '{"<user>":"<v>"}'` the command stands before the JSON.
+    if (isTool && part[0] === 0 && at === line.indexOf("\x22", inside[0]) + 1 && /:\s*$/.test(line.slice(Math.max(0, inside[0] - 8), inside[0]))) return undefined
     if (at <= close) return at < close ? [start, Math.min(end, from + close)] : undefined
     return /^-?\d[\d.eE+-]*$/.test(text.slice(start, end)) ? [start, end] : undefined
   }
@@ -1274,7 +1280,7 @@ function redactCallValues(text: string, hits: Hits, found: Map<string, string>):
     // follow a name quoted with `'` or a backtick.
     if (quote === '"' && nameQuote !== '"' && /^[,:\]}]/.test(value)) continue
     // A value that never closed is judged as unquoted, as the JSON pass does.
-    if (!looksSecret(value, Object.is(text[end], quote))) continue
+    if (!looksSecret(value, Object.is(text[end], quote)) || isPagePosition(name!, value)) continue
     if (isStrongName(name!) && !strongValue(value)) continue
     hits.assignment = (hits.assignment ?? 0) + 1
     if (propagates(value)) found.set(value, 'assignment')
@@ -1619,8 +1625,12 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
   const early = stripTerminalCodes(text, V040_CODE)
   // WHY without the tool passwords, which v0.4.0 did not have: such a password takes a written code for a part of it, and on a raw line of JSON it ran past the quote that ends its string and broke the document inside.
   const earlier = early.clean === clean ? {} : readFree(early.clean, i => early.at[i]!, false)
-  const apart = partAtCodes(clean, at)
-  const parted = apart === undefined ? {} : readFree(apart.clean, i => apart.at[i]!)
+  // WHY parted in two ways: `AKIA<8>ESC[m<8>ESC[mdb_ESC[mpassword=` needs a space at the second code, where the name starts, and `AKIA<8>ESC[m<8>ESC[mpassword=` none at the first, where a name could start too.
+  const parted: Hits[] = []
+  const apart = partAtCodes(clean, at, false)
+  if (apart !== undefined) parted.push(readFree(apart.clean, i => apart.at[i]!))
+  const late = partAtCodes(clean, at, true)
+  if (late !== undefined && late.clean !== apart?.clean) parted.push(readFree(late.clean, i => late.at[i]!))
   const whole = readFree(clean, i => at[i]!)
   if (marks.size === 0) return plain
   // WHY: a rule that ends a value at a `;` can end it inside `ESC[01;31m`, and the half of the code that is left would print as text. WHY not a link: its address can hold a hidden password, and the mark stands in it.
@@ -1630,7 +1640,7 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
   }
   // The readings of the whole text find mostly the same secrets, so a kind counts as its larger number, as in redactAnsi. A kind that only pieces had is not counted.
   const kinds = new Set([...marks.values()].flat())
-  for (const some of [counts, earlier, parted]) for (const [kind, n] of Object.entries(some)) if (whole[kind] !== undefined || kinds.has(mark(kind))) whole[kind] = Math.max(whole[kind] ?? 0, n)
+  for (const some of [counts, earlier, ...parted]) for (const [kind, n] of Object.entries(some)) if (whole[kind] !== undefined || kinds.has(mark(kind))) whole[kind] = Math.max(whole[kind] ?? 0, n)
   addHits(hits, whole)
   const parts: string[] = []
   for (let i = 0; i < text.length; ) {
@@ -1652,13 +1662,14 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
 const BEGINS =
   /^(?:GOCSPX-|ya29\.|1\/\/0|AKIA|ASIA|gh[pousr]_|github_pat_|gl[a-z]{2,6}-|[sr]k[-_]|xapp-|xox[a-z][-.]|whsec_|AIza|eyJ|npm_|dckr_|pypi-|hf_|SG\.|Bearer[ \t]|(?:sshpass|docker|curl|openssl|mysql[a-z]*|mariadb[a-z-]*)(?:\.exe)?[ \t\x22\x27\x60\\]|config(?:ure)?[ \t]+set[ \t]|(?:machine|default)\s|(?:set-)?cookie["']?[ \t]{0,3}[=:]|(?:proxy-)?authorization["']?[ \t]{0,3}[=:]|[a-z][a-z0-9+.-]{0,30}:\/\/)/i
 const NAME_AND_SIGN = /^(-{0,2})([A-Za-z_][A-Za-z0-9_.-]{0,60})["']?[ \t]{0,3}[=:]/
-/** Whether a secret begins at `at` of `clean`; `isCut` tells whether a code stood right before a place. */
-function startsBeginning(clean: string, at: number, isCut: (place: number) => boolean): boolean {
+/** Whether a secret begins at `at` of `clean`; `isCut` tells whether a code stood right before a place. `isLate`: the name of a secret begins at the last code before which it is one, and it can start with dashes. */
+function startsBeginning(clean: string, at: number, isCut: (place: number) => boolean, isLate: boolean): boolean {
   const text = clean.slice(at, at + 96)
   if (BEGINS.test(text)) return true
   // WHY only the name of a secret: a code can stand inside a name, and a space before the rest of it would break the name.
   const named = NAME_AND_SIGN.exec(text)
   if (named === null || !isSecretName(named[2]!)) return false
+  if (!isLate) return named[1] === ""
   // WHY not when a code further on in the name stands before the name of a secret too: `AKIA<8 letters>ESC[K<8 letters>ESC[mpassword=<v>` is a token and a name, and a space at the first code cut the token.
   const start = named[1]!.length
   for (let i = 1; i < start + named[2]!.length; i++) if (isCut(at + i) && isSecretName(named[2]!.slice(Math.max(0, i - start)))) return false
@@ -1666,9 +1677,9 @@ function startsBeginning(clean: string, at: number, isCut: (place: number) => bo
 }
 
 /**
- * `clean`, the text without codes, with a space before each beginning that a removed code glued to the word before it, and the places of its characters (-1 for the space); undefined when there is none.
+ * `clean`, the text without codes, with a space before each beginning that a removed code glued to the word before it, and the places of its characters (-1 for the space); undefined when there is none. `isLate`: see startsBeginning.
  */
-function partAtCodes(clean: string, at: readonly number[]): { clean: string; at: number[] } | undefined {
+function partAtCodes(clean: string, at: readonly number[], isLate: boolean): { clean: string; at: number[] } | undefined {
   const parts: string[] = []
   const places: number[] = []
   let done = 0
@@ -1678,7 +1689,7 @@ function partAtCodes(clean: string, at: readonly number[]): { clean: string; at:
     for (; done < end; done++) places.push(at[done]!)
   }
   for (let i = 1; i < clean.length; i++) {
-    if (!isCut(i) || !/[\w-]/.test(clean[i - 1]!) || !startsBeginning(clean, i, isCut)) continue
+    if (!isCut(i) || !/[\w-]/.test(clean[i - 1]!) || !startsBeginning(clean, i, isCut, isLate)) continue
     copy(i)
     parts.push(' ')
     places.push(-1)
@@ -2173,7 +2184,8 @@ export function redactBlocks(content: readonly Block[]): { content: Block[]; hit
   const first = mapBlockTexts(content, text => {
     originals.push(text)
     const done: Hits = {}
-    const out = redactInto(text, done, found)
+    // Past the terminal codes, as redactDeep reads a string.
+    const out = readPastCodes(text, done, found, readPiece)
     addHits(hits, done)
     return out
   })

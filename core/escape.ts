@@ -18,9 +18,9 @@ export const TERMINAL_CODE = new RegExp(
   'g',
 )
 // The codes that v0.4.0 knew: written ones with one backslash only, and no written link or character set. readPastCodes reads a text without these too, so that nothing v0.4.0 hid can show.
-// WHY a written code with a backslash before it and a double quote behind it stays: taken out of a string that is nothing but such a code, it left one backslash before the quote that ends the string, and the value ran on into the next member.
+// WHY a written code with a backslash before it and a double quote behind it, itself bare or written with backslashes, stays: taken out of a string that is nothing but such a code, it left one backslash before the quote that ends the string, and the value ran on into the next member.
 const V040_WRITTEN = String.raw`\\(?:[uU]001[bB]|x1[bB]|033|e)\[(?:[0-9;:]*m|[0-9]*K)`
-export const V040_CODE = new RegExp(String.raw`\x1b\[[0-9;:]*m|\x1b\[[0-9]*K|\x1b\][^\r\n\x07\x1b\x9c]*(?:\x07|\x1b\\|\x9c)|\x1b\(B|(?<!\\)${V040_WRITTEN}|${V040_WRITTEN}(?!")`, 'g')
+export const V040_CODE = new RegExp(String.raw`\x1b\[[0-9;:]*m|\x1b\[[0-9]*K|\x1b\][^\r\n\x07\x1b\x9c]*(?:\x07|\x1b\\|\x9c)|\x1b\(B|(?<!\\)${V040_WRITTEN}|${V040_WRITTEN}(?!\\*")`, 'g')
 // WHY: the pass must see the text a reader sees, and the index map is what puts each mark back on the raw input.
 export function stripTerminalCodes(text: string, codes: RegExp = TERMINAL_CODE): { clean: string; at: number[] } {
   let clean = ''

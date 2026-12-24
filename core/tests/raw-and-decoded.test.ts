@@ -193,3 +193,32 @@ describe("a line of JSON is read raw and decoded, and what either reading hides 
     }
   })
 })
+
+// Found by the review of 0.5.0-rc8 before it was built.
+describe("places where two codes, or a code and a quote, stand near a name", () => {
+  const [A, B] = [["AK", "IA", "4P6KYAJ5"].join(""), "7N4LWSTQ"]
+  const CODES = [`${ESC}[0m`, `${ESC}[K`, `${ESC}(B`, "\\u001b[0m"]
+  test("a token cut by a code is hidden, with a name behind it that a code cuts too", () => {
+    for (const code of CODES) for (const prefix of ["", "db_", "my", "app-", "x_"]) for (const [name, read] of Object.entries(readers)) {
+      const out = read(`see ${A}${code}${B}${code}${prefix}${code}password=${V} end`).text
+      expect([name, code, prefix, out.includes(A), out.includes(B), shows(out, V)]).toEqual([name, code, prefix, false, false, false])
+    }
+  })
+  test("a name that a code cuts before its dash is one name", () => {
+    for (const code of CODES) for (const text of [`9${code}access${code}-token=${V}`, `x:9${code}db${code}-password=${V}`, `a/b${code}db${code}-password=${V}`]) expect([text, shows(redact(text).text, V)]).toEqual([text, false])
+  })
+  test("a quoted value behind a code stays in its document, and the line stays JSON", () => {
+    for (const key of ["password", "credentials", "note"]) for (const code of CODES) for (const depth of [1, 2, 3]) for (const read of [redactText, redactJsonLine]) {
+      const out = read(nest(`token=${code}"${V}" end`, depth, key)).text
+      expect([key, code, depth, shows(out, V)]).toEqual([key, code, depth, false])
+      JSON.parse(out)
+    }
+  })
+  test("a user and a password given to curl as JSON", () => {
+    for (const text of [`curl -u '{"admin":"${V}"}' https://h.example`, `curl -u {"admin":"${V}"} https://h.example`]) for (const read of [redact, redactText]) expect(shows(read(text).text, V)).toBe(false)
+  })
+  test("redactBlocks hides what redactText hides behind a tool option and a code", () => {
+    const text = nest(`docker login -p ${ESC}[Ktoken: ${V}`, 1)
+    expect(shows(JSON.stringify(redactBlocks([{ type: "text", text }]).content), V)).toBe(false)
+  })
+})
