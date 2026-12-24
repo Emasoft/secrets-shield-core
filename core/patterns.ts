@@ -1884,6 +1884,7 @@ function newSpans(before: string, after: string): Span[] {
   }
   return spans
 }
+const LONGEST_IN_PARTS = 20_000
 const CODE_SPLIT = new RegExp("(" + TERMINAL_CODE.source + ")")
 /**
  * The stretches of `text` that are hidden in `shown`, a redaction of it, each with the marks that stand for it, or undefined when a piece that stayed has no place. `text` without them is what `shown` shows, always.
@@ -1899,12 +1900,20 @@ function stretchesOf(text: string, shown: string): Span[] | undefined {
       marks.push(part)
       continue
     }
-    const start = text.indexOf(part, at)
-    if (start === -1) return undefined
-    if (start > at) spans.push({ start: at, end: start, marks })
-    else if (marks.length > 0) return undefined
-    marks = []
-    at = start + part.length
+    // WHY in parts when it does not stand there whole: a character of a hidden value can go from the middle of a piece (`<v>ESC];;BEL,` is one word of the shell without its code). Without that the reading with it was dropped,
+    // and what only that one hides stayed visible. Any places will do: what stays is what both readings show, so it is never more than either shows. WHY a bound: each part can cost a search of the whole text.
+    for (let rest = part; rest !== ""; ) {
+      let length = rest.length
+      let start = text.indexOf(rest, at)
+      while (start < 0 && length > 1 && text.length <= LONGEST_IN_PARTS) start = text.indexOf(rest.slice(0, (length = length >> 1)), at)
+      if (start < 0) return undefined
+      while (length < rest.length && text.charAt(start + length) === rest.charAt(length)) length++
+      if (start > at) spans.push({ start: at, end: start, marks })
+      else if (marks.length > 0) return undefined
+      marks = []
+      at = start + length
+      rest = rest.slice(length)
+    }
   }
   if (at < text.length) spans.push({ start: at, end: text.length, marks })
   else if (marks.length > 0) return undefined

@@ -383,6 +383,14 @@ describe("conditions that no other test needs", () => {
     const line = JSON.stringify({ note: "\\u001b(B", b: JSON.stringify({ c: `curl -u me:-${AWS}\u00e9\\u001b(B${V}`, d: "x" }) })
     for (const read of [redactText, redactJsonLine]) expect(shows(read(line).text, V, AWS)).toBe(false)
   })
+  test("a character that goes from the middle of a piece does not drop the second reading", () => {
+    const text = `sshpass -pEY${ESC}];;\x07, ${ESC}(BCookie:session=${V}${ESC}[J${W}`
+    for (const depth of [1, 2, 3]) for (const read of [redactText, redactJsonLine]) {
+      const out = read(nest(text, depth)).text
+      expect([depth, shows(out, V, W)]).toEqual([depth, false])
+      expect(unnest(out, depth)).toContain("Cookie:session=[JANITOR-REDACTED:assignment]")
+    }
+  })
   test("a token keeps the kind of its own rule when both readings hide it", () => {
     const line = JSON.stringify({ password: `${AWS}${ESC}[0m`, b: "x" })
     expect(redactText(line).hits).toEqual({ "aws-access-key": 1 })
