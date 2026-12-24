@@ -275,7 +275,7 @@ export function isDottedName(value: string): boolean {
 // The defining line of such a value is always hidden by the passes that found it; only the spreading is refused.
 export function propagates(value: string): boolean {
   // Marker text is never a value to hunt for: hideKnown skips markers, and a value that holds one is not a secret.
-  if (value.replace(MARKS, '') !== value || value.includes('JANITOR-REDACTED')) return false
+  if (!Object.is(value.replace(MARKS, ''), value) || value.includes('JANITOR-REDACTED')) return false
   if (PLACEHOLDER.test(value) || value.length < 10 || isOnlyCodes(value)) return false
   if (/^\d+$/.test(value) || /^(.)\1*$/s.test(value)) return false
   const hasDigit = /\d/.test(value)
@@ -303,7 +303,7 @@ function applyRuleFrom(text: string, rule: Rule, hits: Hits, found?: Map<string,
   return text.replace(rule.pattern, (match: string, ...groups: unknown[]) => {
     // With `after`, only a match that starts right behind that character counts (applyAfterEscapes); with `orBefore` also one that ends right before it (applyBesideMasks).
     if (after !== undefined) {
-      const at = groups.find(value => typeof value === "number") as number
+      const at = groups.find(value => Object.is(typeof value, "number")) as number
       if (text[at - 1] !== after && !(orBefore && text[at + match.length] === after)) return match
     }
     const group = rule.group ?? 0
@@ -325,7 +325,7 @@ function applyRuleFrom(text: string, rule: Rule, hits: Hits, found?: Map<string,
 function hasScheme(text: string, end: number): boolean {
   // WHY (TRDD-3NELS1QH): a token with no character between it and `https://user:<v>@host` takes the letters of the scheme with it, and the password stayed visible behind the marker. WHY a slice: the marker ends here, and
   // no kind is longer than a few words, so nothing is searched further back.
-  if (text[end - 1] === ']' && MARK_END.test(text.slice(Math.max(0, end - 100), end))) return true
+  if (Object.is(text[end - 1], ']') && MARK_END.test(text.slice(Math.max(0, end - 100), end))) return true
   const isLetter = (code: number): boolean => (code >= 65 && code <= 90) || (code >= 97 && code <= 122)
   const isDigit = (code: number): boolean => code >= 48 && code <= 57
   let start = end
@@ -742,7 +742,7 @@ function redactConnectionStrings(text: string, hits: Hits, found: Map<string, st
     // WHY: a value that holds a marker was hidden by an earlier rule, which already counted it; hiding it again would
     // count it twice and swap its kind. Never MARKS.test(): MARKS has the g flag and keeps lastIndex between calls.
     // A value that only partly holds a marker is a known miss.
-    if (value.replace(MARKS, '') !== value) return match
+    if (!Object.is(value.replace(MARKS, ''), value)) return match
     // WHY: `Password=changeme;` and `Password=<your-password>;` are placeholders, not credentials.
     if (PLACEHOLDER.test(value)) return match
     // WHY: `a=1;password=getPw()`, `x;password=input.value` and `Password=${DB_PASS}` are code, not a literal key.
@@ -796,7 +796,7 @@ function isCodeShape(prefix: string, name: string, value: string, quote: string)
  */
 function inlineHides(name: string, value: string, quoted: boolean, next: string, flag: boolean): boolean {
   if (!isSecretName(name)) return false
-  if (value.replace(MARKS, '') !== value) return false
+  if (!Object.is(value.replace(MARKS, ''), value)) return false
   if (flag && (/[_-]stdin$/.test(name) || name.startsWith('no-'))) return false
   if (/^[=>~:]/.test(value)) return false
   // An unquoted value that stops at `{` right after a `$` is the start of a `${...}` interpolation (`access_token=${secret}`), not a value: hiding the `$` would leave `{secret}` visible and prove nothing.
@@ -838,7 +838,7 @@ function jsonParts(line: string): Array<[number, number]> {
   const brackets = /[{[]/g
   for (let match = brackets.exec(line); match !== null && failed < 8; match = brackets.exec(line)) {
     const end = closingBracket(line, match.index)
-    if (end !== -1 && isJsonDocument(line.slice(match.index, end))) {
+    if (end >= 0 && isJsonDocument(line.slice(match.index, end))) {
       parts.push([match.index, end])
       brackets.lastIndex = end
     } else failed++
@@ -903,6 +903,13 @@ function quotedAt(text: string, at: number): [number, number] | undefined {
   return [start, start + m[3]!.length]
 }
 
+const CODE_AT = new RegExp(TERMINAL_CODE.source, "y")
+/** Whether a code of TERMINAL_CODE starts at `at`. */
+function startsWithCode(text: string, at: number): boolean {
+  CODE_AT.lastIndex = at
+  return CODE_AT.test(text)
+}
+
 /**
  * Hides the value of every match of `re` that inlineHides accepts (kind assignment). WHY an exec loop and not one replace (TRDD-0UVFDPQP): a match that is not hidden has already read
  * its value, and that value can hold the assignment to hide (`config: api_key=<v>`, `run: "API_KEY=<v> npm start"`), so a rejected match resumes right after its name and separator, where the
@@ -919,7 +926,8 @@ function hideInline(text: string, re: RegExp, hits: Hits, found: Map<string, str
     const quote = m[3] !== undefined ? '"' : m[4] !== undefined ? "'" : m[5] !== undefined ? '`' : ''
     const taken = m[3] ?? m[4] ?? m[5] ?? m[6] ?? ''
     // WHY an escape byte at the end of an unquoted value is no part of it when a bracket follows: the two open a terminal code (`password=<v>ESC[?25h`), and the bracket read as the one of an index or a call, which left the value visible.
-    const isCode = quote === "" && taken.endsWith("\x1b") && /[[(]/.test(text.charAt(m.index + m[0].length))
+    // WHY not for a code of TERMINAL_CODE: the readings without codes judge what stands behind it, and `token=fetchToken2ESC[33m(x)`, coloured source, is a call.
+    const isCode = quote === "" && taken.endsWith("\x1b") && /[[(]/.test(text.charAt(m.index + m[0].length)) && !startsWithCode(text, m.index + m[0].length - 1)
     const value = isCode ? taken.slice(0, -1) : taken
     const end = m.index + m[0].length - (isCode ? 1 : 0)
     const valueStart = m.index + prefix.length
@@ -990,7 +998,7 @@ function cookiePairs(text: string, offset: number, spans: Array<[number, number]
       at = COOKIE_PAIR.lastIndex
       if (
         (COOKIE_SESSION_NAME.test(name) || isSecretName(name)) && !PAGE_NAME.test(snakeName(name)) && value.length >= 3 &&
-        value.replace(MARKS, '') === value && !value.startsWith('[REDACTED-BY-SECRET-SHIELD') && !PLACEHOLDER.test(value)
+        Object.is(value.replace(MARKS, ''), value) && !value.startsWith('[REDACTED-BY-SECRET-SHIELD') && !PLACEHOLDER.test(value)
       ) spans.push([start, start + value.length])
     } else {
       COOKIE_SPACED.lastIndex = at
@@ -1103,7 +1111,7 @@ function redactCurlCookies(text: string, hits: Hits, found: Map<string, string>)
     CURL.lastIndex = 0
     for (let match = CURL.exec(text); match !== null; match = CURL.exec(text)) {
       const before = text.charAt(match.index - 1)
-      CURL.lastIndex = curlCommand(text, CURL.lastIndex, before === '"' || before === "'" || before === '`' ? before : '', reading, spans)
+      CURL.lastIndex = curlCommand(text, CURL.lastIndex, /^[\x22\x27\x60]$/.test(before) ? before : '', reading, spans)
     }
   }
   // The readings mostly find the same values: one span for those that overlap.
@@ -1224,7 +1232,7 @@ function redactCallValues(text: string, hits: Hits, found: Map<string, string>):
     // follow a name quoted with `'` or a backtick.
     if (quote === '"' && nameQuote !== '"' && /^[,:\]}]/.test(value)) continue
     // A value that never closed is judged as unquoted, as the JSON pass does.
-    if (!looksSecret(value, text[end] === quote)) continue
+    if (!looksSecret(value, Object.is(text[end], quote))) continue
     if (isStrongName(name!) && !strongValue(value)) continue
     hits.assignment = (hits.assignment ?? 0) + 1
     if (propagates(value)) found.set(value, 'assignment')
@@ -1335,7 +1343,7 @@ function hideBesideRuns(text: string, hits: Hits, found: Map<string, string>): s
   let out = text
   for (const rule of FIXED_LENGTH) out = applyRule(out, rule, hits, found)
   for (const runs of X_RUNS) {
-    if (out.search(runs) === -1) continue
+    if (out.search(runs) < 0) continue
     const sentinel = unusedCharacter(out)
     out = out.replace(runs, run => sentinel + run + sentinel)
     for (const rule of [...TOKENS, jwtWide]) {
@@ -1533,7 +1541,7 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
     const free: Hits = {}
     const values = new Map(found)
     const out = hideKnown(read(clean, free, values), values)
-    if (out === clean) return free
+    if (Object.is(out, clean)) return free
     for (const span of newSpans(clean, out)) {
       const own = span.marks
       const taken: number[] = []
@@ -1680,7 +1688,7 @@ function newSpans(before: string, after: string): Span[] {
     at = end + piece.length
     while (marks.length > 1 && before.startsWith(marks[0]!, start)) start += marks.shift()!.length
     while (marks.length > 1 && before.slice(start, end).endsWith(marks[marks.length - 1]!)) end -= marks.pop()!.length
-    if (before.slice(start, end) !== marks[0] || marks.length > 1) spans.push({ start, end, marks })
+    if (!Object.is(before.slice(start, end), marks[0]) || marks.length > 1) spans.push({ start, end, marks })
   }
   return spans
 }
@@ -1861,7 +1869,7 @@ function isJsonDocument(text: string): boolean {
   if (first !== '{' && first !== '[') return false
   try {
     const value: unknown = JSON.parse(text)
-    return typeof value === 'object' && value !== null
+    return Object.is(typeof value, 'object') && !Object.is(value, null)
   } catch {
     return false
   }
@@ -1882,8 +1890,8 @@ function redactMemberValue(key: string, value: string, hits: Hits, found: Map<st
   // WHY the one value of the pair and not member[key]: a rule can rewrite the key itself (a key that is a secret token, or a copy of a value already found), so the lookup by the original key gave undefined and String(undefined) was written back as the text "undefined". The pair holds one member, so its one value is the hidden value whatever the key became.
   // WHY a pair that a rule broke hides the whole value and does not throw: something in it was a secret, and an error here made redactText leave every other string of the line unread.
   try {
-    const values = Object.values(JSON.parse(`{${hidden}}`) as Record<string, unknown>)
-    if (Object.is(values.length, 1) && typeof values[0] === "string") return values[0]
+    const [only, ...more] = Object.values(JSON.parse(`{${hidden}}`) as Record<string, unknown>)
+    if (typeof only === "string" && Object.is(more.length, 0)) return only
   } catch {}
   return mark("assignment")
 }
