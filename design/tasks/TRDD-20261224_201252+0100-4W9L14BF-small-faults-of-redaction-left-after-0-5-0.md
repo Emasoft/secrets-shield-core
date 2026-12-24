@@ -26,6 +26,7 @@ Found by the reviews of 0.5.0-rc8 and by the janitor on 2026-12-24. All of them 
 3. redactDeep over many strings, each with a terminal code and its own secret: the CPU time grows with strings times values (1,600 strings of 68 characters: 2.9 s, v0.4.0 5.1 s).
 4. A password behind an expression (password = env.PW || "<v>", password = c ? "<a>" : "<b>") is not hidden by any version. It is secrets-shield-core#26. The rule is new. The main agent put it into 0.6.0 on 2026-12-24 under the owner's order of that day ("fix all issues and complete all TRDDs. decide yourself on the other things"); the owner had chosen only the glued keys for 0.6.0 on 2026-12-23 and can take it out again.
 5. A copy of a hidden value that starts with b, f, n, r, t or u and stands behind a single backslash takes the backslash with it, also in text that is no JSON (`C:\<v>`).
+6. leafStrings follows a document in a string down to JSON_NESTING_DEPTH. Deeper, an unfinished command (mysql -u root -p) still takes the rest of its inner document, as in 0.5.0-rc7 at every depth.
 
 ## Approval log
 

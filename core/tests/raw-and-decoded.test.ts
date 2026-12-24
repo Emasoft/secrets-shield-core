@@ -378,4 +378,17 @@ describe("conditions that no other test needs", () => {
     const line = JSON.stringify({ password: "password=", b: `${V}curl -u me:${ESC}[31mcurl -u me:${ESC}(Bpassword=`, e: " x  " })
     expect((JSON.parse(redactText(line).text) as { b: string }).b).toContain(`curl -u me:${ESC}(B`)
   })
+  const AWS = ["AK", "IA", "WMQMNDK3TQN6TR7K"].join("")
+  test("a stretch that starts inside a longer one does not end it", () => {
+    const line = JSON.stringify({ note: "\\u001b(B", b: JSON.stringify({ c: `curl -u me:-${AWS}\u00e9\\u001b(B${V}`, d: "x" }) })
+    for (const read of [redactText, redactJsonLine]) expect(shows(read(line).text, V, AWS)).toBe(false)
+  })
+  test("a token keeps the kind of its own rule when both readings hide it", () => {
+    const line = JSON.stringify({ password: `${AWS}${ESC}[0m`, b: "x" })
+    expect(redactText(line).hits).toEqual({ "aws-access-key": 1 })
+  })
+  test("a token cut by a code before a name that a code cuts too, where the rest of the name says nothing", () => {
+    const gl = ["gl", "pat-", "np4rgnecT38Tc6O49CDW"].join("")
+    expect(shows(redact(`${gl.slice(0, 12)}${ESC}[0m${gl.slice(12)}${ESC}[0mdb_pass${ESC}[0mword=${V}`).text, V, gl)).toBe(false)
+  })
 })
