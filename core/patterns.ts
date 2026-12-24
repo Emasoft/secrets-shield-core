@@ -1299,7 +1299,7 @@ function keysFrom(run: string, names: readonly number[], at: number, known: Map<
  */
 function hideGluedKeys(text: string, hits: Hits, found: Map<string, string>): string {
   return text.replace(KEY_RUN, (run, at: number) => {
-    // A run with no digit is words or a placeholder (`sk-sk-sk-`), not two keys.
+    // A trade-off: a run with no digit is taken for words or a placeholder (`sk-sk-sk-`), which costs time for nothing. Two keys without one digit between them are very rare and are left to the other rules.
     if (!/\d/.test(run)) return run
     const names = [...run.matchAll(KEY_NAME)].map(m => m.index)
     if (names.length < 2) return run

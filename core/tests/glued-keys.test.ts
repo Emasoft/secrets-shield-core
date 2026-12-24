@@ -103,6 +103,11 @@ describe("provider keys with nothing between them (TRDD-TAZDN7T1)", () => {
       const row = Array.from({ length: 2 + (i % 5) }, () => make[(next(make.length * 64) / 64) | 0]!())
       const text = `a\t${row.join("")}\n`
       for (const out of [redact(text).text, redactText(JSON.stringify({ c: text })).text, redactJsonLine(JSON.stringify({ c: text })).text]) expect(row.filter(key => out.includes(key.slice(-12))).length).toBe(0)
+      // The same with a colour code between the keys, and inside each.
+      for (const coded of [row.join("\x1b[31m"), row.map(key => `${key.slice(0, 15)}\x1b[31m${key.slice(15)}`).join("")]) for (const out of [redact(`x ${coded} end`).text, redactText(JSON.stringify({ c: coded })).text, redactJsonLine(JSON.stringify({ c: coded })).text, redactAnsi(`x ${coded} end`).text]) {
+        const seen = out.replaceAll("\x1b[31m", "").replaceAll("\\u001b[31m", "")
+        expect(row.filter(key => seen.includes(key.slice(-12))).length).toBe(0)
+      }
     }
   })
   test("the end of one key and the name of the next one read as a third name", () => {
