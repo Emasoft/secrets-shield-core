@@ -305,3 +305,47 @@ describe("what is a code and what is a password", () => {
     expect(redactText(line)).toEqual({ text: line, hits: {} })
   })
 })
+
+// From the review for false hits and the review of the newest changes, both on 0.5.0-rc8 before it was built.
+describe("coloured source is source", () => {
+  const same = (text: string): void => {
+    for (const [name, read] of Object.entries(readers)) expect([name, read(text)]).toEqual([name, { text, hits: {} }])
+  }
+  test("an identifier before a code as cat -v prints it, with a member, a call or a template behind it", () => {
+    same("login(token=cache2^[[90m.^[[39mget(key), user=me)")
+    same("login(password=self.settings.auth.^[[01;31m^[[Kpassword^[[m^[[K)")
+    same("`access_token=ya29.$^[[33m{first}^[[39m.${segment}`")
+    for (const behind of ["", " done", ")", ",", ";"]) expect(shows(redact(`password=${V}^[[0m${behind}`).text, V)).toBe(false)
+  })
+  test("a coloured bracket before a list of names in quotes is no call", () => {
+    same(JSON.stringify({ stdout: `    ${ESC}[1m[${ESC}(B${ESC}[m'gitlab-scim-token', 'gitlab-scim-token', j('gl', 'soat-'), slice(20, 18)],` }))
+  })
+  test("a command between two links, before a line end", () => {
+    const link = (text: string): string => `${ESC}]8;;https://docs.example/a${ESC}\\${text}${ESC}]8;;${ESC}\\`
+    for (const depth of [1, 2, 3, 4]) {
+      const line = nest(`run ${link("mysql -u root -p")}${ESC}[0m to log in\ntoken=${W}\n`, depth)
+      const out = redactText(line).text
+      expect(unnest(out, depth)).toBe(`run ${link("mysql -u root -p")}${ESC}[0m to log in\ntoken=[JANITOR-REDACTED:assignment]\n`)
+      const plain = nest(`${link("Password:")}\nlogin2 failed\n`, depth)
+      expect(redactText(plain)).toEqual({ text: plain, hits: {} })
+    }
+  })
+})
+
+describe("the second value of a string", () => {
+  test("behind a hidden one, a code and a name that the code glues to it", () => {
+    for (const between of ["", `${ESC}[K`]) {
+      const text = JSON.stringify({ a: `api_key=${V}${ESC}[Kaccess-token: ${between}"${W}" end` })
+      for (const out of [redactText(text).text, redactJsonLine(text).text, JSON.stringify(redactBlocks([{ type: "text", text }]).content)]) expect(shows(out, V, W)).toBe(false)
+    }
+  })
+  test("a copy that starts inside an escape takes the escape with it, any other backslash stays", () => {
+    for (const [first, escape] of [["b", "\\u001"], ["n", "\\"], ["7", "\\u000"]]) {
+      const value = `${first}Kd8f-Qz3xLm92`
+      const out = redactText(`{"a":"password=${value}","b":"x${escape}${value} y"}`).text
+      expect([first, shows(out, value.slice(1))]).toEqual([first, false])
+      expect((JSON.parse(out) as { b: string }).b).toBe("x[JANITOR-REDACTED:assignment] y")
+    }
+    expect(redact(`password=${V}-x9\nC:\\${V}-x9`).text).toBe("password=[JANITOR-REDACTED:assignment]\nC:\\[JANITOR-REDACTED:assignment]")
+  })
+})

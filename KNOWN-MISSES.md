@@ -630,7 +630,7 @@ Test: KNOWN DEFECT TRDD-PJ5HZQ8W terminal-code-gaps: a cursor move splits a toke
 
 Reason: (c) a bound kept for a reason named in the entry: a token rule takes every letter behind the token, so the name of an assignment that stands directly behind it goes with it, and no name is left for the value. Text with terminal codes is read as the same text without them.
 Shape: password=<v> with nothing between it and a provider token before it, through every entry point. With codes too, wherever they stand inside the token or the value, when none stands between the two. Also the rest of a key behind a code, when a second token stands directly before the key and the rest ends in a dash and the name of a secret before a sign (`<token>ESC(Bsk-ant-<..>ESC[K<25 characters>-seESC[mcret=`): the rest reads as a name. v0.4.0 hid it.
-Hidden instead: The same with a space, a line end or a terminal code between the token and the name; what v0.4.0 hid, which did not know every code as one (a written ESC ( B, a code with two backslashes or more), because the text is also read without only the codes that v0.4.0 knew; the password of a URL directly behind a token.
+Hidden instead: The same with a space, a line end or a terminal code between the token and the name; most of what v0.4.0 hid, which did not know every code as one (a written ESC ( B, a code with two backslashes or more), because the text is also read without only the codes that v0.4.0 knew; the password of a URL directly behind a token.
 Card: TRDD-3NELS1QH
 Test: KNOWN MISS assignment-glued-to-a-token: password=<v> directly behind a token stays visible, with no code in the text and with codes inside the token and the value, with a space or a code between them it is hidden
 
@@ -693,7 +693,15 @@ Test: KNOWN MISS result-word-under-a-secret-name: a result or type word under a 
 ## readable-paging-value
 
 Reason: (c) a bound kept for a reason named in the entry: the report of secrets-shield-core#24; a page position is often base64 of a small JSON object (isPagePosition in core/patterns.ts).
-Shape: Through every entry point: a value of 16 characters or more that is base64 or base64url of a JSON object in printable ASCII, in which the rules of this library find nothing and no colon stands between two word characters, under the name of a page token (NEXT_TOKEN, PAGE_TOKEN, nextPageToken, prev_token, continuation_token, with any prefix). A secret in that object under a name that is not known as one stays visible with it. v0.4.0 hid the value.
+Shape: Through every entry point: a value of 16 characters or more that is base64 or base64url of a JSON object in printable ASCII, in which the rules of this library find nothing and no string has a colon in it, under the name of a page token (NEXT_TOKEN, PAGE_TOKEN, nextPageToken, prev_token, continuation_token, with any prefix). A secret in that object under a name that is not known as one stays visible with it. v0.4.0 hid the value.
 Hidden instead: The same value under any other secret name; any other value under such a name, base64 of `<user>:<password>` or of an object with a password included.
 Card: TRDD-ZY42VOQ1
 Test: KNOWN MISS readable-paging-value: base64 of plain text under a paging name is left, random base64 there and the same value under another name are hidden
+
+## value-behind-an-expression
+
+Reason: (d) an open gap: the assignment passes take the value right behind the sign, and what stands there is a name or a condition; a rule for the strings behind it is new and needs the owner's decision (TRDD-4W9L14BF, item 4).
+Shape: Through every entry point: a password in quotes behind an operator, `password = env.PW || "<v>"`, with `??`, and both strings of `password = c ? "<a>" : "<b>"`. No version hid them.
+Hidden instead: The same string right behind the sign; a provider token in any of these places.
+Card: TRDD-4W9L14BF
+Test: KNOWN DEFECT TRDD-4W9L14BF value-behind-an-expression: a password behind an operator or a condition is visible, right behind the sign it is hidden

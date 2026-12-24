@@ -248,13 +248,14 @@ const PAGE_TOKEN_NAME = /(?:^|_)(?:page|next|prev|previous|next_page|prev_page|p
 
 /**
  * Whether `value` is a paging position: the name is one of a page token and the value is base64 of a JSON object, such as `{"offset":100}`, in which these rules find nothing (secrets-shield-core#24).
- * WHY not by the name alone: a rotated credential can be called NEXT_TOKEN. WHY no colon between two words: `<user>:<password>` is written in base64 too.
+ * WHY not by the name alone: a rotated credential can be called NEXT_TOKEN. WHY no colon in a string of it: `<user>:<password>` is a value too.
  */
+const hasColon = (node: unknown): boolean => (typeof node === "string" ? node.includes(":") : typeof node === "object" && node !== null && Object.values(node).some(hasColon))
 function isPagePosition(name: string, value: string): boolean {
   if (!/^[A-Za-z0-9+/_-]{16,2000}={0,2}$/.test(value) || !PAGE_TOKEN_NAME.test(snakeName(name))) return false
   try {
     const text = atob(value.replace(/=+$/, "").replace(/-/g, "+").replace(/_/g, "/"))
-    return /^\{[\x20-\x7e]*\}$/.test(text) && !/\w:\w/.test(text) && isJsonDocument(text) && countOf(redactJsonLine(text).hits) === 0
+    return /^\{[\x20-\x7e]*\}$/.test(text) && !hasColon(JSON.parse(text)) && countOf(redactJsonLine(text).hits) === 0
   } catch {
     return false
   }
@@ -951,11 +952,17 @@ function quotedAt(text: string, at: number): [number, number] | undefined {
 }
 
 const CODE_AT = new RegExp(TERMINAL_CODE.source, "y")
-/** Whether the escape byte, or the `^` of an escape byte as cat -v prints it, at `at` opens a code that is not of TERMINAL_CODE and behind which no call or index goes on (`^[[33m(x)`). */
+/**
+ * Whether the escape byte, or the `^` of an escape byte as cat -v prints it, at `at` opens a code that is not of TERMINAL_CODE and ends the value before it.
+ * WHY no call or index behind it: `token=item2^[[33m(x)` is coloured source. WHY only the end of a word behind a code written ^[: no reading removes those, so nothing else judges what goes on behind it (`cache2^[[90m.^[[39mget(key)`).
+ */
 function opensCode(text: string, at: number): boolean {
-  if (!/^(?:\x1b[[(]|\^\[[[(])/.test(text.slice(at, at + 3))) return false
+  const isWritten = text.startsWith("^[", at)
+  if (!isWritten && !/^\x1b[[(]/.test(text.slice(at, at + 2))) return false
   CODE_AT.lastIndex = at
-  return !CODE_AT.test(text) && !/[[(]/.test(text.charAt(endOfCodes(text, at)))
+  if (CODE_AT.test(text)) return false
+  const behind = text.charAt(endOfCodes(text, at))
+  return isWritten ? /^(?:[\s"'`;,)&|<>]|)$/.test(behind) && !/[.$]/.test(text.charAt(at - 1)) : !/[[(]/.test(behind)
 }
 
 /**
@@ -1314,7 +1321,7 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>, isWalk
   out = redactAssignments(out, hits, found)
   out = redactConnectionStrings(out, hits, found)
   // After the line, JSON and connection-string passes, so what they hid stays theirs and their context checks read the text as before (janitor#443).
-  out = redactCallValues(out, hits, found)
+  if (hasTools) out = redactCallValues(out, hits, found)
   // WHY before the mid-line pass: that pass ends an unquoted value at `&`, `,` or `#`, and a value that then holds a marker is not read again, so the rest of a cookie value stayed visible.
   out = redactCookieHeaders(out, hits, found)
   out = redactCurlCookies(out, hits, found)
@@ -1537,7 +1544,7 @@ function hideKnownWith(text: string, known: Known): string {
 /** One piece of plain text with every copy of `values` (longest first) hidden. */
 function hidePiece(piece: string, values: Known['values']): string {
   if (values.length === 0) return piece
-  let pieces = [{ piece, hidden: false }]
+  let pieces: Array<{ piece: string; hidden: boolean; copy?: string }> = [{ piece, hidden: false }]
   for (const { kind, forms } of values) {
     for (const variant of forms) {
       const next: typeof pieces = []
@@ -1548,15 +1555,25 @@ function hidePiece(piece: string, values: Known['values']): string {
           continue
         }
         bits.forEach((bit, i) => {
-          if (i > 0) next.push({ piece: mark(kind), hidden: true })
+          if (i > 0) next.push({ piece: mark(kind), hidden: true, copy: variant })
           next.push({ piece: bit, hidden: false })
         })
       }
       pieces = next
     }
   }
-  return pieces.map(part => part.piece).join('')
+  // WHY an escape that a copy cut goes with it: `\u001b` and the rest of a value that starts with `b` left `\u001` before the mark, and the line was no JSON. A backslash before a letter that makes no escape stays (`C:\<v>`).
+  return pieces
+    .map((part, i) => {
+      const copy = pieces[i + 1]?.copy
+      if (copy === undefined || part.hidden) return part.piece
+      const kept = /^[0-9A-Fa-f]/.test(copy) ? part.piece.replace(CUT_CODE, "$1") : part.piece
+      return /^[bfnrtu"\\/]/.test(copy) ? kept.replace(CUT_LETTER, "$1") : kept
+    })
+    .join('')
 }
+const CUT_CODE = /((?:^|[^\\])(?:\\\\)*)\\u[0-9A-Fa-f]{0,3}$/
+const CUT_LETTER = /((?:^|[^\\])(?:\\\\)*)\\$/
 
 /** Every secret in `text` replaced by its mark, and how many of each kind. */
 export function redact(text: string): { text: string; hits: Hits } {
@@ -1565,7 +1582,7 @@ export function redact(text: string): { text: string; hits: Hits } {
   return { text: readPastCodes(text, hits, found, readPieceAndKnown), hits }
 }
 
-// `hasTools`: with the rules for tool passwords.
+// `hasTools`: with the rules that came after v0.4.0, for tool passwords and for the values of calls.
 type Read = (text: string, hits: Hits, found: Map<string, string>, hasTools: boolean) => string
 const readPiece: Read = (text, hits, found, hasTools) => redactInto(text, hits, found, false, hasTools)
 const readPieceAndKnown: Read = (text, hits, found, hasTools) => hideKnown(readPiece(text, hits, found, hasTools), found)
@@ -1626,7 +1643,7 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
   }
   const { clean, at } = stripTerminalCodes(text)
   const early = stripTerminalCodes(text, V040_CODE)
-  // WHY without the tool passwords, which v0.4.0 did not have: such a password takes a written code for a part of it, and on a raw line of JSON it ran past the quote that ends its string and broke the document inside.
+  // WHY without the tool passwords and the calls, which v0.4.0 did not have: a written ESC ( B before a quoted name reads as a call, and such a password takes a written code for a part of it, and on a raw line of JSON it ran past the quote that ends its string and broke the document inside.
   const earlier = early.clean === clean ? {} : readFree(early.clean, i => early.at[i]!, false)
   // WHY parted in two ways: `AKIA<8>ESC[m<8>ESC[mdb_ESC[mpassword=` needs a space at the second code, where the name starts, and `AKIA<8>ESC[m<8>ESC[mpassword=` none at the first, where a name could start too.
   const parted: Hits[] = []
@@ -1994,17 +2011,8 @@ function redactString(decoded: string, key: string | undefined, hits: Hits, foun
   return key === undefined ? hidden : redactMemberValue(key, hidden, hits, found)
 }
 
-/** Whether a word goes on in `text` behind a mark and a code: a secret that the code cut may not be hidden to its end. */
-function goesOnPastCode(text: string): boolean {
-  for (const { 0: found, index } of text.matchAll(MARKS)) {
-    const end = endOfCodes(text, index + found.length)
-    if (end > index + found.length && /\S/.test(text.charAt(end))) return true
-  }
-  return false
-}
-
 /**
- * `done`, the redacted form of the JSON document `doc`, with everything hidden too that the rules find in the strings of `doc` as they were, for each string in which a word goes on behind a mark and a code.
+ * `done`, the redacted form of the JSON document `doc`, with everything hidden too that the rules find in the strings of `doc` as they were, for each string that holds an escape code of any kind and in which something is hidden already.
  * WHY: the raw line is read first, and there a value ends at the backslash of a written code. With a mark in the place of its first piece the value is not judged again in the decoded string, where it goes on
  * behind the code, and v0.4.0, which took no such first piece, hid it whole. Documents that no longer have the same strings stay as they are.
  */
@@ -2022,7 +2030,7 @@ function hideOriginals(doc: string, done: string, depth: number, hits: Hits, fou
     let next = now
     if (isJsonDocument(decoded)) {
       if (depth < JSON_NESTING_DEPTH && isJsonDocument(now)) next = hideOriginals(decoded, now, depth + 1, hits, found)
-    } else if (goesOnPastCode(now)) {
+    } else if (ESCAPE_CODE.test(decoded)) {
       const values = new Map<string, string>()
       next = hideBoth(decoded, now, redactString(decoded, key, {}, values), hits)
       if (next !== now) for (const [value, kind] of values) found.set(value, kind)

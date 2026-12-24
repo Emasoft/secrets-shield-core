@@ -22,7 +22,7 @@ export const TERMINAL_CODE = new RegExp(
   ].join('|'),
   'g',
 )
-// The codes that v0.4.0 knew: written ones with one backslash only, and no written link or character set. readPastCodes reads a text without these too, so that nothing v0.4.0 hid can show.
+// The codes that v0.4.0 knew: written ones with one backslash only, and no written link or character set. readPastCodes reads a text without these too, for the values that v0.4.0 hid because it did not know the other codes.
 // WHY a written code with another backslash before it stays: v0.4.0 took one of the two, and the one left joined what stood behind the code, a quote for instance, so the string did not end and the line was no JSON.
 const V040_WRITTEN = String.raw`\\(?:[uU]001[bB]|x1[bB]|033|e)\[(?:[0-9;:]*m|[0-9]*K)`
 export const V040_CODE = new RegExp(String.raw`\x1b\[[0-9;:]*m|\x1b\[[0-9]*K|\x1b\][^\r\n\x07\x1b\x9c]*(?:\x07|\x1b\\|\x9c)|\x1b\(B|(?<!\\)${V040_WRITTEN}`, 'g')
