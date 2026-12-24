@@ -24,7 +24,8 @@ Found by the reviews of 0.5.0-rc8 and by the janitor on 2026-12-24. All of them 
 1. A copy of a hidden value glued to a second secret: the copy pass runs last, so the second secret is hidden only by a second run.
 2. A link code right behind an unquoted value loses its ESC byte, and the rest prints as text. Behind a tool password a colour code can go as well (new in 0.5.0, v0.4.0 has no tool passwords). docs/API.md names both.
 3. redactDeep over many strings, each with a terminal code and its own secret: the CPU time grows with strings times values (1,600 strings of 68 characters: 2.9 s, v0.4.0 5.1 s).
-4. A password behind an expression (password = env.PW || "<v>", password = c ? "<a>" : "<b>") is not hidden by any version. A rule for it is new and needs the owner's decision (KNOWN-MISSES value-behind-an-expression).
+4. A password behind an expression (password = env.PW || "<v>", password = c ? "<a>" : "<b>") is not hidden by any version. It is secrets-shield-core#26. The rule is new. The main agent put it into 0.6.0 on 2026-12-24 under the owner's order of that day ("fix all issues and complete all TRDDs. decide yourself on the other things"); the owner had chosen only the glued keys for 0.6.0 on 2026-12-23 and can take it out again.
+5. A copy of a hidden value that starts with b, f, n, r, t or u and stands behind a single backslash takes the backslash with it, also in text that is no JSON (`C:\<v>`).
 
 ## Approval log
 

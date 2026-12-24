@@ -130,6 +130,11 @@ describe('op files: which paths name a file that usually holds secrets', () => {
     expect(done.code).toBe(0)
     expect(done.out.trimEnd().split('\n').map(line => JSON.parse(line) as unknown)).toEqual([{ files: [true, false, false, true, true, false] }, { files: [] }, { t: 'x', h: {} }])
   })
+  test('a path written in a longer way is the same file', async () => {
+    const paths = ['/h/.ssh//work_key', '/h/.aws//config', '/h/.kube/./config', '/h/.aws/x/../credentials', '/h/.docker/config.json/', 'C:\\Users\\u\\.ssh\\\\work_key', '/h/.ssh/../notes', '/h/.ssh//known_hosts', '../a.ts', '/']
+    const done = await run(['bun', BRIDGE], JSON.stringify({ op: 'files', paths }) + '\n')
+    expect(JSON.parse(done.out)).toEqual({ files: [true, true, true, true, true, true, false, false, false, false] })
+  })
   test('paths that are no array of strings are refused', async () => {
     for (const paths of [undefined, 'x', [1], null, ['a', null]]) {
       const done = await run(['bun', BRIDGE], JSON.stringify({ op: 'files', paths }) + '\n')

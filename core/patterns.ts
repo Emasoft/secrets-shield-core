@@ -2261,7 +2261,12 @@ const SECRET_FILES: RegExp[] = [
 
 /** Whether `path` names a file that usually holds secrets. */
 export function isSecretFile(path: string): boolean {
-  const parts = path.split(/[\\/]/)
+  // WHY the path is made plain first: `.ssh//work_key`, `.ssh/./work_key` and `.aws/x/../credentials` open the same files, and the folder before the name decides for some of them.
+  const parts: string[] = []
+  for (const part of path.split(/[\\/]/)) {
+    if (part === '..') parts.pop()
+    else if (part !== '' && part !== '.') parts.push(part)
+  }
   const name = parts.at(-1) ?? ''
   if (SAFE_ENV.test(name) || name.endsWith('.pub')) return false
   const parent = parts.at(-2) ?? ''
