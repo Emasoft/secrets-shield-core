@@ -684,7 +684,7 @@ Test: KNOWN MISS readable-paging-value: base64 of plain text under a paging name
 
 ## word-behind-an-expression
 
-Reason: (c) a bound kept for a reason named in the entry: the report of secrets-shield-core#26; of 160 strings right behind an operator in a sample of real source trees 3 had a digit, the others were placeholders (`|| "change-me"`), results (`? "present"`), names of variables and short words, so the rule judges the string by its shape (redactDefaults in core/patterns.ts).
+Reason: (c) a bound kept for a reason named in the entry: the report of secrets-shield-core#26; of 160 strings right behind an operator in a sample of real source trees 3 had a digit, 6 were names of variables, 72 shorter than six letters, 48 placeholders (`|| "change-me"`) or results (`? "present"`), and 31 others, 10 of them under `password` and possibly real, so the rule judges the string by its shape (redactDefaults in core/patterns.ts).
 Shape: Through every entry point: a password in quotes behind an operator (`password = env.PW || "<v>"`, `??`, `or`, `else`) or in a condition (`c ? "<a>" : "<b>"`) that has no digit, fewer than 6 characters, fewer than 16 without both a capital and a small letter, a blank in it, or only capitals, digits and underscores; one behind a comma, a semicolon, a brace or a line end of the expression, or more than 300 characters behind the name. v0.4.0 and v0.5.0 hid none of these places.
 Hidden instead: The same string with a digit and letters of both cases; the same string right behind the sign; a provider token in any of these places.
 Card: TRDD-4W9L14BF
