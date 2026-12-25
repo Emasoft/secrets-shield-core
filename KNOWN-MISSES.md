@@ -689,3 +689,11 @@ Shape: Through every entry point: a password in quotes behind an operator (`pass
 Hidden instead: The same string with a digit and letters of both cases; the same string right behind the sign; a provider token in any of these places.
 Card: TRDD-4W9L14BF
 Test: KNOWN MISS word-behind-an-expression: a password without a digit behind an operator or a condition is visible, with a digit it is hidden
+
+## quoted-value-with-a-space
+
+Reason: (d) an open gap: looksSecret in core/patterns.ts takes a quoted value that holds any whitespace for prose. For whitespace only at an end a rule is planned; for whitespace inside, prose under a secret name is common, and the false hits have to be measured first (secrets-shield-core#29).
+Shape: Through every entry point: a password in quotes with a space or a tab at its start or end, and a passphrase of several words, under a secret name in an assignment, a JSON pair, an option or a call, and behind sshpass -p. v0.4.0 shows them too.
+Hidden instead: The same value without the whitespace.
+Card: TRDD-4W9L14BF
+Test: KNOWN DEFECT TRDD-4W9L14BF quoted-value-with-a-space: a quoted value with a space at an end or inside stays visible, without it it is hidden

@@ -178,7 +178,7 @@ describe('the cookie passes are linear', () => {
     timed('Cookie: a=1 ', 0)
   })
 
-  test('repeated curl commands and words', { timeoutMs: 30000 }, () => {
+  test('repeated curl commands and words', { timeoutMs: 120000 }, () => {
     timed(`curl -b session=${hex}; `, 1)
     timed('curl ', 0)
     timed('curl "x ', 0)

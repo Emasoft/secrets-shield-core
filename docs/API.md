@@ -237,6 +237,7 @@ These names are exported by the source files but are not described elsewhere in 
 
 - `applyRule`: Applies one rule to a text, replacing each match with its kind marker and counting it in hits, except that a match whose captured secret is empty or already a marker is left unchanged and not counted; with a capture group only the captured secret inside the match is replaced, and when found is given the secrets worth searching for are recorded in it.
 - `isDottedName`: Tests whether a value is a dotted name: letters, digits, hyphens and dots, with at least one dot, no doubled dot and no dot at either end.
+- `replaceAssignments`: Calls a function for each assignment line of a text with what stands before the name, the name, the sign, the quote, the value and what stands behind it, and puts its result in the place of the line. Exported for a test. In releases from v0.5.0.
 - `isLowercaseSlug`: Tests whether a value is a lowercase slug: lowercase letters with at least one separator (dot, slash, underscore or hyphen), no doubled separator and no separator at either end.
 - `TOKEN_ORDER`: The token rules reduced to a list of kind, pattern source and flags triples, in rule order.
 - `mapJsonLineStrings`: Applies a function to the decoded strings of one JSON line and returns the rewritten line; a string that is itself a JSON document is walked (to 3 levels) rather than passed whole.
