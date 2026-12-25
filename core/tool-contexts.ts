@@ -94,9 +94,10 @@ function netrcValues(text: string, out: ToolValue[]): void {
 const QUERY_PAIR = /[?&]([A-Za-z_][A-Za-z0-9_.-]*)=([^&#\s\x22\x27\x60\x5c<>()[\]{},;|]+)/g
 // The same with the value in quotes. WHY it must start with a letter or a digit: `"?token="+tok+"&x"` and `\x27?token=\x27.$tok.\x27` are code between two strings.
 const QUOTED_QUERY_PAIR = /[?&]([A-Za-z_][A-Za-z0-9_.-]*)=\\*([\x22\x27])([A-Za-z0-9][^\s\x22\x27\x60\x5c<>]*)(?=\\*\2)/g
-// The signature of a presigned URL (AWS, Google Cloud, an Azure SAS): who has it has the file until it expires (secrets-shield-core#35). `&` is also written `&amp;` in HTML and `\u0026` in JSON of Go programs.
-// WHY only in a query and from 20 characters with a digit: `signature` names many other things; in 2.4 GB of real files the only two such values were signatures.
-const SIGNATURE_PAIR = /(?:[?&]|&amp;|\\u0026)(?:x-amz-signature|x-goog-signature|signature|sig)=((?=[A-Za-z%+/=_.~-]{0,200}\d)[A-Za-z0-9%+/=_.~-]{20,})/gi
+// The signature of a presigned URL (AWS, Google Cloud, an Azure SAS): who has it has the file until it expires (secrets-shield-core#35). `&` is also written `&amp;` in HTML and `\u0026` in JSON of Go programs, and a URL that is the
+// parameter of another one has `%26` and `%3D`. WHY only in a query and from 20 characters with a digit: `signature` names many other things. Under these names 26 values of that length stood in 5.7 GB of real files, all of them test
+// data or signature-like by their shape, none a checksum.
+const SIGNATURE_PAIR = /(?:[?&]|&amp;|\\u0026|%26|%3f)(?:x-amz-signature|x-goog-signature|signature|sig)(?:=|%3d)((?=[A-Za-z%+/=_.~-]{0,200}\d)(?:[A-Za-z0-9+/=_.~-]|%(?!26)){20,})/gi
 /** `https://host/path?api_key=<v>&page=2`: the parameters of a URL query, also of a query written without its URL. */
 function queryValues(text: string, out: ToolValue[]): void {
   for (const match of text.matchAll(QUERY_PAIR)) {

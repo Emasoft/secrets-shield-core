@@ -457,8 +457,13 @@ describe("the signature of a presigned URL (secrets-shield-core#35)", () => {
       v => `<a href="https://a.example/c?sv=2024&amp;sig=${v}&amp;se=1">`,
       v => `{"u":"https://a.example/c?sv=2024\\u0026sig=${v}\\u0026se=1"}`,
       v => `curl "https://c.example/f?Expires=1&Signature=${v}"`,
+      v => `https://login.example/r?next=https%3A%2F%2Fa.example%2Fc%3Fsv%3D2024%26sig%3D${v}%26se%3D1&x=1`,
     ]
     for (const form of forms) for (const v of [hex, base64]) expect([form(""), redact(form(v))]).toEqual([form(""), { text: form(mark("assignment")), hits: { assignment: 1 } }])
+    for (const form of forms) {
+      expect([form(""), redactText(form(hex)).text]).toEqual([form(""), form(mark("assignment"))])
+      expect([form(""), redactDeep({ output: [form(hex)] }).value]).toEqual([form(""), { output: [form(mark("assignment"))] }])
+    }
     const line = JSON.stringify({ url: forms[0]!(hex) })
     expect(redactJsonLine(line).text).toBe(JSON.stringify({ url: forms[0]!(mark("assignment")) }))
   })
