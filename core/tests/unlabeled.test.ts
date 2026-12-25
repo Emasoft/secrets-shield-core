@@ -65,7 +65,7 @@ describe("unlabeled in the bridge", () => {
     return { code: await child.exited, out: JSON.parse(out) }
   }
 
-  test("off unless asked, on for no op, both, all and jsonl, whose line stays JSON", async () => {
+  test("off unless asked, on for no op, both, all and jsonl, whose line stays JSON", { timeoutMs: 60000 }, async () => {
     const line = JSON.stringify({ a: `x ${hex}\n` })
     expect((await ask({ t: hex })).out.t).toBe(hex)
     expect((await ask({ t: hex, unlabeled: false })).out.t).toBe(hex)

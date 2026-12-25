@@ -1,0 +1,43 @@
+// secrets-shield-core#28: the pattern for assignment lines took seconds on a quote with a long run of blanks behind it. replaceAssignments reads the line once and must give what the pattern gave.
+import { describe, expect, test } from "claude-code/testing"
+import { redact, redactJsonLine, replaceAssignments } from "../patterns"
+import { measureLinear } from "./load/timing"
+
+// The pattern of v0.4.0, kept here for the comparison only.
+const PATTERN =
+  /^([ \t]*(?:export[ \t]+)?(?:(?:const|let|var|readonly|final|static|private|public)[ \t]+)*["']?)([A-Za-z_][A-Za-z0-9_.-]*)(["']?[ \t]*(?::[ \t]*[A-Za-z<>[\]|]+[ \t]*)?[=:][ \t]*)(["'`]?)([^\n\r]*?)\4([,;]?(?:[ \t]+(?:#|\/\/).*)?[ \t]*)$/gm
+
+const parts = (_match: string, ...groups: string[]): string => `<${groups.slice(0, 6).map(group => JSON.stringify(group)).join("|")}>`
+const same = (text: string): void => {
+  const now = replaceAssignments(text, parts)
+  const before = text.replace(PATTERN, parts)
+  if (now !== before) expect([text, now]).toEqual([text, before])
+}
+
+describe("assignment lines (secrets-shield-core#28)", () => {
+  test("every value of up to 5 signs is parted as the pattern parted it", { timeoutMs: 120000 }, () => {
+    const signs = ["'", '"', " ", "#", "/", ",", ";", "z", "\u2028", "\n", "="]
+    const go = (text: string, left: number): void => {
+      same(`a=${text}`)
+      if (left > 0) for (const sign of signs) go(text + sign, left - 1)
+    }
+    go("", 5)
+  })
+  test("longer texts of several lines too", { timeoutMs: 120000 }, () => {
+    const pieces = ["'", '"', "`", " ", "\t", "#", "//", " # ", ",", ";", "z", "\u2029", "\n", "\r\n", "\\", "=", ": ", "b: string = ", "export K='", '\nx-y: "', "const q="]
+    let state = 5
+    const next = (n: number): number => (state = (state * 48271) % 2147483647) % n
+    for (let i = 0; i < 40000; i++) same(Array.from({ length: 1 + next(24) }, () => pieces[next(pieces.length)]!).join(""))
+  })
+  test("the time grows with the length", { timeoutMs: 120000 }, () => {
+    for (const [head, fill] of [["a='", " "], ["password='", " "], ['token: "', "\t"], ["a='", "' "], ["a=", ", "]] as const) {
+      const make = (n: number): string => head + fill.repeat(n / fill.length) + "z"
+      expect([head, fill, measureLinear(text => redact(text).text.length, make, 16 * 1024, 128 * 1024).verdict]).not.toEqual([head, fill, "superlinear"])
+    }
+  })
+  test("a password behind a long run of blanks is hidden or left as before", () => {
+    const value = ["Zq7Lm4", "Rt9Wx2kVb8"].join("")
+    const lines = [`password='${value}'${" ".repeat(5000)}# note`, `password=${value}${" ".repeat(5000)}`]
+    for (const line of lines) for (const out of [redact(line).text, redactJsonLine(JSON.stringify({ a: line })).text]) expect(out).not.toContain(value)
+  })
+})
