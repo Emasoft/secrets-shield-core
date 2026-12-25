@@ -771,7 +771,7 @@ function redactAssignments(text: string, hits: Hits, found: Map<string, string>)
     const opened = quote === "" ? (/^\\{0,8}["\x27`]/.exec(value)?.[0] ?? "") : ""
     const isOpen = opened !== "" && !value.slice(opened.length).includes(opened.charAt(opened.length - 1))
     // WHY the quote before the name that closes behind the value stays too: `"API_KEY=<v>",` is an item of a list on a line of its own, in JSON printed over several lines, and without that quote the document is broken.
-    const behind = quote === "" && !isOpen ? closingOuterQuote(lead, sep, value) : ""
+    const behind = quote === "" ? closingOuterQuote(lead, sep, value) : ""
     const secret = value.slice(isOpen ? opened.length : 0, value.length - behind.length)
     if (propagates(secret)) found.set(secret, "assignment")
     return `${lead}${name}${sep}${quote}${isOpen ? opened : ""}${mark("assignment")}${behind}${quote}${tail}`

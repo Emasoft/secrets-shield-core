@@ -58,7 +58,7 @@ describe("assignment lines (secrets-shield-core#28)", () => {
   // `docker inspect` prints the environment of a container this way: a list, one item on each line.
   test("an item of a list in JSON printed over several lines keeps its closing quote", () => {
     const value = ["Zq7Lm4", "Rt9Wx2kVb8"].join("")
-    const items = [value, `\nAPI_KEY=${value}`, `a\nb${value}`, `${value}\n`, `\\${value}`, `${value}\\`, `"${value}"`, `\t${value}"`].map(rest => `password=${rest}`)
+    const items = [value, `\nAPI_KEY=${value}`, `a\nb${value}`, `${value}\n`, `\\${value}`, `${value}\\`, `"${value}"`, `\t${value}"`, `'${value}`, `'${value}"`].map(rest => `password=${rest}`)
     for (const item of items) for (const doc of [[item, 7], ["x", item], { Env: [item], a: 1 }]) {
       const text = JSON.stringify(doc, null, 2)
       for (const redacted of [redact(text).text, redactText(text).text, redactJsonLine(text).text]) {
