@@ -316,25 +316,6 @@ export function propagates(value: string): boolean {
   if (isDottedName(value) && /^[A-Za-z]+$/.test(value.slice(value.lastIndexOf('.') + 1))) return false
   return (/[A-Za-z]/.test(value) && hasDigit) || value.length >= 16
 }
-// The rest of a file name behind an sk- that a tool cut: its extension, perhaps with one more word before it (`.test.ts`), and nothing that goes on.
-const FILE_EXTENSION = /^\.(?:[a-z]{1,8}\.)?(?:mdx?|txt|log|csv|jsonl?|ya?ml|toml|lock|[cm]?[jt]sx?|py|rs|go|rb|php|java|kt|swift|c|cc|cpp|h|hpp|cs|sh|sql|html?|css|scss|vue|svg|png|jpe?g|gif|webp|pdf)(?![A-Za-z0-9_-])/
-/**
- * Whether the sk- value at `at` is the rest of a file name that a tool cut (secrets-shield-core#27): `git show --stat` cuts a long name from the left, and `...sk-list-carried-over.md` is a name with "task" in it. Only that shape:
- * three dots or an ellipsis at the start of a word, three or more lower-case words of up to 16 letters joined by hyphens, a known file extension. WHY not every sk- value of words only: a key that a person makes up for a proxy
- * of their own can look like that.
- */
-function isCutFileName(text: string, at: number, value: string): boolean {
-  if (!/^sk-[a-z-]+$/.test(value) || !isLowercaseSlug(value)) return false
-  const words = value.split('-')
-  const end = at + value.length
-  return words.length >= 4 && words.every(word => word.length <= 16) && FILE_EXTENSION.test(text.slice(end, end + 20)) && /(?:^|[\s"'`]|\\[nrt])(?:\.{3}|\u2026)$/.test(text.slice(Math.max(0, at - 5), at))
-}
-/** The sk- values of `text` that stand somewhere as anything but the rest of a cut file name. */
-function keysOutsideNames(text: string): Set<string> {
-  const keys = new Set<string>()
-  for (const { 0: value, index } of text.matchAll(openaiKey48.pattern)) if (!isCutFileName(text, index, value)) keys.add(value)
-  return keys
-}
 /** Replaces each match of `rule` with its mark, counting into `hits`; a hidden value that propagates() accepts is recorded in `found`. Exported so tests can drive a synthetic rule. */
 export function applyRule(text: string, rule: Rule, hits: Hits, found?: Map<string, string>): string {
   return applyRuleFrom(text, rule, hits, found)
@@ -343,13 +324,10 @@ export function applyRule(text: string, rule: Rule, hits: Hits, found?: Map<stri
 function applyRuleFrom(text: string, rule: Rule, hits: Hits, found?: Map<string, string>, after?: string, orBefore = false): string {
   // String.prototype.replace with a /g pattern sets lastIndex to 0 before it starts, so a lastIndex left behind by
   // anyone who ran .test() or .exec() on this shared RegExp cannot make it skip text. Keep it a replace (no exec loop).
-  let keys: Set<string> | undefined
   return text.replace(rule.pattern, (match: string, ...groups: unknown[]) => {
     const at = groups.find(value => Object.is(typeof value, "number")) as number
     // With `after`, only a match that starts right behind that character counts (applyAfterEscapes); with `orBefore` also one that ends right before it (applyBesideMasks).
     if (after !== undefined && text[at - 1] !== after && !(orBefore && text[at + match.length] === after)) return match
-    // WHY not a value that also stands elsewhere in the text: `API_KEY=<v>` and then `...<v>.md` showed the key that the first line hides.
-    if (Object.is(rule, openaiKey48) && isCutFileName(text, at, match) && !(keys ??= keysOutsideNames(text)).has(match)) return match
     const group = rule.group ?? 0
     const secret = group === 0 ? match : String(groups[group - 1] ?? '')
     if (secret === '' || MARK.test(secret)) return match
@@ -1907,6 +1885,8 @@ function beforeCutLink(text: string, start: number, end: number): number {
   return code > start && CODE_AT.test(text) && CODE_AT.lastIndex > end && text.slice(code, CODE_AT.lastIndex).includes("]") ? code : end
 }
 
+const count = (marks: readonly string[], one: string): number => marks.filter(each => each === one).length
+
 /**
  * `before` with everything hidden that `first` or `second`, two redactions of it, hides. A stretch that both have keeps the marks of `first`, unless `second` has more; marks that only `second` has are counted into `hits`.
  * When one of them is no redaction of `before` (see stretchesOf), it is `first`. Nothing shows that either of them hides, but for the start of a link code (beforeCutLink).
@@ -1914,7 +1894,14 @@ function beforeCutLink(text: string, start: number, end: number): number {
 function hideBoth(before: string, first: string, second: string, hits: Hits): string {
   if (second === before || second === first) return first
   // WHY a mark that the text had counts as a hidden character: both redactions show it as a mark, like a secret that they hid. Without that a text that was redacted once and read again kept what only `second` hides.
-  const text = before.replace(MARKS, unusedCharacter(before + first + second))
+  const old: Array<{ mark: string; at: number }> = []
+  let less = 0
+  const cover = unusedCharacter(before + first + second)
+  const text = before.replace(MARKS, (each, at: number) => {
+    old.push({ mark: each, at: at - less })
+    less += each.length - 1
+    return cover
+  })
   const [own, other] = [stretchesOf(text, first), stretchesOf(text, second)]
   if (own === undefined || other === undefined) return first
   const groups: Array<{ start: number; end: number; own: string[]; other: string[] }> = []
@@ -1930,7 +1917,9 @@ function hideBoth(before: string, first: string, second: string, hits: Hits): st
   for (const group of groups) {
     const isMore = group.other.length > group.own.length
     if (isMore) {
+      // WHY the marks that the text had in this stretch too: they are no new finds.
       const kept = [...group.own]
+      for (const { mark: each, at } of old) if (at >= group.start && at < group.end && count(group.other, each) > count(group.own, each)) kept.push(each)
       for (const each of group.other) {
         const same = kept.indexOf(each)
         if (same >= 0) kept.splice(same, 1)

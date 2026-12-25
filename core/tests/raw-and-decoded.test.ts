@@ -441,6 +441,14 @@ describe("conditions that no other test needs", () => {
       expect([text, shows(out, V, W), out.split(old).length]).toEqual([text, false, 2])
     }
   })
+  test("a mark that the text had is not counted as a find, a new secret of its kind is", () => {
+    for (const kind of ["slack-token", "assignment"]) {
+      const old = ["[JANITOR-REDACTED:", kind, "]"].join("")
+      expect([kind, redactJsonLine(nest(`password=${V}${ESC}[0m${old}`, 1)).hits]).toEqual([kind, { assignment: 1 }])
+      const one = `${old} sshpass -pEY${ESC}]8;;\x07, ${ESC}(BCookie:session=${V}${ESC}[J${W}`
+      expect([kind, redactText(nest(one, 1)).hits]).toEqual([kind, redactText(nest(one.slice(old.length), 1)).hits])
+    }
+  })
   test("a secret that only the readings without codes find is hidden when one of them adds a space inside it", () => {
     for (const [first, code] of [[`${ESC}[0m`, `${ESC}[0m`], [`${ESC}]8;;h\x07`, `${ESC}]8;;http://h/a${ESC}\\${ESC}[0m`], ["\\e[1m", "\\u001b[0m"]] as const) for (const quote of ["'", '"']) {
       const text = `${first}sshpass -p${quote}x${code}Cookie:session=${W}`

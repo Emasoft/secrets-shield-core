@@ -278,7 +278,7 @@ The readers behind the tool passwords of `redact` (from v0.5.0). They say where 
 - `anthropicKey`: A rule that finds Anthropic API keys and captures the key value.
 - `openaiProjectKey`: A rule that finds OpenAI project, service account and admin keys.
 - `openaiLegacyKey`: A rule that finds the legacy OpenAI key form, which holds a fixed internal segment.
-- `openaiKey48`: A rule that finds the generic sk- style OpenAI key, with 20 or more characters after the prefix. From v0.5.0 `redact` and the functions built on it leave a match of it that is the rest of a file name, cut by a tool right before `sk-` (secrets-shield-core#27; `git show --stat` cuts a long name with "task-" in it like that). All of this must hold: `...` or an ellipsis at the start of a word; three or more lower-case words of up to 16 letters joined by hyphens; a known file extension such as `.md` or `.test.ts` that ends there; and the same value nowhere else in the text in another form (`redactDeep` compares within one string only).
+- `openaiKey48`: A rule that finds the generic sk- style OpenAI key, with 20 or more characters after the prefix.
 - `huggingfaceToken`: A rule that finds Hugging Face access tokens with the hf_ prefix.
 
 ### core/rules/cloud.ts

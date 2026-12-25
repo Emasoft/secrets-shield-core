@@ -459,7 +459,7 @@ Test: KNOWN MISS cookie-pair-after-a-comma: a secret pair after a comma in a fol
 ## cookie-value-partly-a-marker
 
 Reason: (c) a deliberate scope, as for connection strings: a value that holds a marker was hidden by an earlier rule, which already counted it; hiding it again would count it twice and change its kind.
-Shape: a cookie value made of a token with a known prefix and more text glued to it.
+Shape: a cookie value made of a token with a known prefix and more text glued to it. Also a plain cookie value with a mark of an earlier redaction glued to it. v0.4.0 shows that too; with a terminal code before the name of the header and another one before the mark it hid it by chance through redact and redactText, in a document inside a string, or in a line of JSON when the codes are written as text.
 Hidden instead: the token itself, under its own kind.
 Card: none
 Test: KNOWN MISS cookie-value-partly-a-marker: the text glued to a token in a cookie value stays, the token is hidden
