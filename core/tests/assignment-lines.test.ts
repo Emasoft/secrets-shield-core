@@ -29,10 +29,16 @@ describe("assignment lines (secrets-shield-core#28)", () => {
     const next = (n: number): number => (state = (state * 48271) % 2147483647) % n
     for (let i = 0; i < 40000; i++) same(Array.from({ length: 1 + next(24) }, () => pieces[next(pieces.length)]!).join(""))
   })
+  test("several assignments with two kinds of quotes, joined by U+2028", { timeoutMs: 120000 }, () => {
+    const heads = ["a=", "b: '", 'c="', "d='x' ", 'e="y" # ']
+    const values = ["", "z", "'", '"', "z' ", 'z";', "' x", '" // x']
+    const lines = heads.flatMap(head => values.map(value => head + value))
+    for (const first of lines) for (const second of lines) for (const third of [...heads, ...values]) same([first, second, third].join("\u2028"))
+  })
   test("the time grows with the length", { timeoutMs: 120000 }, () => {
     for (const [head, fill] of [["a='", " "], ["password='", " "], ['token: "', "\t"], ["a='", "' "], ["a=", ", "], ["", "a='z\u2028"], ["", "a='z' b\u2028"]] as const) {
       const make = (n: number): string => head + fill.repeat(n / fill.length) + "z"
-      expect([head, fill, measureLinear(text => redact(text).text.length, make, 16 * 1024, 128 * 1024).verdict]).toEqual([head, fill, "linear"])
+      expect([head, fill, measureLinear(text => replaceAssignments(text, match => match).length, make, 16 * 1024, 128 * 1024).verdict]).toEqual([head, fill, "linear"])
     }
   })
   test("a password behind a long run of blanks is hidden or left as before", () => {
