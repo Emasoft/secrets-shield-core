@@ -1324,6 +1324,11 @@ function quotedEnd(text: string, from: number, quote: string): number {
   return text.length
 }
 
+// The fixed beginnings of the token rules in core/rules, alone or as the alternatives of a regular expression. Source code and reports about it pass them next to the name of a token: the call of the rule for GitLab deploy tokens has the name first and `gldt-` second.
+// WHY a closed list, whole and in its own case: a short value of letters and digits can be a password, and a beginning with nothing behind it cannot. WHY only calls: v0.4.0 reads no call and hides such a value in an assignment, and what a release hides stays hidden.
+const PREFIX_FORM = String.raw`(?:sk-(?:(?:ant|proj|svcacct|admin)-)?|hf_|AKIA|ASIA|AIza|GOCSPX-|ya29\.|1//0|do[opr]_v1_|gh[pousr]_|github_pat_|gl(?:pat|oas|dt|rtr|rt|cbt|ptt|ft|imt|agent|wt|soat|ffct)-|GR1348941|npm_|dckr_[po]at_|pypi-AgE|SG\.|xox[abeposr]-|xoxe\.xox[bp]-|xapp-|[sr]k_(?:live|test)_|whsec_|eyJ)`
+const BARE_PREFIX = new RegExp(String.raw`^(?:${PREFIX_FORM}(?:\|${PREFIX_FORM})*|\((?:\?:)?${PREFIX_FORM}(?:\|${PREFIX_FORM})*\))$`)
+
 /** Values passed next to a secret name in a call: keeps the call and the name, hides the value. */
 function redactCallValues(text: string, hits: Hits, found: Map<string, string>): string {
   const parts: string[] = []
@@ -1340,7 +1345,7 @@ function redactCallValues(text: string, hits: Hits, found: Map<string, string>):
     // follow a name quoted with `'` or a backtick.
     if (quote === '"' && nameQuote !== '"' && /^[,:\]}]/.test(value)) continue
     // A value that never closed is judged as unquoted, as the JSON pass does.
-    if (!looksSecret(value, Object.is(text[end], quote)) || isPagePosition(name!, value)) continue
+    if (BARE_PREFIX.test(value) || !looksSecret(value, Object.is(text[end], quote)) || isPagePosition(name!, value)) continue
     if (isStrongName(name!) && !strongValue(value)) continue
     hits.assignment = (hits.assignment ?? 0) + 1
     if (propagates(value)) found.set(value, 'assignment')
