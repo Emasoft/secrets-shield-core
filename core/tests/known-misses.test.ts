@@ -741,6 +741,13 @@ describe('known misses: session names and cookies', () => {
     check('the pair after a semicolon is hidden', hiddenAs(`Set-Cookie: theme=dark; session=${value}`, value, 'assignment'))
   })
 
+  test('KNOWN DEFECT TRDD-4W9L14BF quoted-value-with-a-space: a quoted value with a space at an end or inside stays visible, without it it is hidden', () => {
+    const value = fake(j('Zq7Lm4Rt9', 'Wx2kVb8Hd5'))
+    for (const text of [`db_password=' ${value}'`, `db_password='${value} '`, `password: "\t${value}"`, JSON.stringify({ password: ` ${value}` }), `sshpass -p ' ${value}' ssh h`]) expect([text, shown(text, value)]).toEqual([text, true])
+    expect(shown(`password="orange 17 ${value} lamp"`, value)).toBe(true)
+    check('without the whitespace it is hidden', hiddenAs(`db_password='${value}'`, value, 'assignment'))
+  })
+
   test('KNOWN MISS cookie-value-partly-a-marker: the text glued to a token in a cookie value stays, the token is hidden', () => {
     const token = fake(j('gh', 'p_', 'A1b2C3d4E5f6G7h8I9j0', 'K1l2M3n4O5p6Q7r8'))
     const glued = fake(j('.Zt8Rw3', 'Kp6Ny1Hd'))
