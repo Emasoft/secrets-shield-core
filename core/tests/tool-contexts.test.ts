@@ -445,3 +445,24 @@ describe("the tool-context pass is linear", () => {
     })
   }
 })
+
+describe("the signature of a presigned URL (secrets-shield-core#35)", () => {
+  const hex = "0a1b2c3d".repeat(8)
+  const base64 = j("Zq7Lm4Rt9Wx2", "kVb8Hd5Tz6Wv", "1Kc9Bn4%2BJq8%3D")
+  test("it is hidden in each form, and the rest of the URL stays", () => {
+    const forms: Array<(v: string) => string> = [
+      v => `https://b.s3.example/o?X-Amz-Expires=60&X-Amz-Signature=${v}`,
+      v => `https://b.s3.example/o?X-Amz-Signature=${v}&X-Amz-Expires=60 next`,
+      v => `https://g.example/o?X-Goog-Signature=${v}#top`,
+      v => `<a href="https://a.example/c?sv=2024&amp;sig=${v}&amp;se=1">`,
+      v => `{"u":"https://a.example/c?sv=2024\\u0026sig=${v}\\u0026se=1"}`,
+      v => `curl "https://c.example/f?Expires=1&Signature=${v}"`,
+    ]
+    for (const form of forms) for (const v of [hex, base64]) expect([form(""), redact(form(v))]).toEqual([form(""), { text: form(mark("assignment")), hits: { assignment: 1 } }])
+    const line = JSON.stringify({ url: forms[0]!(hex) })
+    expect(redactJsonLine(line).text).toBe(JSON.stringify({ url: forms[0]!(mark("assignment")) }))
+  })
+  test("a short value, one with no digit, a checksum and a signature outside a query stay", () => {
+    for (const text of ["https://h/?sig=abc123", "https://h/?signature=none_given_by_the_caller", `https://h/?sha256=${hex}`, `signature: ${hex}`, `design=${hex}`, `https://h/?design=${hex}`, "https://h/?sig=${SIGNATURE_1_OF_THE_URL}"]) expect(redact(text)).toEqual({ text, hits: {} })
+  })
+})
