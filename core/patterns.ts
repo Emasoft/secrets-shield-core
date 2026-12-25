@@ -755,8 +755,11 @@ function closingOuterQuote(lead: string, sep: string, value: string): string {
   return slashes % 2 === 0 ? quote : ""
 }
 
+/** The characters that stand for a double and for a single quote until the last pass is over. */
+type Covers = { double: string; single: string }
+
 /** `.env`, shell, YAML and TOML lines: `API_KEY=...`, `export TOKEN="..."`, `password: ...`. */
-function redactAssignments(text: string, hits: Hits, found: Map<string, string>): string {
+function redactAssignments(text: string, hits: Hits, found: Map<string, string>, covers: Covers): string {
   let out = replaceAssignments(text, (match, lead, name, sep, quote, value, tail) => {
     if (!isSecretName(name)) return match
     // `x == y` is a comparison, not an assignment.
@@ -771,10 +774,14 @@ function redactAssignments(text: string, hits: Hits, found: Map<string, string>)
     const opened = quote === "" ? (/^\\{0,8}["\x27`]/.exec(value)?.[0] ?? "") : ""
     const isOpen = opened !== "" && !value.slice(opened.length).includes(opened.charAt(opened.length - 1))
     // WHY the quote before the name that closes behind the value stays too: `"API_KEY=<v>",` is an item of a list on a line of its own, in JSON printed over several lines, and without that quote the document is broken.
+    // WHY a cover and not the quote: the passes behind this one count quotes, and with one more of them the argument of a curl on the next line (`" -b session=<v>"`) was read as text and stayed visible.
     const behind = quote === "" ? closingOuterQuote(lead, sep, value) : ""
     const secret = value.slice(isOpen ? opened.length : 0, value.length - behind.length)
     if (propagates(secret)) found.set(secret, "assignment")
-    return `${lead}${name}${sep}${quote}${isOpen ? opened : ""}${mark("assignment")}${behind}${quote}${tail}`
+    // WHY with its quote when the value alone is too weak to be hunted for: so it was read before the quote stayed, and its copies in front of a quote were hidden.
+    else if (behind !== "" && propagates(secret + behind)) found.set(secret + behind, "assignment")
+    const cover = behind === "" ? "" : Object.is(behind, "\x22") ? covers.double : covers.single
+    return `${lead}${name}${sep}${quote}${isOpen ? opened : ""}${mark("assignment")}${cover}${quote}${tail}`
   })
   const hideJsonPair = (match: string, esc: string, name: string, sep: string, value: string, end: string): string => {
     // A value that never closed (it ran to the end of the line) is judged as unquoted: without its closing quote
@@ -1134,25 +1141,47 @@ function cookiePairs(text: string, offset: number, spans: Array<[number, number]
 }
 
 /** `text` with each span (in order, not overlapping) replaced by the assignment mark. */
-function hideSpans(text: string, spans: Array<[number, number]>, hits: Hits, found: Map<string, string>): string {
+function hideSpans(text: string, spans: Array<[number, number]>, hits: Hits, found: Map<string, string>, quotes?: ReadonlyMap<number, string>): string {
   let out = ''
   let last = 0
   for (const [start, end] of spans) {
     const value = text.slice(start, end)
     hits.assignment = (hits.assignment ?? 0) + 1
+    // A number between two strings: its marker is a string of the document.
+    const quote = quotes?.get(start) ?? ''
     // As hideInline: an identifier-shaped value is hidden but its copies are not hunted for.
-    if (propagates(value) && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) found.set(value, 'assignment')
-    out += text.slice(last, start) + mark('assignment')
+    if (quote === '' && propagates(value) && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) found.set(value, 'assignment')
+    out += text.slice(last, start) + quote + mark('assignment') + quote
     last = end
   }
   return out + text.slice(last)
 }
 
-/** `spans` of cookie values, each kept inside the JSON string it starts in. WHY: a string that ends in `password=` or `session=` closes with a quote that reads as the opening one of a cookie value, and the brackets behind it were hidden. WHY only in a line that is JSON as a whole: a value that ran out of the JSON into the text behind it hid a secret there. */
-function spansInStrings(text: string, spans: ReadonlyArray<[number, number]>): Array<[number, number]> {
-  if (spans.length === 0) return []
+/**
+ * Hides `spans` of cookie values, each kept inside the JSON string it starts in. WHY: a string that ends in `password=` or `session=` closes with a quote that reads as the opening one of a cookie value, and the brackets behind it were hidden.
+ * WHY only in a line that is JSON as a whole: a value that ran out of the JSON into the text behind it hid a secret there. WHY the numbers of such a value are hidden: one can be the secret of that name (`"session=":123...`), and they were hidden before.
+ */
+function hideCookieSpans(text: string, spans: ReadonlyArray<[number, number]>, hits: Hits, found: Map<string, string>): string {
+  if (spans.length === 0) return text
   const within = withinString(text, false, false, true)
-  return spans.map(([start, end]) => within(start, end)).filter(span => span !== undefined)
+  const kept: Array<[number, number]> = []
+  const quotes = new Map<number, string>()
+  for (const [start, end] of spans) {
+    const span = within(start, end)
+    if (span !== undefined) {
+      kept.push(span)
+      continue
+    }
+    // The quote that closes the string, as it is written there: with its backslashes in a document that a string carries.
+    const at = text.indexOf('"', start - 1)
+    let from = at
+    while (from > 0 && text[from - 1] === '\\') from--
+    for (const number of text.slice(start, end).matchAll(/(?<=[:,[\s])-?\d[\d.eE+-]*(?=[,\]}\s]|$)/g)) {
+      quotes.set(start + number.index, text.slice(from, at + 1))
+      kept.push([start + number.index, start + number.index + number[0].length])
+    }
+  }
+  return hideSpans(text, kept, hits, found, quotes)
 }
 
 /** The pairs after each cookie header or key. WHY the pairs of one opener are read only up to the next one: each character is read once, however many openers a line holds. */
@@ -1165,7 +1194,7 @@ function redactCookieHeaders(text: string, hits: Hits, found: Map<string, string
     const from = opener.index + opener[0].length
     cookiePairs(text.slice(from, openers[i + 1]?.index ?? text.length), from, spans)
   })
-  return hideSpans(text, spansInStrings(text, spans), hits, found)
+  return hideCookieSpans(text, spans, hits, found)
 }
 
 const CURL = /(?<![A-Za-z0-9_-])curl(?:\.exe)?(?=[ \t]|\\\r?\n)/g
@@ -1244,7 +1273,7 @@ function redactCurlCookies(text: string, hits: Hits, found: Map<string, string>)
     }
   }
   // The readings mostly find the same values: one span for those that overlap.
-  return hideSpans(text, spansInStrings(text, mergeSpans(spans)), hits, found)
+  return hideCookieSpans(text, mergeSpans(spans), hits, found)
 }
 
 /** `spans` in order, with the overlapping ones joined: two readings of one text mostly find the same values. */
@@ -1405,7 +1434,14 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>, isWalk
   // Right after the provider tokens, so every provider rule wins first and its own kind stays; before the URL passwords, which never see a session value.
   out = redactGitlabSessionWindows(out, hits, found)
   out = redactUrlPasswords(out, hits, found)
-  out = redactAssignments(out, hits, found)
+  // WHY the quote itself when no character is free: a cover that the text holds would turn into a quote there.
+  const cover = (quote: string, taken: string): string => {
+    const free = unusedCharacter(taken)
+    return taken.includes(free) ? quote : free
+  }
+  const double = cover("\x22", out)
+  const covers = { double, single: cover("\x27", out + double) }
+  out = redactAssignments(out, hits, found, covers)
   out = redactConnectionStrings(out, hits, found)
   // After the line, JSON and connection-string passes, so what they hid stays theirs and their context checks read the text as before (janitor#443).
   if (hasTools) out = redactCallValues(out, hits, found)
@@ -1428,7 +1464,8 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>, isWalk
   // The escape run below (applyAfterEscapes) keeps jwtWide as its last rule and changes only text that no pass above has hidden.
   out = applyRule(out, jwtWide, hits, found)
   out = applyAfterEscapes(out, hits, found)
-  return applyBesideMasks(out, hits, found)
+  out = applyBesideMasks(out, hits, found)
+  return out.replaceAll(covers.double, "\x22").replaceAll(covers.single, "\x27")
 }
 
 // WHY: a written escape (backslash-n, %22) ends in a word character, so a rule that starts with a word boundary or a lookbehind does not match right after it. This run reads a copy with a private-use character behind each escape and takes only the matches that start there. It runs after every other pass, so it can only hide more.
@@ -1448,18 +1485,16 @@ const WRITTEN_ESCAPE = new RegExp(
 )
 
 /**
- * A character from the private-use area up that `text` does not hold. WHY one pass over the text and an end of the search (secrets-shield-core#34): the search went on for ever in a text made to hold every character, and read a long
- * text again for each one it held. WHY U+FFFF when none is free: it stands for no character, so it can only be in a text made on purpose, and the callers may take it out there. Leaving the pass out would show a secret instead.
+ * A character that `text` does not hold, the first one from the private-use area up, and then from the lowest one. WHY one pass over the text and an end of the search (secrets-shield-core#34): the search went on for ever in a text made to
+ * hold every character, and read a long text again for each one it held. WHY U+FFFF when none is free: it stands for no character, and the callers may take it out there. Leaving the pass out would show a secret instead.
  */
 function unusedCharacter(text: string): string {
   if (!text.includes("\ue000")) return "\ue000"
-  const isUsed = new Uint8Array(0x2000)
-  for (let i = 0; i < text.length; i++) {
-    const code = text.charCodeAt(i)
-    if (code >= 0xe000) isUsed[code - 0xe000] = 1
-  }
-  const free = isUsed.indexOf(0)
-  return String.fromCharCode(free < 0 ? 0xffff : 0xe000 + free)
+  const isUsed = new Uint8Array(0x10000)
+  for (let i = 0; i < text.length; i++) isUsed[text.charCodeAt(i)] = 1
+  const free = isUsed.indexOf(0, 0xe000)
+  const code = free < 0 ? isUsed.indexOf(0) : free
+  return String.fromCharCode(code < 0 ? 0xffff : code)
 }
 
 function applyAfterEscapes(text: string, hits: Hits, found: Map<string, string>): string {
@@ -1691,7 +1726,8 @@ const readPieceAndKnown: Read = (text, hits, found, hasTools) => hideKnown(readP
 // 1. The text as it is.
 // 2. What the first one left, without codes: `<token>ESC[31m<secret that a code cuts>`, where a mark in the place of the token keeps the two apart.
 // 3. The whole text without codes, but with a space where a code stands between a word and the beginning of a secret: `word ESC[31m<token>` with no space in it, or two tokens that both have a code inside.
-// 4. The text without the codes that v0.4.0 knew, when it holds others: a value that ends at the backslash of such a code, or a name behind one, is judged there as v0.4.0 judged it.
+// 4. The text without the codes that v0.4.0 knew, when it holds others: a value that ends at the backslash of such a code, or a name behind one, is judged there as v0.4.0 judged it. Then what that reading left, without
+//    codes, as v0.4.0 read on: with `<token>ESC(B<secret that a code cuts>` the last reading takes the first letter of the secret for the end of the token, and nothing else finds the secret.
 // 5. The whole text without codes. A token cut late has a first piece that matches its rule alone. With only a mark left of it, nothing says that the rest belongs to it, and most of an API key could stay
 //    visible behind the colour code that grep --color puts around a match.
 function readPastCodes(text: string, hits: Hits, found: Map<string, string>, read: Read): string {
@@ -1738,6 +1774,26 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
     }
     return free
   }
+  /** The text as it stands now: with the marks, without what is hidden, and the place in `text` of each of its characters. */
+  const render = (): { text: string; places: number[] } => {
+    const parts: string[] = []
+    const places: number[] = []
+    for (let i = 0; i < text.length; ) {
+      for (const each of marks.get(i) ?? []) {
+        parts.push(each)
+        for (let k = each.length; k > 0; k--) places.push(IN_MARK)
+      }
+      if (hidden[i] === 1) {
+        i++
+        continue
+      }
+      const from = i
+      do places.push(i++)
+      while (i < text.length && hidden[i] === 0)
+      parts.push(text.slice(from, i))
+    }
+    return { text: parts.join(''), places }
+  }
   if (spans.length > 0) {
     const places = placesOf(text, spans)
     const rest = stripTerminalCodes(plain)
@@ -1748,6 +1804,12 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
   const early = stripTerminalCodes(text, V040_CODE)
   // WHY without the tool passwords and the calls, which v0.4.0 did not have: a written ESC ( B before a quoted name reads as a call, and such a password takes a written code for a part of it, and on a raw line of JSON it ran past the quote that ends its string and broke the document inside.
   const earlier = early.clean === clean ? {} : readFree(early.clean, i => early.at[i]!, false)
+  if (early.clean !== clean && hidden.includes(1)) {
+    const left = render()
+    const rest = stripTerminalCodes(left.text)
+    // Its counts are not used, as those of the second reading.
+    readFree(rest.clean, i => left.places[rest.at[i]!]!, false)
+  }
   // WHY parted in two ways: `AKIA<8>ESC[m<8>ESC[mdb_ESC[mpassword=` needs a space at the second code, where the name starts, and `AKIA<8>ESC[m<8>ESC[mpassword=` none at the first, where a name could start too.
   const parted: Hits[] = []
   const apart = partAtCodes(clean, at, false)
@@ -1765,25 +1827,13 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
   const kinds = new Set([...marks.values()].flat())
   for (const some of [counts, earlier, ...parted]) for (const [kind, n] of Object.entries(some)) if (whole[kind] !== undefined || kinds.has(mark(kind))) whole[kind] = Math.max(whole[kind] ?? 0, n)
   addHits(hits, whole)
-  const parts: string[] = []
-  for (let i = 0; i < text.length; ) {
-    const here = marks.get(i)
-    if (here !== undefined) parts.push(...here)
-    const from = i
-    if (hidden[i] === 1) {
-      i++
-      continue
-    }
-    while (i < text.length && hidden[i] === 0) i++
-    parts.push(text.slice(from, i))
-  }
-  return parts.join('')
+  return render().text
 }
 
 // The beginning of a secret that a rule knows by its form, of a URL, a cookie or a credential header, or of a command or an entry that takes a password (tool-contexts.ts, tool-commands.ts). A rule that comes before the token rules that take any letter, or a secret of nothing but letters and digits, needs none. WHY only the beginning: a wrong guess costs one more reading, in which a word has a space in it, and shows nothing.
-// WHY limits on the runs: the test is made at each code that stands inside a word, and the run behind it can be the whole text.
+// WHY limits on the runs: the test is made at each code that stands inside a word, and the run behind it can be the whole text. WHY 90 for a scheme: the rest of a token in front of `://` reads as one, `npm_<6>ESC[m<30 to 36>://user:<v>@host`, and with 30 the password stayed visible.
 const BEGINS =
-  /^(?:GOCSPX-|ya29\.|1\/\/0|AKIA|ASIA|gh[pousr]_|github_pat_|gl[a-z]{2,6}-|[sr]k[-_]|xapp-|xox[a-z][-.]|whsec_|AIza|eyJ|npm_|dckr_|pypi-|hf_|SG\.|Bearer[ \t]|(?:curl|sshpass|docker|openssl|mysql[a-z]*|mariadb[a-z-]*)(?:\.exe)?[ \t\x22\x27\x60\\]|config(?:ure)?[ \t]+set[ \t]|(?:machine|default)\s|(?:set-)?cookie["']?[ \t]{0,3}[=:]|(?:proxy-)?authorization["']?[ \t]{0,3}[=:]|[a-z][a-z0-9+.-]{0,30}:\/\/)/i
+  /^(?:GOCSPX-|ya29\.|1\/\/0|AKIA|ASIA|gh[pousr]_|github_pat_|gl[a-z]{2,6}-|[sr]k[-_]|xapp-|xox[a-z][-.]|whsec_|AIza|eyJ|npm_|dckr_|pypi-|hf_|SG\.|Bearer[ \t]|(?:curl|sshpass|docker|openssl|mysql[a-z]*|mariadb[a-z-]*)(?:\.exe)?[ \t\x22\x27\x60\\]|config(?:ure)?[ \t]+set[ \t]|(?:machine|default)\s|(?:set-)?cookie["']?[ \t]{0,3}[=:]|(?:proxy-)?authorization["']?[ \t]{0,3}[=:]|[a-z][a-z0-9+.-]{0,90}:\/\/)/i
 const NAME_AND_SIGN = /^(-{0,2})([A-Za-z_][A-Za-z0-9_.-]{0,60})["']?[ \t]{0,3}[=:]/
 /** Whether a secret begins at `at` of `clean`; `isCut` tells whether a code stood right before a place. `isLate`: the name of a secret begins at the last code before which it is one, and it can start with dashes. */
 function startsBeginning(clean: string, at: number, isCut: (place: number) => boolean, isLate: boolean): boolean {
