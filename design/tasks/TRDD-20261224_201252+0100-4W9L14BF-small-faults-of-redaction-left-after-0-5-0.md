@@ -34,6 +34,7 @@ Found by the reviews of 0.5.0-rc8 and by the janitor on 2026-12-24. All of them 
 11. A file name cut before its sk- is hidden as an OpenAI key (secrets-shield-core#27). An exemption was built and taken out again: a made-up key of words has the same form.
 12. The hit count of redactJsonLine can be too low beside an old mark of the same kind (hideBoth credits the mark twice). Nothing shows, and the count is not zero.
 13. A quoted value with whitespace at an end or inside stays visible (secrets-shield-core#29). The rule for the ends is for 0.6.0.
+14. For the next candidate of 0.5.0, once all three consumers have answered on rc8: the rule for the second argument of a call has false hits. The report-sanitizer project saw 96 lines in 2,214 reports, sorted by the first changed value of each line only: 60 with a bare token prefix (lower-case letters and a hyphen, or capitals and digits), 4 with a regular expression, and 32 with a short test value given to a helper that joins strings, where the first argument is text and no name. Plan: leave a value that is, whole, one of the prefixes that the token rules of this library know (gldt-, AKIA and so on), from a closed list. NOT any short value of capitals and digits: a real password can have that shape. A regular expression only when it is an alternation of such prefixes. For the helper: measure what a list of setters would show again, or name it in KNOWN-MISSES.md as an accepted false hit.
 
 ## Approval log
 
