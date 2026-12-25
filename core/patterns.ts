@@ -1341,7 +1341,7 @@ function quotedEnd(text: string, from: number, quote: string): number {
 // WHY a closed list, whole and in its own case: a short value of letters and digits can be a password, and a beginning with nothing behind it cannot. WHY only calls: v0.4.0 reads no call and hides such a value in an assignment, and what a release hides stays hidden.
 const PREFIX_FORM = String.raw`(?:sk-(?:(?:ant|proj|svcacct|admin)-)?|hf_|AKIA|ASIA|AIza|GOCSPX-|ya29\.|1//0|do[opr]_v1_|gh[pousr]_|github_pat_|gl(?:pat|oas|dt|rtr|rt|cbt|ptt|ft|imt|agent|wt|soat|ffct)-|GR1348941|npm_|dckr_[po]at_|pypi-AgE|SG\.|xox[abeposr]-|xoxe\.xox[bp]-|xapp-|[sr]k_(?:live|test)_|whsec_|eyJ)`
 const BEGINNING = new RegExp(`^${PREFIX_FORM}$`)
-/** Whether `value` is such a beginning, or alternatives of nothing but them, in one pair of parentheses or none. WHY split and no repeated group: the gates of the consumers report a repeated group that holds a repeat. */
+/** Whether `value` is such a beginning, or alternatives of nothing but them, in one pair of parentheses or none, of at most 400 characters. WHY split and no repeated group: the gates of the consumers report a repeated group that holds a repeat. */
 function isBareBeginning(value: string): boolean {
   if (value.length > 400) return false
   const inside = /^\((?:\?:)?([^()]*)\)$/.exec(value)
@@ -1439,11 +1439,19 @@ const WRITTEN_ESCAPE = new RegExp(
   'g',
 )
 
-/** A private-use character that `text` does not hold. */
+/**
+ * A character from the private-use area up that `text` does not hold. WHY one pass over the text and an end of the search (secrets-shield-core#34): the search went on for ever in a text made to hold every character, and read a long
+ * text again for each one it held. WHY U+FFFF when none is free: it stands for no character, so it can only be in a text made on purpose, and the callers may take it out there. Leaving the pass out would show a secret instead.
+ */
 function unusedCharacter(text: string): string {
-  let code = 0xe000
-  while (text.includes(String.fromCharCode(code))) code++
-  return String.fromCharCode(code)
+  if (!text.includes("\ue000")) return "\ue000"
+  const isUsed = new Uint8Array(0x2000)
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i)
+    if (code >= 0xe000) isUsed[code - 0xe000] = 1
+  }
+  const free = isUsed.indexOf(0)
+  return String.fromCharCode(free < 0 ? 0xffff : 0xe000 + free)
 }
 
 function applyAfterEscapes(text: string, hits: Hits, found: Map<string, string>): string {
@@ -2174,7 +2182,7 @@ const ESCAPE_CODE = /\x1b|\x9b|\\(?:[uU]00[19][bB]|x[19][bB]|033|e)/
 function redactMemberValue(key: string, value: string, hits: Hits, found: Map<string, string>): string {
   // WHY only the name of a key that stops in an assignment (`password=`, `export TOKEN: "`): such a key closes with a quote that reads as the opening one of a value, and the pair came back broken. A key that goes on
   // behind the sign (`Jwt:ClientSecret`, `token: last used`) is a name or a label of its own and stays.
-  const name = /(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]+)\s*[=:]\s*(?:[\x22\x27][^\x22\x27=:]*|[\s\x5c[{]*)$/.exec(key)?.[1]
+  const name = /(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]+)\s*[=:](?:\s*[\x22\x27][^\x22\x27=:]*|[\s\x5c[{]*)$/.exec(key)?.[1]
   const pair = JSON.stringify(name ?? key) + ":" + JSON.stringify(value)
   const hidden = redactInto(pair, hits, found, true)
   if (hidden === pair) return value

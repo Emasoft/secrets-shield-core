@@ -69,4 +69,16 @@ describe("assignment lines (secrets-shield-core#28)", () => {
     // A quote that closes behind the name, or one in the value alone, is no such quote.
     for (const [text, out] of [[`"password": ${value}"`, `"password": ${mark("assignment")}`], [`password=${value}"`, `password=${mark("assignment")}`]] as const) expect(redact(text).text).toBe(out)
   })
+  // secrets-shield-core#34, and a key of a JSON line whose blanks were tried again from each place.
+  test("a text that holds every character, and a JSON key with a long run of blanks, are read in step with their length", { timeoutMs: 120000 }, () => {
+    const token = ["gh", "p_", "aB3dE5fG7hJ9".repeat(3)].join("")
+    let every = ""
+    for (let code = 0; code < 0x10000; code++) every += String.fromCharCode(code)
+    for (const text of [`${every}\\n${token} end`, `${every.slice(0xe000, 0xffff)}\\n${token} end`]) {
+      const out = redact(text).text
+      expect(out.includes(token)).toBe(false)
+      expect(out.replace(mark("github-token"), token).replaceAll("\uffff", "") === text.replaceAll("\uffff", "")).toBe(true)
+    }
+    for (const sign of ["a=", "password:"]) expect([sign, measureLinear(text => redactJsonLine(text).text.length, n => `{"${sign}${" ".repeat(n)}x":"y"}`, 4 * 1024, 32 * 1024).verdict]).toEqual([sign, "linear"])
+  })
 })
