@@ -977,11 +977,24 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>): strin
 // A colour code or an erase code (real escape byte, or written u001b / x1b in serialized text) ends in m or K, a word character, so it is read the same way. grep --color puts an erase code right before the match.
 const WRITTEN_ESCAPE = /\\[nrt]|%[0-9A-Fa-f]{2}|(?:\x1b|\\u001[bB]|\\x1[bB])\[[0-9;]*[mK]/g
 
+/**
+ * A character from the private-use area up that `text` does not hold. WHY one pass over the text and an end of the search (secrets-shield-core#34): the search went on for ever in a text made to hold every character, and read a long
+ * text again for each one it held. WHY U+FFFF when none is free: it stands for no character, so it can only be in a text made on purpose, and the callers may take it out there. Leaving the pass out would show a secret instead.
+ */
+function unusedCharacter(text: string): string {
+  if (!text.includes("\ue000")) return "\ue000"
+  const isUsed = new Uint8Array(0x2000)
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i)
+    if (code >= 0xe000) isUsed[code - 0xe000] = 1
+  }
+  const free = isUsed.indexOf(0)
+  return String.fromCharCode(free < 0 ? 0xffff : 0xe000 + free)
+}
+
 function applyAfterEscapes(text: string, hits: Hits, found: Map<string, string>): string {
   if (text.search(WRITTEN_ESCAPE) === -1) return text
-  let code = 0xe000
-  while (text.includes(String.fromCharCode(code))) code++
-  const sentinel = String.fromCharCode(code)
+  const sentinel = unusedCharacter(text)
   let out = text.replace(WRITTEN_ESCAPE, escape => escape + sentinel)
   // No rule of this run has a negated class or a dot, so a match, and a value recorded in `found`, cannot hold the marker (tests/escape-leaves.test.ts pins it).
   for (const rule of [...TOKENS, jwtWide]) {

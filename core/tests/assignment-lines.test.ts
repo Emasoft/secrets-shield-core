@@ -29,4 +29,16 @@ describe('assignment lines (secrets-shield-core#28)', () => {
     expect(redact(`password='${value}`).text).toBe(`password=${hidden}`)
     for (const text of ["password=''", 'token = get_token()', `a='${' '.repeat(5000)}z`, 'password == other']) expect(redact(text)).toEqual({ text, hits: {} })
   })
+
+  // secrets-shield-core#34: the search for a character that the text does not hold never ended.
+  test('a text that holds every character is read to its end', { timeoutMs: 60000 }, () => {
+    const token = ['gh', 'p_', 'aB3dE5fG7hJ9'.repeat(3)].join('')
+    let every = ''
+    for (let code = 0; code < 0x10000; code++) every += String.fromCharCode(code)
+    for (const text of [`${every}\\n${token} end`, `${every.slice(0xe000, 0xffff)}\\n${token} end`]) {
+      const out = redact(text).text
+      expect(out.includes(token)).toBe(false)
+      expect(out.replace(mark('github-token'), token).replaceAll('\uffff', '') === text.replaceAll('\uffff', '')).toBe(true)
+    }
+  })
 })
