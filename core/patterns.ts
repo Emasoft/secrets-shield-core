@@ -318,7 +318,7 @@ export function propagates(value: string): boolean {
 }
 /**
  * Whether the sk- value at `at` is the rest of a file name that a tool cut (secrets-shield-core#27): `git show --stat` cuts a long name from the left, and `...sk-list-carried-over.md` is a name with "task" in it. Only that shape:
- * three dots or an ellipsis at the start of a word, lower-case words joined by hyphens, a file extension. WHY not every sk- value of words only: a key that a person makes up for a proxy of their own can look like that.
+ * three dots or an ellipsis at the start of a word, lower-case words joined by hyphens, and the start of an extension (a dot and a lower-case letter). WHY not every sk- value of words only: a key that a person makes up for a proxy of their own can look like that.
  */
 function isCutFileName(text: string, at: number, value: string): boolean {
   return isLowercaseSlug(value) && !value.includes('_') && /^\.[a-z]/.test(text.slice(at + value.length, at + value.length + 2)) && /(?:^|[\s"'`])(?:\.{3}|\u2026)$/.test(text.slice(Math.max(0, at - 4), at))
