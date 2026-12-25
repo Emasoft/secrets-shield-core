@@ -693,7 +693,7 @@ Test: KNOWN MISS word-behind-an-expression: a password without a digit behind an
 ## quoted-value-with-a-space
 
 Reason: (d) an open gap: looksSecret in core/patterns.ts takes a quoted value with whitespace inside for prose, which is common under a secret name; the false hits have to be measured first (secrets-shield-core#29).
-Shape: Through every entry point: a passphrase of several words in quotes under a secret name. Also a password with whitespace only at its ends that has no digit and fewer than 16 characters, and one behind sshpass -p. v0.4.0 and v0.5.0 show them too.
+Shape: Through every entry point: a passphrase of several words in quotes under a secret name. Also a password with whitespace only at its ends that has no digit and fewer than 16 characters, that holds a bracket, a comma or a semicolon, or that reads as a dotted name, and one behind sshpass -p. v0.4.0 and v0.5.0 show them too.
 Hidden instead: The same value without the whitespace; a password with whitespace only at its ends that has a digit and 6 characters or more, or 16 characters or more.
 Card: TRDD-4W9L14BF
 Test: KNOWN DEFECT TRDD-4W9L14BF quoted-value-with-a-space: a quoted value with a space inside stays visible, with one at its ends only it is hidden when it looks like a secret
