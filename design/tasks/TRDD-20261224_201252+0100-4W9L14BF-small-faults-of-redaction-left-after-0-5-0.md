@@ -27,6 +27,7 @@ Found by the reviews of 0.5.0-rc8 and by the janitor on 2026-12-24. All of them 
 4. A password behind an expression (password = env.PW || "<v>", password = c ? "<a>" : "<b>") is not hidden by any version. It is secrets-shield-core#26. The rule is new. The main agent put it into 0.6.0 on 2026-12-24 under the owner's order of that day ("fix all issues and complete all TRDDs. decide yourself on the other things"); the owner had chosen only the glued keys for 0.6.0 on 2026-12-23 and can take it out again. Built on the branch next: redactDefaults in core/patterns.ts, with the entry word-behind-an-expression for what it leaves.
 5. A copy of a hidden value that starts with b, f, n, r, t or u and stands behind a single backslash takes the backslash with it, also in text that is no JSON (`C:\<v>`).
 6. leafStrings follows a document in a string down to JSON_NESTING_DEPTH. Deeper, an unfinished command (mysql -u root -p) still takes the rest of its inner document, as in 0.5.0-rc7 at every depth.
+7. Joining two readings of one string (stretchesOf) can break a JSON document inside the string, or leave half of a character, when the search budget is spent and the next text that stays is more than 2,048 characters away. With the real limits: 0 of 150,000 random direct calls; with the window cut to 6 characters: 7,481. Not reached through a public function (24,000 random calls). No test of the repository guards this repair (wholeLength), because hideBoth is not exported; it was checked with scratch scripts.
 
 ## Approval log
 

@@ -391,6 +391,52 @@ describe("conditions that no other test needs", () => {
       expect(unnest(out, depth)).toContain("Cookie:session=[JANITOR-REDACTED:assignment]")
     }
   })
+  test("also in a string of 200,000 characters, and many times in one, with the text between kept", { timeoutMs: 120000 }, () => {
+    const one = `sshpass -pEY${ESC}];;\x07, ${ESC}(BCookie:session=${V}${ESC}[J${W}`
+    for (const text of [`${"word ".repeat(40000)}${one}`, `${one}${" word".repeat(40000)}`, `${one}\nmiddle\n`.repeat(12)]) {
+      const out = unnest(redactText(nest(text, 1)).text, 1)
+      expect(shows(out, V, W)).toBe(false)
+      expect(out.split("word").length).toBe(text.split("word").length)
+      expect(out.split("middle").length).toBe(text.split("middle").length)
+    }
+  })
+  test("a thousand such places in one string, in linear time, with every line between them kept", { timeoutMs: 120000 }, () => {
+    const make = (n: number): string => Array.from({ length: n }, (_, i) => `line <${i}> of the log\nsshpass -pEY${i}${ESC}];;\x07, ${ESC}(BCookie:session=${V}${i}${ESC}[J${W}${i}x`).join("\n")
+    const cpu = (n: number): number => {
+      const line = nest(make(n), 1)
+      const from = process.cpuUsage()
+      const out = unnest(redactText(line).text, 1)
+      const { user, system } = process.cpuUsage(from)
+      expect([n, shows(out, V, W)]).toEqual([n, false])
+      expect(Array.from({ length: n }, (_, i) => i).filter(i => !out.includes(`line <${i}> of the log`))).toEqual([])
+      return (user + system) / 1000
+    }
+    cpu(50)
+    expect(cpu(1000) / cpu(250)).toBeLessThan(12)
+  })
+  test("a piece that lost a character and stands whole further on does not end the joining", () => {
+    const one = (i: number): string => `sshpass -pEY${ESC}]8;;\x07, ${ESC}(BCookie:session=${V}${i}${ESC}[J${W}${i}x\nline <${i}>`
+    for (const late of [`see ${ESC}]8;;\x07 done`, `${ESC}]8;;http://h.example/x\x07docs${ESC}]8;;\x07 for more`, "if [ 1 ];;\x07 x"]) for (const n of [1, 20]) {
+      const text = [...Array.from({ length: n }, (_, i) => one(i)), late].join("\n")
+      const out = unnest(redactText(nest(text, 1)).text, 1)
+      expect([late, n, shows(out, V, W)]).toEqual([late, n, false])
+      for (let i = 0; i < n; i++) expect(out).toContain(`line <${i}>`)
+      expect(shows(JSON.stringify(redactDeep({ note: text }).value), V, W)).toBe(false)
+    }
+  })
+  test("a written code right behind the end of a link, real or written, in a value that never closes", () => {
+    for (const text of [`token="${V}${ESC}]8;;http://h/a${ESC}\\\\u001b[0m${W}`, `token="${V}${ESC}]8;;http://h/a${ESC}\\\\u001b[0m`, ` --password EY${ESC}]8;;http://h/a${ESC}\\\\u001b[0m${W}' x`,
+      `token="${V}\\u001b]8;;http://h/a\\u001b\\\\\\u001b[0m${W}`]) {
+      expect([text, shows(redact(text).text, V, W)]).toEqual([text, false])
+      for (const depth of [1, 2, 3]) for (const read of [redactText, redactJsonLine]) expect([depth, shows(read(nest(text, depth)).text, V, W)]).toEqual([depth, false])
+    }
+  })
+  test("a link code behind a hidden value stays whole", () => {
+    for (const link of [`${ESC}]8;;\x07`, `${ESC}];;\x07`, `${ESC}]8;;https://h.example/a${ESC}\\`]) for (const [text, left] of [
+      [`(password=${V}${link}) ok`, `(password=[JANITOR-REDACTED:assignment]${link}) ok`],
+      [`${ESC}[1msee token=${V}${link}${ESC}[0m) ok`, `${ESC}[1msee token=[JANITOR-REDACTED:assignment]${link}${ESC}[0m) ok`],
+    ] as const) expect(unnest(redactText(nest(text, 1)).text, 1)).toBe(left)
+  })
   test("a token keeps the kind of its own rule when both readings hide it", () => {
     const line = JSON.stringify({ password: `${AWS}${ESC}[0m`, b: "x" })
     expect(redactText(line).hits).toEqual({ "aws-access-key": 1 })

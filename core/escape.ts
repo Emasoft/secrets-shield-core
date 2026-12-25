@@ -8,24 +8,31 @@
 // other designators are not matched (scope set by the main agent 2026-12-19). A (B without ESC is ordinary text such as (B) and is never matched.
 // WHY up to sixteen backslashes: a JSON document inside a JSON string doubles each one, and the walk goes four documents deep. One left behind cuts the token again, or stands before the quote that ends the string: the quote
 // then reads as a part of a password, and the document inside was broken. WHY a bound: a run without one is read again from each of its places.
-// WHY no backslash before it: of a longer run one would be left, and it would take the character behind the code with it.
+// WHY no backslash before it: of a longer run one would be left, and it would take the character behind the code with it. (BEHIND_LINK has the one place where a backslash may stand before it.)
 const WRITTEN_ESC = '(?:[uU]001[bB]|x1[bB]|033|e)'
-const WRITTEN = String.raw`(?<!\\)\\{1,16}${WRITTEN_ESC}`
+const WRITTEN_START = String.raw`\\{1,16}${WRITTEN_ESC}`
+const WRITTEN = String.raw`(?<!\\)${WRITTEN_START}`
 // The written ESC \ at the end of a link. WHY at most twice the backslashes of its ESC: a code written with n of them writes its own backslash with 2n, and the next one opens the escape behind the link (`\u001b\\\n`).
 // Taken too, it left a bare `n` that went with the secret, and the line was no JSON.
 const WRITTEN_END = Array.from({ length: 16 }, (_, i) => String.raw`\\{${16 - i}}${WRITTEN_ESC}\\{1,${2 * (16 - i)}}`).join('|')
+const COLOUR = String.raw`(?:\[[0-9;:]*m|\[[0-9]*K|\(B)`
+const WRITTEN_LINK = String.raw`\][^\\"\r\n\x07\x1b\x9c]*`
+const WRITTEN_BEL = String.raw`\\{1,16}(?:[uU]0007|x07|007|a)`
+// The written codes right behind a link that ends with ESC and a backslash. That backslash is no part of theirs, so they are read together with the link. WHY: WRITTEN refuses a code behind a backslash, and a secret with such a code
+// behind its link was not hidden when its quote never closed. WHY not a look back for the link: it took 1.6 s on 1 MB of backslashes, this takes 0.05 s.
+const BEHIND_LINK = String.raw`(?:${WRITTEN_START}(?:${COLOUR}|${WRITTEN_LINK}(?:${WRITTEN_BEL}|${WRITTEN_END})))*`
 export const TERMINAL_CODE = new RegExp(
   [
-    String.raw`(?:\x1b|${WRITTEN})(?:\[[0-9;:]*m|\[[0-9]*K|\(B)`,
-    String.raw`\x1b\][^\r\n\x07\x1b\x9c]*(?:\x07|\x1b\\|\x9c)`,
-    String.raw`${WRITTEN}\][^\\"\r\n\x07\x1b\x9c]*(?:\\{1,16}(?:[uU]0007|x07|007|a)|${WRITTEN_END})`,
+    String.raw`(?:\x1b|${WRITTEN})${COLOUR}`,
+    String.raw`\x1b\][^\r\n\x07\x1b\x9c]*(?:\x07|\x1b\\${BEHIND_LINK}|\x9c)`,
+    String.raw`${WRITTEN}${WRITTEN_LINK}(?:${WRITTEN_BEL}|(?:${WRITTEN_END})${BEHIND_LINK})`,
   ].join('|'),
   'g',
 )
 // The codes that v0.4.0 knew: written ones with one backslash only, and no written link or character set. readPastCodes reads a text without these too, for the values that v0.4.0 hid because it did not know the other codes.
 // WHY a written code with another backslash before it stays: v0.4.0 took one of the two, and the one left joined what stood behind the code, a quote for instance, so the string did not end and the line was no JSON.
 const V040_WRITTEN = String.raw`\\(?:[uU]001[bB]|x1[bB]|033|e)\[(?:[0-9;:]*m|[0-9]*K)`
-export const V040_CODE = new RegExp(String.raw`\x1b\[[0-9;:]*m|\x1b\[[0-9]*K|\x1b\][^\r\n\x07\x1b\x9c]*(?:\x07|\x1b\\|\x9c)|\x1b\(B|(?<!\\)${V040_WRITTEN}`, 'g')
+export const V040_CODE = new RegExp(String.raw`\x1b\[[0-9;:]*m|\x1b\[[0-9]*K|\x1b\][^\r\n\x07\x1b\x9c]*(?:\x07|\x1b\\(?:${V040_WRITTEN})*|\x9c)|\x1b\(B|(?<!\\)${V040_WRITTEN}`, 'g')
 // WHY: the pass must see the text a reader sees, and the index map is what puts each mark back on the raw input.
 export function stripTerminalCodes(text: string, codes: RegExp = TERMINAL_CODE): { clean: string; at: number[] } {
   let clean = ''
