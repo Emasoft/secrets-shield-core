@@ -379,5 +379,6 @@ describe('mapJsonLineStrings', () => {
 
 test("mapJsonLineNumbers reads long runs of blanks, digits and documents in strings in linear time", { timeoutMs: 60000 }, () => {
   const shapes: Array<(n: number) => string> = [n => JSON.stringify({ a: " ".repeat(n) }), n => JSON.stringify({ a: "\n".repeat(n) }), n => `{"a":${"1".repeat(n)}}`, n => JSON.stringify({ a: "[1".repeat(Math.ceil(n / 2)) })]
-  for (const make of shapes) expect(measureLinear(text => mapJsonLineNumbers(text, number => number).length, make, 16 * 1024, 128 * 1024).verdict).toBe("linear")
+  // These sizes grow up to 16 MiB. From 16 KiB they stop at 8 MiB, where the last shape takes about 2.3 ms and can fall under the smallest time that can be judged.
+  for (const make of shapes) expect(measureLinear(text => mapJsonLineNumbers(text, number => number).length, make, 32 * 1024, 256 * 1024).verdict).toBe("linear")
 })
