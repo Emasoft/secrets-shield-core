@@ -39,4 +39,14 @@ describe('two secrets glued together by a terminal code, each cut by one', () =>
       for (const out of [inRow(text), redact(text).text]) expect([code, inside, at, shown(out, password) < 8]).toEqual([code, inside, at, true])
     }
   })
+
+  // The end of a link is ESC and a backslash. The backslash of the next escape of the JSON was taken for it, and the line came back broken in 0.5.0-rc6 to rc8.
+  test('a line of JSON stays whole when a code breaks off a link inside a secret', () => {
+    const token = ['hf', '_', alnum].join('').slice(0, 37)
+    for (const address of ['', '8;;http://a.b/c']) for (const code of [`${ESC}[0m`, `${ESC}(B`, ESC]) for (const at of [5, 17]) for (const text of [cut(token, at, `${ESC}]${address}${ESC}${code}`), `password=${cut(alnum, at, `${ESC}]${address}${ESC}${code}`)} end`]) {
+      expect(() => inRow(text)).not.toThrow()
+    }
+    // A whole link inside the secret is still read past.
+    expect(shown(inRow(cut(token, 17, `${ESC}]8;;h${ESC}\\`)), token)).toBeLessThan(8)
+  })
 })
