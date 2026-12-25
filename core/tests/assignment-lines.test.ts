@@ -30,9 +30,9 @@ describe("assignment lines (secrets-shield-core#28)", () => {
     for (let i = 0; i < 40000; i++) same(Array.from({ length: 1 + next(24) }, () => pieces[next(pieces.length)]!).join(""))
   })
   test("the time grows with the length", { timeoutMs: 120000 }, () => {
-    for (const [head, fill] of [["a='", " "], ["password='", " "], ['token: "', "\t"], ["a='", "' "], ["a=", ", "]] as const) {
+    for (const [head, fill] of [["a='", " "], ["password='", " "], ['token: "', "\t"], ["a='", "' "], ["a=", ", "], ["", "a='z\u2028"], ["", "a='z' b\u2028"]] as const) {
       const make = (n: number): string => head + fill.repeat(n / fill.length) + "z"
-      expect([head, fill, measureLinear(text => redact(text).text.length, make, 16 * 1024, 128 * 1024).verdict]).not.toEqual([head, fill, "superlinear"])
+      expect([head, fill, measureLinear(text => redact(text).text.length, make, 16 * 1024, 128 * 1024).verdict]).toEqual([head, fill, "linear"])
     }
   })
   test("a password behind a long run of blanks is hidden or left as before", () => {

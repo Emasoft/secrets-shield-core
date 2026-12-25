@@ -708,6 +708,8 @@ function endOfTail(text: string, at: number): number {
  */
 export function replaceAssignments(text: string, replace: (match: string, lead: string, name: string, sep: string, quote: string, value: string, tail: string) => string): string {
   const head = new RegExp(ASSIGNMENT_HEAD.source, 'gm')
+  // For each quote the next place where it closes a value, or the end of the line. WHY kept: lines joined by U+2028 are one line for the search of the closing quote, and each of them read the rest of it again.
+  const closing = new Map<string, { at: number; isQuote: boolean }>()
   const parts: string[] = []
   let done = 0
   for (let found = head.exec(text); found !== null; found = head.exec(text)) {
@@ -718,12 +720,17 @@ export function replaceAssignments(text: string, replace: (match: string, lead: 
     let stop = -1
     let end = -1
     if (first === '"' || first === "'" || first === '`') {
-      for (let i = from + 1; i < text.length && text[i] !== '\n' && text[i] !== '\r'; i++) {
-        if (text[i] !== first || (end = endOfTail(text, i + 1)) < 0) continue
+      let known = closing.get(first)
+      if (known === undefined || known.at < from + 1) {
+        let i = from + 1
+        while (i < text.length && text[i] !== '\n' && text[i] !== '\r' && (text[i] !== first || endOfTail(text, i + 1) < 0)) i++
+        closing.set(first, (known = { at: i, isQuote: text[i] === first }))
+      }
+      if (known.isQuote) {
         quote = first
         start = from + 1
-        stop = i
-        break
+        stop = known.at
+        end = endOfTail(text, stop + 1)
       }
     }
     // Without quotes the value ends at the first place behind which only the end of a line stands.
