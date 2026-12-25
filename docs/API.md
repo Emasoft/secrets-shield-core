@@ -1,6 +1,6 @@
 # secrets-shield-core: API reference
 
-This is the reference for the exports a consumer may import. Signatures are copied from the source at the version in `package.json`: this is the 0.4.0 line (`package.json` 0.4.0, `VERSION` in `scan/version.ts` 0.4.0). The compatibility rule that governs them is in the README, section "Public API and compatibility".
+This is the reference for the exports a consumer may import. Signatures are copied from the source at the version in `package.json`: this is the 0.4 line (`package.json` 0.4.1, `VERSION` in `scan/version.ts` 0.4.1; the exports are those of 0.4.0). The compatibility rule that governs them is in the README, section "Public API and compatibility".
 
 Conventions that hold for every function below:
 

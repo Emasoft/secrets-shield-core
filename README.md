@@ -21,7 +21,7 @@ The janitor's host-bound tests (`shield.test.ts`, `json-text.test.ts`) are not p
 
 ## Public API and compatibility
 
-The full reference, with signatures and the behaviour a consumer can rely on, is `docs/API.md`. Export names read from the source at the version in `package.json`. This is the 0.4.0 line: `package.json` and `VERSION` in `scan/version.ts` both say 0.4.0.
+The full reference, with signatures and the behaviour a consumer can rely on, is `docs/API.md`. Export names read from the source at the version in `package.json`. This is the 0.4 line: `package.json` and `VERSION` in `scan/version.ts` both say 0.4.1. It has the exports and the output of 0.4.0.
 
 Exports intended for consumers (no consumer has yet confirmed which of these it imports):
 - `core/patterns.ts`: `redact`, `redactText`, `redactJsonLine`, `redactDeep`, `redactBlocks`, `withhold`, `countOf`, `addHits`, `label`, `isSecretFile`, `mark` and the type `Hits`.

@@ -568,10 +568,67 @@ function isConstantReference(lead: string, name: string, quote: string, value: s
   return Object.is(quote, '') && /[\x22\x27]$/.test(lead) && Object.is(name, 'credentials.json') && tail.startsWith(',') && value.length <= 24 && /^[A-Z_]+$/.test(value) && value.includes('_')
 }
 
+// The start of an assignment line up to its value: what may stand before the name, the name, and the sign with the blanks behind it.
+const ASSIGNMENT_HEAD = /^([ \t]*(?:export[ \t]+)?(?:(?:const|let|var|readonly|final|static|private|public)[ \t]+)*["']?)([A-Za-z_][A-Za-z0-9_.-]*)(["']?[ \t]*(?::[ \t]*[A-Za-z<>[\]|]+[ \t]*)?[=:][ \t]*)/gm
+const isBlank = (char: string | undefined): boolean => char === ' ' || char === '\t'
+const isLineEnd = (char: string | undefined): boolean => char === undefined || char === '\n' || char === '\r' || char === '\u2028' || char === '\u2029'
+/** Where the end of a value line that starts at `at` ends (a comma or a semicolon, a comment behind a blank, blanks), or -1 when something else stands there. */
+function endOfTail(text: string, at: number): number {
+  const from = text[at] === ',' || text[at] === ';' ? at + 1 : at
+  let i = from
+  while (isBlank(text[i])) i++
+  if (isLineEnd(text[i])) return i
+  if (i === from || (text[i] !== '#' && !text.startsWith('//', i))) return -1
+  while (!isLineEnd(text[i])) i++
+  return i
+}
+/**
+ * `text` with `replace` applied to each assignment line. WHY not one pattern with a lazy value, a closing quote and the end of the line behind it (secrets-shield-core#28): in `a='<10,000 blanks>z` it tried the blanks again from each
+ * of them and took seconds. Here each run of blanks is read once for the quote before it, and the result is the same (compared with that pattern on generated texts).
+ */
+function replaceAssignments(text: string, replace: (match: string, lead: string, name: string, sep: string, quote: string, value: string, tail: string) => string): string {
+  const head = new RegExp(ASSIGNMENT_HEAD.source, 'gm')
+  // For each quote the next place where it closes a value, or the end of the line. WHY kept: lines joined by U+2028 are one line for the search of the closing quote, and each of them read the rest of it again.
+  const closing = new Map<string, { at: number; isQuote: boolean }>()
+  const parts: string[] = []
+  let done = 0
+  for (let found = head.exec(text); found !== null; found = head.exec(text)) {
+    const from = head.lastIndex
+    const first = text[from]
+    let quote = ''
+    let start = from
+    let stop = -1
+    let end = -1
+    if (first === '"' || first === "'" || first === '`') {
+      let known = closing.get(first)
+      if (known === undefined || known.at < from + 1) {
+        let i = from + 1
+        while (i < text.length && text[i] !== '\n' && text[i] !== '\r' && (text[i] !== first || endOfTail(text, i + 1) < 0)) i++
+        closing.set(first, (known = { at: i, isQuote: text[i] === first }))
+      }
+      if (known.isQuote) {
+        quote = first
+        start = from + 1
+        stop = known.at
+        end = endOfTail(text, stop + 1)
+      }
+    }
+    // Without quotes the value ends at the first place behind which only the end of a line stands.
+    for (let i = from; stop < 0; ) {
+      end = endOfTail(text, i)
+      if (end >= 0) stop = i
+      else if (isBlank(text[i])) while (isBlank(text[i])) i++
+      else i++
+    }
+    parts.push(text.slice(done, found.index), replace(text.slice(found.index, end), found[1]!, found[2]!, found[3]!, quote, text.slice(start, stop), text.slice(stop + quote.length, end)))
+    done = head.lastIndex = end
+  }
+  return parts.length === 0 ? text : parts.join('') + text.slice(done)
+}
+
 /** `.env`, shell, YAML and TOML lines: `API_KEY=...`, `export TOKEN="..."`, `password: ...`. */
 function redactAssignments(text: string, hits: Hits, found: Map<string, string>): string {
-  const line = /^([ \t]*(?:export[ \t]+)?(?:(?:const|let|var|readonly|final|static|private|public)[ \t]+)*["']?)([A-Za-z_][A-Za-z0-9_.-]*)(["']?[ \t]*(?::[ \t]*[A-Za-z<>[\]|]+[ \t]*)?[=:][ \t]*)(["'`]?)([^\n\r]*?)\4([,;]?(?:[ \t]+(?:#|\/\/).*)?[ \t]*)$/gm
-  let out = text.replace(line, (match, lead: string, name: string, sep: string, quote: string, value: string, tail: string) => {
+  let out = replaceAssignments(text, (match, lead, name, sep, quote, value, tail) => {
     if (!isSecretName(name)) return match
     // `x == y` is a comparison, not an assignment.
     if (value.startsWith('=')) return match
@@ -877,7 +934,7 @@ function redactCurlCookies(text: string, hits: Hits, found: Map<string, string>)
     CURL.lastIndex = 0
     for (let match = CURL.exec(text); match !== null; match = CURL.exec(text)) {
       const before = text.charAt(match.index - 1)
-      CURL.lastIndex = curlCommand(text, CURL.lastIndex, before === '"' || before === "'" || before === '`' ? before : '', reading, spans)
+      CURL.lastIndex = curlCommand(text, CURL.lastIndex, Object.is(before, '"') || Object.is(before, "'") || Object.is(before, '`') ? before : '', reading, spans)
     }
   }
   // The readings mostly find the same values: one span for those that overlap.
