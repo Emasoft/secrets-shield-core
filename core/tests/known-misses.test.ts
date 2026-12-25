@@ -746,6 +746,8 @@ describe('known misses: session names and cookies', () => {
     for (const text of [`db_password=' ${value}'`, `db_password='${value} '`, `password: "\t${value}"`, JSON.stringify({ password: ` ${value}` }), `sshpass -p ' ${value}' ssh h`]) expect([text, shown(text, value)]).toEqual([text, true])
     expect(shown(`password="orange 17 ${value} lamp"`, value)).toBe(true)
     check('without the whitespace it is hidden', hiddenAs(`db_password='${value}'`, value, 'assignment'))
+    // The text between two strings has blanks at its ends too. A rule that hid it took the name of the secret behind it.
+    for (const between of [' DB2_PASSWORD=', ' --client-secret=', ' client_secret_key: ']) expect([between, shown(`echo "token: "${between}"${value}"`, value)]).toEqual([between, false])
   })
 
   test('KNOWN MISS cookie-value-partly-a-marker: the text glued to a token in a cookie value stays, the token is hidden', () => {

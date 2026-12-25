@@ -708,7 +708,7 @@ Test: KNOWN DEFECT TRDD-4W9L14BF value-behind-an-expression: a password behind a
 
 ## quoted-value-with-a-space
 
-Reason: (d) an open gap: looksSecret in core/patterns.ts takes a quoted value that holds any whitespace for prose. For whitespace only at an end a rule is planned; for whitespace inside, prose under a secret name is common, and the false hits have to be measured first (secrets-shield-core#29).
+Reason: (d) an open gap: looksSecret in core/patterns.ts takes a quoted value that holds any whitespace for prose. A rule for whitespace only at an end was built and taken out again: it read the text between two strings (`"token: " DB_PASSWORD="<v>"`) as such a value and showed the secret behind it. For whitespace inside, prose under a secret name is common, and the false hits have to be measured first (secrets-shield-core#29).
 Shape: Through every entry point: a password in quotes with a space or a tab at its start or end, and a passphrase of several words, under a secret name in an assignment, a JSON pair, an option or a call, and behind sshpass -p. v0.4.0 shows them too.
 Hidden instead: The same value without the whitespace.
 Card: TRDD-4W9L14BF
