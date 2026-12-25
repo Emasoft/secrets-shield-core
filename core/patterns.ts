@@ -977,9 +977,9 @@ function leafStrings(doc: string, placeOf: (index: number) => number, depth: num
  * For a value found at [start, end) in `text`: the part of it to hide. In a part of a line that is JSON (with `isWhole`, when the whole text is one document) a value never goes past the end of the string it starts in, also in a document that a string carries, and
  * between two strings only a number can be one; undefined when nothing is left. In any other text the value comes back as it is.
  * WHY: a string that ends in `API_KEY=` or in an unfinished command closes with a quote that reads as the opening one of a value. The value then took the brackets, or the next string, and the JSON broke: redactJsonLine
- * refused the line, and redactText skipped the pass that reads its decoded strings. `isTool`: the values are passwords given to a command.
+ * refused the line, and redactText skipped the pass that reads its decoded strings. `isTool`: the values are passwords given to a command. `onlyJsonLines`: a line that holds other text beside its JSON is left as it is.
  */
-function withinString(text: string, isWhole: boolean, isTool = false): (start: number, end: number) => [number, number] | undefined {
+function withinString(text: string, isWhole: boolean, isTool = false, onlyJsonLines = false): (start: number, end: number) => [number, number] | undefined {
   let from = 0
   let to = -1
   let parts: Array<[number, number]> = []
@@ -997,6 +997,7 @@ function withinString(text: string, isWhole: boolean, isTool = false): (start: n
     const at = start - from
     const part = lastBefore(parts, at)
     if (part === undefined || at >= part[1]) return [start, end]
+    if (onlyJsonLines && (part[0] > 0 || part[1] < line.length)) return [start, end]
     // The last string that opens before the value; its closing quote is the bound. WHY without one the value stays whole: only a closing quote misleads the reader, and a password can itself start with JSON (`-p "[]x9..."`).
     const inside = lastBefore(strings, at - 1)
     if (inside === undefined || inside[0] < part[0]) return [start, end]
@@ -1147,6 +1148,13 @@ function hideSpans(text: string, spans: Array<[number, number]>, hits: Hits, fou
   return out + text.slice(last)
 }
 
+/** `spans` of cookie values, each kept inside the JSON string it starts in. WHY: a string that ends in `password=` or `session=` closes with a quote that reads as the opening one of a cookie value, and the brackets behind it were hidden. WHY only in a line that is JSON as a whole: a value that ran out of the JSON into the text behind it hid a secret there. */
+function spansInStrings(text: string, spans: ReadonlyArray<[number, number]>): Array<[number, number]> {
+  if (spans.length === 0) return []
+  const within = withinString(text, false, false, true)
+  return spans.map(([start, end]) => within(start, end)).filter(span => span !== undefined)
+}
+
 /** The pairs after each cookie header or key. WHY the pairs of one opener are read only up to the next one: each character is read once, however many openers a line holds. */
 function redactCookieHeaders(text: string, hits: Hits, found: Map<string, string>): string {
   // WHY: a text without the word takes no scan by the opener, whose lookbehind is tried at every position.
@@ -1157,7 +1165,7 @@ function redactCookieHeaders(text: string, hits: Hits, found: Map<string, string
     const from = opener.index + opener[0].length
     cookiePairs(text.slice(from, openers[i + 1]?.index ?? text.length), from, spans)
   })
-  return hideSpans(text, spans, hits, found)
+  return hideSpans(text, spansInStrings(text, spans), hits, found)
 }
 
 const CURL = /(?<![A-Za-z0-9_-])curl(?:\.exe)?(?=[ \t]|\\\r?\n)/g
@@ -1236,7 +1244,7 @@ function redactCurlCookies(text: string, hits: Hits, found: Map<string, string>)
     }
   }
   // The readings mostly find the same values: one span for those that overlap.
-  return hideSpans(text, mergeSpans(spans), hits, found)
+  return hideSpans(text, spansInStrings(text, mergeSpans(spans)), hits, found)
 }
 
 /** `spans` in order, with the overlapping ones joined: two readings of one text mostly find the same values. */

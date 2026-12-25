@@ -161,6 +161,17 @@ describe('known over-hide', () => {
   })
 })
 
+describe('a cookie value stays inside its JSON string', () => {
+  test('an empty value at the end of a list item takes no bracket with it', () => {
+    for (const item of ['Cookie: password=', 'Cookie: session=', `Cookie: a=${hex}; password=`, "curl -b '", 'curl --cookie session=']) for (const doc of [[item, 7], { l: [item, 7, null], t: `password=${hex}` }, { d: JSON.stringify([item, 7]) }]) for (const layout of [0, 2]) {
+      const text = JSON.stringify(doc, null, layout)
+      for (const out of [redact(text).text, redactJsonLine(text).text]) expect(() => JSON.parse(out)).not.toThrow()
+    }
+    // With other text on the line the value runs on as before: what stands behind the JSON can be a secret.
+    expect(redact(`x ["Cookie: session=",1]token=token=${hex}`).text).not.toContain(hex)
+  })
+})
+
 describe('the cookie passes are linear', () => {
   // 256 KB on one line; the hit count shows every repeat was read.
   const size = 256 * 1024
