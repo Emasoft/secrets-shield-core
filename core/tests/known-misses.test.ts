@@ -735,16 +735,13 @@ describe('known misses: session names and cookies', () => {
     check('the pair after a semicolon is hidden', hiddenAs(`Set-Cookie: theme=dark; session=${value}`, value, 'assignment'))
   })
 
-  test('KNOWN DEFECT TRDD-4W9L14BF quoted-value-with-a-space: a quoted value with a space inside stays visible, with one at its ends only it is hidden when it looks like a secret', () => {
+  test('KNOWN DEFECT TRDD-4W9L14BF quoted-value-with-a-space: a quoted value with a space at an end or inside stays visible, without it it is hidden', () => {
     const value = fake(j('Zq7Lm4Rt9', 'Wx2kVb8Hd5'))
+    for (const text of [`db_password=' ${value}'`, `db_password='${value} '`, `password: "\t${value}"`, JSON.stringify({ password: ` ${value}` }), `sshpass -p ' ${value}' ssh h`]) expect([text, shown(text, value)]).toEqual([text, true])
     expect(shown(`password="orange 17 ${value} lamp"`, value)).toBe(true)
-    expect(shown(`sshpass -p ' ${value}' ssh h`, value)).toBe(true)
-    for (const operator of ['c ?', 'env.PW ||', 'env.PW ??', 'pw or', 'a if c else']) {
-      const chosen = (quoted: string) => `password = ${operator} "${quoted}"${operator === 'c ?' ? ' : ""' : ''}`
-      expect([operator, shown(chosen(value), value), shown(chosen(` ${value}`), value)]).toEqual([operator, false, true])
-    }
-    for (const text of [`db_password=' ${value}'`, `db_password='${value} '`, `password: "\t${value}  "`, JSON.stringify({ password: ` ${value}` }), `run --password ' ${value}'`]) expect([text, shown(text, value)]).toEqual([text, false])
-    for (const text of ['password: " "', "token = ' and '", 'secret: ": "', "password=' ${VAR}'"]) check(`${text} is left`, redact(text).text === text)
+    check('without the whitespace it is hidden', hiddenAs(`db_password='${value}'`, value, 'assignment'))
+    // The text between two strings has blanks at its ends too. A rule that hid it took the name of the secret behind it.
+    for (const between of [' DB2_PASSWORD=', ' --client-secret=', ' client_secret_key: ']) expect([between, shown(`echo "token: "${between}"${value}"`, value)]).toEqual([between, false])
   })
 
   test('KNOWN MISS cookie-value-partly-a-marker: the text glued to a token in a cookie value stays, the token is hidden', () => {

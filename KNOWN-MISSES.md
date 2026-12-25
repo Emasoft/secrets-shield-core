@@ -692,8 +692,8 @@ Test: KNOWN MISS word-behind-an-expression: a password without a digit behind an
 
 ## quoted-value-with-a-space
 
-Reason: (d) an open gap: looksSecret in core/patterns.ts takes a quoted value with whitespace inside for prose, which is common under a secret name; the false hits have to be measured first (secrets-shield-core#29).
-Shape: Through every entry point: a passphrase of several words in quotes under a secret name. Also a password with whitespace only at its ends that has no digit and fewer than 16 characters, that holds a bracket, a comma or a semicolon, or that reads as a dotted name, and one behind sshpass -p or in a string behind an operator (c ? " <v>" : ""). v0.4.0 and v0.5.0 show them too.
-Hidden instead: The same value without the whitespace; a password with whitespace only at its ends that has a digit and 6 characters or more, or 16 characters or more.
+Reason: (d) an open gap: looksSecret in core/patterns.ts takes a quoted value that holds any whitespace for prose. A rule for whitespace only at an end was built and taken out again: it read the text between two strings (`"token: " DB_PASSWORD="<v>"`) as such a value and showed the secret behind it. For whitespace inside, prose under a secret name is common, and the false hits have to be measured first (secrets-shield-core#29).
+Shape: Through every entry point: a password in quotes with a space or a tab at its start or end, and a passphrase of several words, under a secret name in an assignment, a JSON pair, an option or a call, and behind sshpass -p. v0.4.0 shows them too.
+Hidden instead: The same value without the whitespace.
 Card: TRDD-4W9L14BF
-Test: KNOWN DEFECT TRDD-4W9L14BF quoted-value-with-a-space: a quoted value with a space inside stays visible, with one at its ends only it is hidden when it looks like a secret
+Test: KNOWN DEFECT TRDD-4W9L14BF quoted-value-with-a-space: a quoted value with a space at an end or inside stays visible, without it it is hidden

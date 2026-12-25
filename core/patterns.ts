@@ -268,12 +268,8 @@ function looksSecret(value: string, isQuoted: boolean): boolean {
   // WHY Object.is and not === or !== at the compares of this file that UBS flagged (javascript.ctcompare.unsafe_secret_compare): their operands are strings, integers or undefined, never NaN or signed zero, so Object.is behaves exactly like ===. Do not turn them back without re-running UBS.
   if (!Object.is(rest, value)) return looksSecret(rest, isQuoted)
   if (/^\d{1,7}$/.test(value)) return false
-  if (isQuoted) {
-    // WHY judged without the blanks at its ends (secrets-shield-core#29): a value pasted with a space at one end was taken for prose and stayed visible. WHY then the bounds of an unquoted value: `": "` and `" and "` stand in quotes in code.
-    const trimmed = value.trim()
-    if (Object.is(trimmed, value)) return value.length >= 3 && !/\s/.test(value)
-    return !/\s/.test(trimmed) && looksSecret(trimmed, false)
-  }
+  // WHY a value with blanks at its ends only is not judged without them (secrets-shield-core#29): the end quote of one string and the start quote of the next one hold ` DB_PASSWORD=`, and hiding that took the name of the secret behind it, which then showed.
+  if (isQuoted) return value.length >= 3 && !/\s/.test(value)
   // Unquoted: a numeric constant or a block-glyph bar within the issue-16 bounds is not a secret (secrets-shield-core#16, owner answers 2026-12-19; see isPlainNumber).
   if (isPlainNumber(value) || isBarGlyphs(value)) return false
   // Unquoted: a code expression (`get_token()`, `self.token`) is not a secret.
