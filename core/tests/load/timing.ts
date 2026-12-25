@@ -7,7 +7,7 @@
 // minimum to reach its true cost while the small minimum stays inflated, so two protections apply: the verdict is "linear" only when the ratio is under
 // the limit in two consecutive rounds, or when the small minimum did not move in the round that brought the ratio under the limit.
 // "escaped" is a distinct verdict, never a pass: a big run under ESCAPE_MS is too fast to time. The sizes are grown by `step` while the big run is under
-// ESCAPE_MS, up to SIZE_CAP; a row still under ESCAPE_MS there proves nothing and the caller must assert it false.
+// ESCAPE_MS, up to SIZE_CAP, also when that shows only in a round; a row still under ESCAPE_MS there proves nothing and the caller must assert it false.
 export const RUNS_PER_ROUND = 5
 // The round cap. A quadratic scan always uses all of them, so the test that calls this needs an explicit timeoutMs (Bun's default is 5000 ms).
 export const ROUNDS = 10
@@ -82,9 +82,7 @@ export const measureLinear = (
     for (let i = 0; i < GROWTH_SAMPLES; i++) if (once(bigText) < ESCAPE_MS) return true
     return false
   }
-  once(smallText)
-  once(bigText)
-  while (grows() && bigSize * step <= SIZE_CAP) {
+  const grow = (): void => {
     smallSize = bigSize
     bigSize *= step
     smallText = bigText
@@ -92,6 +90,9 @@ export const measureLinear = (
     once(smallText)
     once(bigText)
   }
+  once(smallText)
+  once(bigText)
+  while (grows() && bigSize * step <= SIZE_CAP) grow()
   const trajectory: Round[] = []
   let small = Infinity
   let big = Infinity
@@ -108,6 +109,15 @@ export const measureLinear = (
     }
     trajectory.push({ small, big })
     const decided = judge(trajectory, step, factor)
+    // WHY here too: the samples above can all be runs of code that is not compiled yet, and the compiled code is then too fast at this size. Linear code failed as "escaped" that way at a load of 100.
+    if (decided === 'escaped' && verdict === undefined && bigSize * step <= SIZE_CAP) {
+      grow()
+      trajectory.length = 0
+      small = Infinity
+      big = Infinity
+      round = 0
+      continue
+    }
     if (decided !== undefined && verdict === undefined) verdict = decided
     if (verdict !== undefined && options.stopEarly !== false) break
   }
