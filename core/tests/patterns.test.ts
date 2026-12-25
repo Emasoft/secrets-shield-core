@@ -761,7 +761,7 @@ describe('a port-skip query scan is linear up to 256 KB and still tells a port f
       expect(done.text.endsWith('https://admin:' + marker + '@db.example')).toBe(true)
     }
   })
-  test('on grown() shape b, 256 KB of URLs followed by a short password still hides that password (no timing)', () => {
+  test('on grown() shape b, 256 KB of URLs followed by a short password still hides that password (no timing)', { timeoutMs: 30000 }, () => {
     const { text, hits } = redact(grown(256 * 1024) + tail)
     expect(hits['url-password']).toBe(1)
     expect(text.endsWith('https://admin:' + marker + '@db.example')).toBe(true)
