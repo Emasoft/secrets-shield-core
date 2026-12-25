@@ -93,7 +93,7 @@ In releases from v0.5.0. Nothing here runs unless a caller asks for it: `redact`
 
 | Export | Signature | What it does |
 |---|---|---|
-| `redactEmails` | `(text: string, options: EmailOptions = DEFAULT_EMAIL_OPTIONS) => { text: string; hits: Hits }` | Hides email addresses. Addresses at the GitHub no-reply domain, example.com and example.org, and `noreply` at the Anthropic domain stay visible. By default a git clone address over SSH also stays visible, which the report sanitizer does not do; pass `{ cloneAddresses: 'hidden' }` to hide it. |
+| `redactEmails` | `(text: string, options: EmailOptions = DEFAULT_EMAIL_OPTIONS) => { text: string; hits: Hits }` | Hides email addresses. Addresses at the GitHub no-reply domain, example.com and example.org, and `noreply` at the Anthropic domain stay visible. By default a git clone address over SSH also stays visible, which the report sanitizer does not do; pass `{ cloneAddresses: 'hidden' }` to hide it. From v0.6.0 an image name such as `icon` + `@2x.png` stays too: the domain is, whole, `1x`, `2x` or `3x` and `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp` or `.svg` (secrets-shield-core#32). |
 | `findEmails` | `(text: string, options: EmailOptions = DEFAULT_EMAIL_OPTIONS) => EmailSpan[]` | The spans `redactEmails` would hide. |
 | `EmailOptions`, `EmailSpan`, `DEFAULT_EMAIL_OPTIONS` | `{ cloneAddresses: 'visible' \| 'hidden' }`, `{ start; end }`, `{ cloneAddresses: 'visible' }` | |
 

@@ -258,3 +258,11 @@ describe('email pass: timing', () => {
     expect(r(text).hits).toEqual({ email: 100 })
   })
 })
+
+describe('image names for a denser screen (secrets-shield-core#32)', () => {
+  test('icon at sign 2x.png and its like stay; anything else at such a domain is an address', () => {
+    for (const ending of ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'PNG']) for (const scale of [1, 2, 3]) unchanged(`see img/${e('icon', `${scale}x.${ending}`)}, or that`)
+    for (const host of ['4x.png', '22x.png', '2x.zip', '2x.mov', '2x.png.com', 'a.2x.png', '2x.pngs', 'x.png', 'latest.stable']) hides(`see ${e('icon', host)} now`, `see ${M} now`, 1)
+    hides(`${e('icon', '2x.png')} ${e('joe', 'acmewidgets.com')}`, `${e('icon', '2x.png')} ${M}`, 1)
+  })
+})
