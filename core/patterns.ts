@@ -855,7 +855,7 @@ const BEARER_QUOTED: Rule = { kind: "bearer-token", pattern: /(?:\bBearer|(?<=\\
 
 // WHY these four exceptions (secrets-shield-core#7): on 6267 real files the mid-line pass hid 14 values that are code or prose. Each is as narrow as the lines that showed it; what they leave visible is the entry inline-code-shape of ../KNOWN-MISSES.md.
 // They apply to this pass only: the line pass already hides the same pairs when they open a line, and that behaviour is released.
-const FILE_OR_VERSION = /^(?:[A-Za-z0-9_-]+\.(?:py|sh|js|mjs|cjs|ts|tsx|json|yml|yaml|toml|md|txt|rs|go|rb|swift)|v?\d+\.[\d.]*\d)$/
+const FILE_OR_VERSION = /^(?:[A-Za-z0-9_-]+\.(?:sh|py|js|mjs|cjs|ts|tsx|json|yml|yaml|toml|md|txt|rs|go|rb|swift)|v?\d+\.[\d.]*\d)$/
 function isCodeShape(prefix: string, name: string, value: string, quote: string): boolean {
   // A test verdict label (`PASS: "PASS"`). `PASS=` is a variable and is still read.
   if (prefix.startsWith('PASS:')) return true
@@ -910,7 +910,9 @@ function closingBracket(text: string, at: number): number {
  * costs a scan of the line, and a line of code can hold thousands.
  */
 function jsonParts(line: string): Array<[number, number]> {
-  const body = line.replace(/,?\s*$/, "")
+  // WHY not a pattern for the comma and the blanks at the end: it tried a long run of blanks inside the line again from each of them.
+  const end = line.trimEnd()
+  const body = end.endsWith(",") ? end.slice(0, -1) : end
   if (isJsonDocument(body) || isJsonDocument(`{${body}}`) || isJsonDocument(`[${body}]`)) return [[0, line.length]]
   const parts: Array<[number, number]> = []
   let failed = 0
@@ -947,7 +949,7 @@ type Assigned = { name: number; start: number; end: number }
 function leafStrings(doc: string, placeOf: (index: number) => number, depth: number): Array<[number, number]> {
   return stringSpans(doc).flatMap(([open, close]): Array<[number, number]> => {
     const token = doc.slice(open, close)
-    if (depth < JSON_NESTING_DEPTH && token.includes("\\") && /^"\s*(?:\\[nrt]\s*)*[{[]/.test(token)) {
+    if (depth < JSON_NESTING_DEPTH && token.includes("\\") && /^"(?:\s|\\[nrt])*[{[]/.test(token)) {
       const decoded: string = JSON.parse(token)
       if (isJsonDocument(decoded)) {
         // The place in `doc` of each character of `decoded`: an escape stands for one character.
@@ -1324,10 +1326,16 @@ function quotedEnd(text: string, from: number, quote: string): number {
   return text.length
 }
 
-// The fixed beginnings of the token rules in core/rules, alone or as the alternatives of a regular expression. Source code and reports about it pass them next to the name of a token: the call of the rule for GitLab deploy tokens has the name first and `gldt-` second.
+// The fixed beginnings of the rules for provider tokens in core/rules, alone or as the alternatives of a regular expression. Source code and reports about it pass them next to the name of a token: the call of the rule for GitLab deploy tokens has the name first and `gldt-` second.
 // WHY a closed list, whole and in its own case: a short value of letters and digits can be a password, and a beginning with nothing behind it cannot. WHY only calls: v0.4.0 reads no call and hides such a value in an assignment, and what a release hides stays hidden.
 const PREFIX_FORM = String.raw`(?:sk-(?:(?:ant|proj|svcacct|admin)-)?|hf_|AKIA|ASIA|AIza|GOCSPX-|ya29\.|1//0|do[opr]_v1_|gh[pousr]_|github_pat_|gl(?:pat|oas|dt|rtr|rt|cbt|ptt|ft|imt|agent|wt|soat|ffct)-|GR1348941|npm_|dckr_[po]at_|pypi-AgE|SG\.|xox[abeposr]-|xoxe\.xox[bp]-|xapp-|[sr]k_(?:live|test)_|whsec_|eyJ)`
-const BARE_PREFIX = new RegExp(String.raw`^(?:${PREFIX_FORM}(?:\|${PREFIX_FORM})*|\((?:\?:)?${PREFIX_FORM}(?:\|${PREFIX_FORM})*\))$`)
+const BEGINNING = new RegExp(`^${PREFIX_FORM}$`)
+/** Whether `value` is such a beginning, or alternatives of nothing but them, in one pair of parentheses or none. WHY split and no repeated group: the gates of the consumers report a repeated group that holds a repeat. */
+function isBareBeginning(value: string): boolean {
+  if (value.length > 400) return false
+  const inside = /^\((?:\?:)?([^()]*)\)$/.exec(value)
+  return (inside?.[1] ?? value).split('|').every(part => BEGINNING.test(part))
+}
 
 /** Values passed next to a secret name in a call: keeps the call and the name, hides the value. */
 function redactCallValues(text: string, hits: Hits, found: Map<string, string>): string {
@@ -1345,7 +1353,7 @@ function redactCallValues(text: string, hits: Hits, found: Map<string, string>):
     // follow a name quoted with `'` or a backtick.
     if (quote === '"' && nameQuote !== '"' && /^[,:\]}]/.test(value)) continue
     // A value that never closed is judged as unquoted, as the JSON pass does.
-    if (BARE_PREFIX.test(value) || !looksSecret(value, Object.is(text[end], quote)) || isPagePosition(name!, value)) continue
+    if (isBareBeginning(value) || !looksSecret(value, Object.is(text[end], quote)) || isPagePosition(name!, value)) continue
     if (isStrongName(name!) && !strongValue(value)) continue
     hits.assignment = (hits.assignment ?? 0) + 1
     if (propagates(value)) found.set(value, 'assignment')
@@ -1748,7 +1756,7 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
 // The beginning of a secret that a rule knows by its form, of a URL, a cookie or a credential header, or of a command or an entry that takes a password (tool-contexts.ts, tool-commands.ts). A rule that comes before the token rules that take any letter, or a secret of nothing but letters and digits, needs none. WHY only the beginning: a wrong guess costs one more reading, in which a word has a space in it, and shows nothing.
 // WHY limits on the runs: the test is made at each code that stands inside a word, and the run behind it can be the whole text.
 const BEGINS =
-  /^(?:GOCSPX-|ya29\.|1\/\/0|AKIA|ASIA|gh[pousr]_|github_pat_|gl[a-z]{2,6}-|[sr]k[-_]|xapp-|xox[a-z][-.]|whsec_|AIza|eyJ|npm_|dckr_|pypi-|hf_|SG\.|Bearer[ \t]|(?:sshpass|docker|curl|openssl|mysql[a-z]*|mariadb[a-z-]*)(?:\.exe)?[ \t\x22\x27\x60\\]|config(?:ure)?[ \t]+set[ \t]|(?:machine|default)\s|(?:set-)?cookie["']?[ \t]{0,3}[=:]|(?:proxy-)?authorization["']?[ \t]{0,3}[=:]|[a-z][a-z0-9+.-]{0,30}:\/\/)/i
+  /^(?:GOCSPX-|ya29\.|1\/\/0|AKIA|ASIA|gh[pousr]_|github_pat_|gl[a-z]{2,6}-|[sr]k[-_]|xapp-|xox[a-z][-.]|whsec_|AIza|eyJ|npm_|dckr_|pypi-|hf_|SG\.|Bearer[ \t]|(?:curl|sshpass|docker|openssl|mysql[a-z]*|mariadb[a-z-]*)(?:\.exe)?[ \t\x22\x27\x60\\]|config(?:ure)?[ \t]+set[ \t]|(?:machine|default)\s|(?:set-)?cookie["']?[ \t]{0,3}[=:]|(?:proxy-)?authorization["']?[ \t]{0,3}[=:]|[a-z][a-z0-9+.-]{0,30}:\/\/)/i
 const NAME_AND_SIGN = /^(-{0,2})([A-Za-z_][A-Za-z0-9_.-]{0,60})["']?[ \t]{0,3}[=:]/
 /** Whether a secret begins at `at` of `clean`; `isCut` tells whether a code stood right before a place. `isLate`: the name of a secret begins at the last code before which it is one, and it can start with dashes. */
 function startsBeginning(clean: string, at: number, isCut: (place: number) => boolean, isLate: boolean): boolean {

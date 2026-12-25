@@ -12,7 +12,8 @@ export const UNLABELED_KIND = "unlabeled-token"
 // A token is a run between whitespace, quotes and the separators the issue lists; the backslash is one too, so an escape of serialized text ends it.
 const TOKEN = /[^\s\x22\x27\x60\x5c=:,;|&()<>{}[\]]+/g
 const MARKERS = new RegExp(`${SHIELD_MARKER}|${MARK_BODY}`, "g")
-const PATH_WORD = /^[a-z]*(?:[A-Z][a-z]+)*[0-9]{0,2}$/
+/** Whether `segment` is a word of a path: letters in which each capital starts a word of two letters or more, and at most two digits behind them. */
+const isPathWord = (segment: string): boolean => /^[A-Za-z]*[0-9]{0,2}$/.test(segment) && !/[A-Z](?![a-z])/.test(segment)
 
 /** Whether `token` is long and random-looking: 32 or more hex digits; 24 or more base64 characters of all three kinds that do not read as a path; or 32 or more lowercase letters and digits with a digit. */
 export function looksUnlabeledSecret(token: string): boolean {
@@ -20,7 +21,7 @@ export function looksUnlabeledSecret(token: string): boolean {
   if (/^[0-9a-fA-F]{32,}$/.test(token)) return true
   if (/^[a-z0-9]{32,}$/.test(token)) return /\d/.test(token)
   if (!/^[A-Za-z0-9+/]{24,}$/.test(token) || !/[A-Z]/.test(token) || !/[a-z]/.test(token) || !/\d/.test(token)) return false
-  return !token.split("/").every((segment) => PATH_WORD.test(segment))
+  return !token.split("/").every(isPathWord)
 }
 
 /** `text` with every unlabeled long token replaced by its mark, except a git object id that its context confirms (git-hash.ts). Run it after redact(): it keeps the marks already there and catches only what the named rules left. */

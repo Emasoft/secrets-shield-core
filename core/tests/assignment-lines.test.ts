@@ -46,4 +46,13 @@ describe("assignment lines (secrets-shield-core#28)", () => {
     const lines = [`password='${value}'${" ".repeat(5000)}# note`, `password=${value}${" ".repeat(5000)}`]
     for (const line of lines) for (const out of [redact(line).text, redactJsonLine(JSON.stringify({ a: line })).text]) expect(out).not.toContain(value)
   })
+  // The end of a line was looked for with a pattern that tried a run of blanks inside the line again from each of them: 32,000 blanks beside one hidden value took over a second.
+  test("a long run of blanks on the line of a hidden value costs time in step with its length", { timeoutMs: 120000 }, () => {
+    const value = ["Zq7Lm4", "Rt9Wx2kVb8"].join("")
+    for (const [head, tail] of [[`x password='${value}' y='`, "'"], [`x password='${value}' `, "y"], [`{"a":"password='${value}' `, 'y"}']] as const) {
+      const make = (n: number): string => head + " ".repeat(n) + tail
+      expect(redact(make(5000)).text).not.toContain(value)
+      expect([head.slice(0, 3), tail, measureLinear(text => redact(text).text.length, make, 16 * 1024, 128 * 1024).verdict]).toEqual([head.slice(0, 3), tail, "linear"])
+    }
+  })
 })
