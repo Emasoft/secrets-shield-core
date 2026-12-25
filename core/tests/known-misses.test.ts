@@ -739,6 +739,7 @@ describe('known misses: session names and cookies', () => {
     const value = fake(j('Zq7Lm4Rt9', 'Wx2kVb8Hd5'))
     expect(shown(`password="orange 17 ${value} lamp"`, value)).toBe(true)
     expect(shown(`sshpass -p ' ${value}' ssh h`, value)).toBe(true)
+    expect(shown(`password = c ? " ${value}" : ""`, value)).toBe(true)
     for (const text of [`db_password=' ${value}'`, `db_password='${value} '`, `password: "\t${value}  "`, JSON.stringify({ password: ` ${value}` }), `run --password ' ${value}'`]) expect([text, shown(text, value)]).toEqual([text, false])
     for (const text of ['password: " "', "token = ' and '", 'secret: ": "', "password=' ${VAR}'"]) check(`${text} is left`, redact(text).text === text)
   })
