@@ -739,6 +739,9 @@ describe('known misses: session names and cookies', () => {
     const token = fake(j('gh', 'p_', 'A1b2C3d4E5f6G7h8I9j0', 'K1l2M3n4O5p6Q7r8'))
     const glued = fake(j('.Zt8Rw3', 'Kp6Ny1Hd'))
     check('the token is hidden', hiddenAs(`Cookie: session=${token}${glued}`, token, 'github-token'))
+    const value = fake(j('Zq7Lm4', 'Rt9Wx2kVb8'))
+    const old = j('[JANITOR-', 'REDACTED:slack-token]')
+    for (const text of [`Cookie: session=${value}${old}`, `\x1b[mCookie: session=${value}\x1b[m${old}`]) expect(shown(text, value)).toBe(true)
   })
 
   test('KNOWN MISS curl-after-an-open-quote: a curl command in the middle of a line, after a quote that an earlier curl left open, is not read past a quoted argument over several lines, at the start of its line it is', () => {

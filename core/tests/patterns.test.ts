@@ -335,14 +335,11 @@ describe('OpenAI sk- keys with a body of 20 or more characters are hidden, nothi
     expect(redact(`value: ${SK}task-planner-helper-notes end`).text).toBe(`value: ${mark('openai-key')} end`)
   })
 
-  // secrets-shield-core#27: git show --stat cuts a long file name from the left, here in the middle of "task".
-  test('a file name that is cut before its sk- is left, every other sk- value of words is hidden', () => {
+  // secrets-shield-core#27: git show --stat cuts a long file name from the left, here in the middle of "task". WHY it stays hidden: a made-up key of words has the same form, and an exemption showed such a key in one string that was hidden in another.
+  test('deliberate over-hide pin: a file name that is cut before its sk- is hidden', () => {
     const words = j('s', 'k-', 'list-carried-into-the-new-session')
-    const read = (text: string): string[] => [redact(text).text, redactText(text).text, JSON.parse(redactText(JSON.stringify({ a: text })).text).a, JSON.parse(redactJsonLine(JSON.stringify({ a: text })).text).a]
-    for (const text of [` ...${words}.md | 1 +`, `...${words}.md`, `x\n ...${words}.test.ts | 12 ++--`, `"\u2026${words}.md"`]) expect(read(text)).toEqual([text, text, text, text])
-    for (const text of [`${words}.md`, `...${words}`, `... ${words}.md`, `....${words}.md`, `key...${words}.md`, `...${words}. Next`, `...${words}9.md`, `...${words}-Ab.md`, `...${words}_x.md`, `...${words}-.md`]) for (const out of read(text)) {
-      expect([text, out.includes(words)]).toEqual([text, false])
-    }
+    for (const text of [` ...${words}.md | 1 +`, `API_KEY=${words}\n ...${words}.md`]) expect(redact(text).text).not.toContain(words)
+    for (const { text } of [redactJsonLine(JSON.stringify({ env: `API_KEY=${words}`, out: `see ...${words}.md` })), redactText(` ...${words}.md`)]) expect(text).not.toContain(words)
   })
   // WHY: a long kebab identifier led by sk- (a CSS class, an id slug, a flag) is also hidden whole; accepted over-hide, safe direction. The old rule left it visible, so this fails on the old rule.
   test('deliberate over-hide pin: a long kebab identifier led by sk- is hidden whole', () => {

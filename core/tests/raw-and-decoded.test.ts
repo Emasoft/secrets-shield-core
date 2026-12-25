@@ -1,5 +1,5 @@
 import { describe, expect, test } from "claude-code/testing"
-import { endOfCodes, isOnlyCodes } from "../escape"
+import { endOfCodes, isOnlyCodes, stripTerminalCodes } from "../escape"
 import { redact, redactBlocks, redactDeep, redactJsonLine, redactText } from "../patterns"
 
 // Every value is put together at run time, so no scanner reads one in this file.
@@ -426,9 +426,52 @@ describe("conditions that no other test needs", () => {
   })
   test("a written code right behind the end of a link, real or written, in a value that never closes", () => {
     for (const text of [`token="${V}${ESC}]8;;http://h/a${ESC}\\\\u001b[0m${W}`, `token="${V}${ESC}]8;;http://h/a${ESC}\\\\u001b[0m`, ` --password EY${ESC}]8;;http://h/a${ESC}\\\\u001b[0m${W}' x`,
+      // v0.4.0 did not know the charset switch, so only the new reading hides this one.
+      `token="${V}${ESC}]8;;http://h/a${ESC}\\\\u001b(B${W}`,
       `token="${V}\\u001b]8;;http://h/a\\u001b\\\\\\u001b[0m${W}`]) {
       expect([text, shows(redact(text).text, V, W)]).toEqual([text, false])
       for (const depth of [1, 2, 3]) for (const read of [redactText, redactJsonLine]) expect([depth, shows(read(nest(text, depth)).text, V, W)]).toEqual([depth, false])
+    }
+  })
+  test("a mark from an earlier redaction, anywhere in the string, does not end the joining", () => {
+    const old = ["[JANITOR-REDACTED:", "jwt]"].join("")
+    const one = `${ESC}(BCookie:session=${V}${ESC}[J${W}`
+    for (const text of [`${old} ${one}`, `${one}\n${old}`, `mysql -pEY${ESC}]8;;\x07 --password EY${ESC}]8;;http://h/a${ESC}\\${W} ${old}`]) for (const read of [redactText, redactJsonLine]) {
+      const out = unnest(read(nest(text, 1)).text, 1)
+      expect([text, shows(out, V, W), out.split(old).length]).toEqual([text, false, 2])
+    }
+  })
+  test("a mark that the text had is not counted as a find, a new secret of its kind is", () => {
+    for (const kind of ["slack-token", "assignment"]) {
+      const old = ["[JANITOR-REDACTED:", kind, "]"].join("")
+      expect([kind, redactJsonLine(nest(`password=${V}${ESC}[0m${old}`, 1)).hits]).toEqual([kind, { assignment: 1 }])
+      const one = `${old} sshpass -pEY${ESC}]8;;\x07, ${ESC}(BCookie:session=${V}${ESC}[J${W}`
+      expect([kind, redactText(nest(one, 1)).hits]).toEqual([kind, redactText(nest(one.slice(old.length), 1)).hits])
+    }
+  })
+  test("a secret that only the readings without codes find is hidden when one of them adds a space inside it", () => {
+    for (const [first, code] of [[`${ESC}[0m`, `${ESC}[0m`], [`${ESC}]8;;h\x07`, `${ESC}]8;;http://h/a${ESC}\\${ESC}[0m`], ["\\e[1m", "\\u001b[0m"]] as const) for (const quote of ["'", '"']) {
+      const text = `${first}sshpass -p${quote}x${code}Cookie:session=${W}`
+      for (const out of [redact(text).text, ...[1, 2].flatMap(depth => [redact, redactText, redactJsonLine].map(read => read(nest(text, depth)).text))]) expect([text, shows(out, W)]).toEqual([text, false])
+    }
+  })
+  test("a document in a string stays whole when a secret in it holds a quote and a bracket", () => {
+    for (const text of [`sshpass -p'${ESC}(B"}Cookie:session=${W}`, `sshpass -p'${ESC}[0m{"a":"b"} Cookie:session=${W}`]) for (const depth of [2, 3]) for (const read of [redactText, redactJsonLine]) {
+      const out = unnest(read(nest(text, depth)).text, depth)
+      expect([text, shows(out, W)]).toEqual([text, false])
+    }
+  })
+  test("what is hidden in a text without its codes is hidden with them", { timeoutMs: 120000 }, () => {
+    let state = 7
+    const pick = <T,>(list: readonly T[]): T => list[(state = (state * 48271) % 2147483647) % list.length]!
+    const code = (): string => pick(["", `${ESC}[0m`, `${ESC}(B`, `${ESC}[K`, `${ESC}]8;;h\x07`, `${ESC}]8;;http://h/a${ESC}\\`, "\\u001b[0m", "\\e[1m"])
+    const heads = ["sshpass -p'", 'sshpass -p"', "mysql -p", "curl -u me:", "password=", 'token="', "Cookie:session=", "Bearer ", "https://u:"]
+    for (let i = 0; i < 1500; i++) {
+      const part = (value: string): string => pick(["", " ", "\n", "x"]) + code() + pick(heads) + code() + value + code() + pick(["", "'", '"', "@h/p", " ssh h", ", "])
+      const text = part(V) + part(W)
+      const plain = redact(stripTerminalCodes(text).clean).text
+      const out = stripTerminalCodes(redact(text).text).clean
+      for (const value of [V, W]) if (!plain.includes(value)) expect([text, out.includes(value)]).toEqual([text, false])
     }
   })
   test("a link code behind a hidden value stays whole", () => {

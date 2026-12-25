@@ -28,6 +28,10 @@ Found by the reviews of 0.5.0-rc8 and by the janitor on 2026-12-24. All of them 
 5. A copy of a hidden value that starts with b, f, n, r, t or u and stands behind a single backslash takes the backslash with it, also in text that is no JSON (`C:\<v>`).
 6. leafStrings follows a document in a string down to JSON_NESTING_DEPTH. Deeper, an unfinished command (mysql -u root -p) still takes the rest of its inner document, as in 0.5.0-rc7 at every depth.
 7. Joining two readings of one string (stretchesOf) can break a JSON document inside the string, or leave half of a character, when the search budget is spent and the next text that stays is more than 2,048 characters away. With the real limits: 0 of 150,000 random direct calls; with the window cut to 6 characters: 7,481. Not reached through a public function (24,000 random calls). No test of the repository guards this repair (wholeLength), because hideBoth is not exported; it was checked with scratch scripts.
+8. redactJsonLine writes a second mark behind a JSON object that stands after other text in a string, when a tool password in the object holds a quote and a bracket behind a code. The line and the object still parse.
+9. redactText takes the end of a string with the password in a document behind other text (run ["docker login -p '...", ...] end), and the inner array is broken. v0.4.0 kept it whole and showed the password.
+10. redactText on a line of JSON can count a secret in an open quote once more than redact does on the plain text.
+11. A file name cut before its sk- is hidden as an OpenAI key (secrets-shield-core#27). An exemption was built and taken out again: a made-up key of words has the same form.
 
 ## Approval log
 
