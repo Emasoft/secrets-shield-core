@@ -6,7 +6,7 @@ import { isQuote, joinedValueAt, readWord, skipBlanks, startsWord, type Span, ty
 
 // WHY the character before the name is checked by startsWord and not by a lookbehind here: a lookbehind is tried at every position of the text and made this scan the main cost of the pass.
 // The name can close a quoted path: `"/usr/bin/curl" -u a:<v>`.
-const TOOL = /(?:sshpass|docker|curl|openssl|mysql|mysqldump|mysqladmin|mysqlcheck|mysqlimport|mysqlshow|mariadb|mariadb-dump|mariadb-admin)(?:\.exe)?(?=[ \t]|\\\r?\n|\\*[\x22\x27\x60][ \t])/g
+const TOOL = /(?:curl|sshpass|docker|openssl|mysql|mysqldump|mysqladmin|mysqlcheck|mysqlimport|mysqlshow|mariadb|mariadb-dump|mariadb-admin)(?:\.exe)?(?=[ \t]|\\\r?\n|\\*[\x22\x27\x60][ \t])/g
 // A name can also follow a separator inside a word (`x;docker login`), because shell-words.ts goes on over it.
 const TOOL_WORD = /(?:^|[\/\x5c;|&(=\x22\x27\x60])(sshpass|docker|curl|openssl|mysql|mysqldump|mysqladmin|mysqlcheck|mysqlimport|mysqlshow|mariadb|mariadb-dump|mariadb-admin)(?:\.exe)?\\*[\x22\x27\x60]?$/
 // Every name TOOL accepts holds one of these.

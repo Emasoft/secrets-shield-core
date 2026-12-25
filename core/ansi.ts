@@ -178,7 +178,7 @@ export function hiddenRanges(before: string, after: string): Array<[number, numb
 
 // Line breaks, tabs and box lines hold a layout together and are no part of a secret, so they are never masked.
 const LAYOUT = /^[\n\r\t─-▟]$/
-const NO_COLUMN = /^[\p{Mn}\p{Me}​-‏⁠︀-️]$/u
+const NO_COLUMN = /^[\p{Mn}\p{Me}\u200b-\u200f\u2060\ufe00-\ufe0f]$/u
 const TWO_COLUMNS = /^[ᄀ-ᅟ⺀-〾ぁ-㏿㐀-䶿一-鿿ꀀ-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦\u{20000}-\u{3fffd}\p{Emoji_Presentation}]$/u
 
 /** What one character of a secret becomes: as many `*` as it takes columns on screen. */
