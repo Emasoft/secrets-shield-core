@@ -1,6 +1,6 @@
 // secrets-shield-core#28: the pattern for assignment lines took seconds on a quote with a long run of blanks behind it. replaceAssignments reads the line once and must give what the pattern gave.
 import { describe, expect, test } from "claude-code/testing"
-import { redact, redactJsonLine, replaceAssignments } from "../patterns"
+import { mark, redact, redactJsonLine, redactText, replaceAssignments } from "../patterns"
 import { measureLinear } from "./load/timing"
 
 // The pattern of v0.4.0, kept here for the comparison only.
@@ -54,5 +54,19 @@ describe("assignment lines (secrets-shield-core#28)", () => {
       expect(redact(make(5000)).text).not.toContain(value)
       expect([head.slice(0, 3), tail, measureLinear(text => redact(text).text.length, make, 16 * 1024, 128 * 1024).verdict]).toEqual([head.slice(0, 3), tail, "linear"])
     }
+  })
+  // `docker inspect` prints the environment of a container this way: a list, one item on each line.
+  test("an item of a list in JSON printed over several lines keeps its closing quote", () => {
+    const value = ["Zq7Lm4", "Rt9Wx2kVb8"].join("")
+    const items = [value, `\nAPI_KEY=${value}`, `a\nb${value}`, `${value}\n`, `\\${value}`, `${value}\\`, `"${value}"`, `\t${value}"`].map(rest => `password=${rest}`)
+    for (const item of items) for (const doc of [[item, 7], ["x", item], { Env: [item], a: 1 }]) {
+      const text = JSON.stringify(doc, null, 2)
+      for (const redacted of [redact(text).text, redactText(text).text, redactJsonLine(text).text]) {
+        expect(redacted).not.toContain(value)
+        expect(() => JSON.parse(redacted)).not.toThrow()
+      }
+    }
+    // A quote that closes behind the name, or one in the value alone, is no such quote.
+    for (const [text, out] of [[`"password": ${value}"`, `"password": ${mark("assignment")}`], [`password=${value}"`, `password=${mark("assignment")}`]] as const) expect(redact(text).text).toBe(out)
   })
 })

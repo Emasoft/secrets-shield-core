@@ -746,6 +746,15 @@ export function replaceAssignments(text: string, replace: (match: string, lead: 
   return parts.length === 0 ? text : parts.join('') + text.slice(done)
 }
 
+/** The quote at the end of `value` that closes the one at the end of `lead`, or an empty string: not when that one closes behind the name, and not when the quote of the value is written with a backslash. */
+function closingOuterQuote(lead: string, sep: string, value: string): string {
+  const quote = /["']$/.exec(lead)?.[0]
+  if (quote === undefined || sep.startsWith(quote) || value.length < 2 || !value.endsWith(quote)) return ""
+  let slashes = 0
+  while (Object.is(value[value.length - 2 - slashes], "\\")) slashes++
+  return slashes % 2 === 0 ? quote : ""
+}
+
 /** `.env`, shell, YAML and TOML lines: `API_KEY=...`, `export TOKEN="..."`, `password: ...`. */
 function redactAssignments(text: string, hits: Hits, found: Map<string, string>): string {
   let out = replaceAssignments(text, (match, lead, name, sep, quote, value, tail) => {
@@ -761,9 +770,11 @@ function redactAssignments(text: string, hits: Hits, found: Map<string, string>)
     // WHY the quote of a value that never closes stays: taken into the value, it left the text with one quote too few. The file redactor reads the text before a marker on its own, so `password="<word> <key>"` lost its first quote.
     const opened = quote === "" ? (/^\\{0,8}["\x27`]/.exec(value)?.[0] ?? "") : ""
     const isOpen = opened !== "" && !value.slice(opened.length).includes(opened.charAt(opened.length - 1))
-    const secret = isOpen ? value.slice(opened.length) : value
+    // WHY the quote before the name that closes behind the value stays too: `"API_KEY=<v>",` is an item of a list on a line of its own, in JSON printed over several lines, and without that quote the document is broken.
+    const behind = quote === "" && !isOpen ? closingOuterQuote(lead, sep, value) : ""
+    const secret = value.slice(isOpen ? opened.length : 0, value.length - behind.length)
     if (propagates(secret)) found.set(secret, "assignment")
-    return `${lead}${name}${sep}${quote}${isOpen ? opened : ""}${mark("assignment")}${quote}${tail}`
+    return `${lead}${name}${sep}${quote}${isOpen ? opened : ""}${mark("assignment")}${behind}${quote}${tail}`
   })
   const hideJsonPair = (match: string, esc: string, name: string, sep: string, value: string, end: string): string => {
     // A value that never closed (it ran to the end of the line) is judged as unquoted: without its closing quote
