@@ -69,7 +69,27 @@ describe("assignment lines (secrets-shield-core#28)", () => {
     // A quote that closes behind the name, or one in the value alone, is no such quote.
     for (const [text, out] of [[`"password": ${value}"`, `"password": ${mark("assignment")}`], [`password=${value}"`, `password=${mark("assignment")}`]] as const) expect(redact(text).text).toBe(out)
   })
+  // The quote that stays must not change what else is hidden: it left weak copies visible, and one quote more on the first line made the argument on the next one plain text.
+  test("the closing quote of a list item that stays shows nothing that was hidden without it", () => {
+    const [weak, strong, hex] = [["zq8k", "w41xy"].join(""), ["Zq7Lm4", "Rt9Wx2kVb8"].join(""), ["9f3a7c1e5b2d8f60", "a4c7e913d6b8f205"].join("")]
+    for (const text of [`[\n  "DB_PASSWORD=${weak}",\n  "run --db ${weak}"\n]`, `[\n  "${weak}",\n  "DB_PASSWORD=${weak}"\n]`, `[\n  '${weak}',\n  'secret: ${weak}'\n]`]) expect(redact(text).text).not.toContain(weak)
+    for (const quote of ['"', "'"]) for (const comma of [",", ""]) for (const [command, flag] of [["curl ", " -b session="], ["curl ", " -u me:"], ["mysql", " -p"], ["openssl enc", " -k "]]) {
+      const out = redact(`${command} \\\n${quote}API_KEY=${strong}${quote}${comma}\n${quote}${flag}${hex}${quote}`).text
+      expect(out).not.toContain(strong)
+      expect([command, out.includes(hex)]).toEqual([command, false])
+      expect(out).toContain(`API_KEY=${mark("assignment")}${quote}${comma}\n`)
+    }
+  })
   // secrets-shield-core#34, and a key of a JSON line whose blanks were tried again from each place.
+  test("a text that holds every character from the private-use area up keeps each of them", () => {
+    let area = ""
+    for (let code = 0xe000; code < 0x10000; code++) area += String.fromCharCode(code)
+    let every = ""
+    for (let code = 0; code < 0x10000; code++) every += String.fromCharCode(code)
+    for (const text of [every, every.replace("a", ""), every.replace("a", "").replace("b", "")]) expect(redact(text).text === text).toBe(true)
+    const cut = `${area}\\n${["gh", "p_", "aB3dE5fG7hJ9"].join("")}\uffff${"aB3dE5fG7hJ9".repeat(2)}`
+    expect(redact(cut).text === cut).toBe(true)
+  })
   test("a text that holds every character, and a JSON key with a long run of blanks, are read in step with their length", { timeoutMs: 120000 }, () => {
     const token = ["gh", "p_", "aB3dE5fG7hJ9".repeat(3)].join("")
     let every = ""

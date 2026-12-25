@@ -170,6 +170,16 @@ describe('a cookie value stays inside its JSON string', () => {
     // With other text on the line the value runs on as before: what stands behind the JSON can be a secret.
     expect(redact(`x ["Cookie: session=",1]token=token=${hex}`).text).not.toContain(hex)
   })
+  test('a number behind such a name stays hidden, and the document stays whole', () => {
+    const number = ['8261', '9374', '052'].join('')
+    for (const doc of [`{"Cookie: session=":${number},"x":1}`, `["Cookie: password=",${number},"x"]`, `["Cookie: password=",${number},${number}]`, JSON.stringify({ d: `{"Cookie: session=":${number},"x":1}` })]) {
+      for (const out of [redact(doc).text, redactJsonLine(doc).text]) {
+        expect(out).not.toContain(number)
+        expect(() => JSON.parse(out)).not.toThrow()
+      }
+    }
+    expect(JSON.parse(redact(`{"Cookie: session=":${number},"x":1}`).text)).toEqual({ 'Cookie: session=': mark('assignment'), x: 1 })
+  })
 })
 
 describe('the cookie passes are linear', () => {

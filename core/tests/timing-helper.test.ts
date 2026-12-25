@@ -28,8 +28,9 @@ describe('measureLinear', () => {
     expect({ verdict: t.verdict, bigSize: t.bigSize }).toEqual({ verdict: 'linear', bigSize: 1024 * KB })
   })
 
-  test('a quadratic scan is still found after the sizes grew', { timeoutMs: 60000 }, () => {
-    const t = measureLinear(slowAtFirst(size => (size / (128 * KB)) ** 2), make, 16 * KB, 128 * KB)
+  // This verdict uses every round, so the scan is kept cheap (16 ms at the size that decides) and the time limit is long: at a load of 110 the test took 67 s, nearly all of it waiting for a core.
+  test('a quadratic scan is still found after the sizes grew', { timeoutMs: 240000 }, () => {
+    const t = measureLinear(slowAtFirst(size => (size / (256 * KB)) ** 2), make, 16 * KB, 128 * KB)
     expect({ verdict: t.verdict, bigSize: t.bigSize }).toEqual({ verdict: 'superlinear', bigSize: 1024 * KB })
   })
 
