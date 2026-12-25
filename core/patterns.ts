@@ -747,6 +747,15 @@ export function replaceAssignments(text: string, replace: (match: string, lead: 
   return parts.length === 0 ? text : parts.join('') + text.slice(done)
 }
 
+/** The quote at the end of `value` that closes the one at the end of `lead`, or an empty string: not when that one closes behind the name, and not when the quote of the value is written with a backslash. */
+function closingOuterQuote(lead: string, sep: string, value: string): string {
+  const quote = /["']$/.exec(lead)?.[0]
+  if (quote === undefined || sep.startsWith(quote) || value.length < 2 || !value.endsWith(quote)) return ""
+  let slashes = 0
+  while (Object.is(value[value.length - 2 - slashes], "\\")) slashes++
+  return slashes % 2 === 0 ? quote : ""
+}
+
 /** `.env`, shell, YAML and TOML lines: `API_KEY=...`, `export TOKEN="..."`, `password: ...`. */
 function redactAssignments(text: string, hits: Hits, found: Map<string, string>): string {
   let out = replaceAssignments(text, (match, lead, name, sep, quote, value, tail) => {
@@ -762,9 +771,11 @@ function redactAssignments(text: string, hits: Hits, found: Map<string, string>)
     // WHY the quote of a value that never closes stays: taken into the value, it left the text with one quote too few. The file redactor reads the text before a marker on its own, so `password="<word> <key>"` lost its first quote.
     const opened = quote === "" ? (/^\\{0,8}["\x27`]/.exec(value)?.[0] ?? "") : ""
     const isOpen = opened !== "" && !value.slice(opened.length).includes(opened.charAt(opened.length - 1))
-    const secret = isOpen ? value.slice(opened.length) : value
+    // WHY the quote before the name that closes behind the value stays too: `"API_KEY=<v>",` is an item of a list on a line of its own, in JSON printed over several lines, and without that quote the document is broken.
+    const behind = quote === "" ? closingOuterQuote(lead, sep, value) : ""
+    const secret = value.slice(isOpen ? opened.length : 0, value.length - behind.length)
     if (propagates(secret)) found.set(secret, "assignment")
-    return `${lead}${name}${sep}${quote}${isOpen ? opened : ""}${mark("assignment")}${quote}${tail}`
+    return `${lead}${name}${sep}${quote}${isOpen ? opened : ""}${mark("assignment")}${behind}${quote}${tail}`
   })
   const hideJsonPair = (match: string, esc: string, name: string, sep: string, value: string, end: string): string => {
     // A value that never closed (it ran to the end of the line) is judged as unquoted: without its closing quote
@@ -967,9 +978,9 @@ function leafStrings(doc: string, placeOf: (index: number) => number, depth: num
  * For a value found at [start, end) in `text`: the part of it to hide. In a part of a line that is JSON (with `isWhole`, when the whole text is one document) a value never goes past the end of the string it starts in, also in a document that a string carries, and
  * between two strings only a number can be one; undefined when nothing is left. In any other text the value comes back as it is.
  * WHY: a string that ends in `API_KEY=` or in an unfinished command closes with a quote that reads as the opening one of a value. The value then took the brackets, or the next string, and the JSON broke: redactJsonLine
- * refused the line, and redactText skipped the pass that reads its decoded strings. `isTool`: the values are passwords given to a command.
+ * refused the line, and redactText skipped the pass that reads its decoded strings. `isTool`: the values are passwords given to a command. `onlyJsonLines`: a line that holds other text beside its JSON is left as it is.
  */
-function withinString(text: string, isWhole: boolean, isTool = false): (start: number, end: number) => [number, number] | undefined {
+function withinString(text: string, isWhole: boolean, isTool = false, onlyJsonLines = false): (start: number, end: number) => [number, number] | undefined {
   let from = 0
   let to = -1
   let parts: Array<[number, number]> = []
@@ -987,6 +998,7 @@ function withinString(text: string, isWhole: boolean, isTool = false): (start: n
     const at = start - from
     const part = lastBefore(parts, at)
     if (part === undefined || at >= part[1]) return [start, end]
+    if (onlyJsonLines && (part[0] > 0 || part[1] < line.length)) return [start, end]
     // The last string that opens before the value; its closing quote is the bound. WHY without one the value stays whole: only a closing quote misleads the reader, and a password can itself start with JSON (`-p "[]x9..."`).
     const inside = lastBefore(strings, at - 1)
     if (inside === undefined || inside[0] < part[0]) return [start, end]
@@ -1137,6 +1149,13 @@ function hideSpans(text: string, spans: Array<[number, number]>, hits: Hits, fou
   return out + text.slice(last)
 }
 
+/** `spans` of cookie values, each kept inside the JSON string it starts in. WHY: a string that ends in `password=` or `session=` closes with a quote that reads as the opening one of a cookie value, and the brackets behind it were hidden. WHY only in a line that is JSON as a whole: a value that ran out of the JSON into the text behind it hid a secret there. */
+function spansInStrings(text: string, spans: ReadonlyArray<[number, number]>): Array<[number, number]> {
+  if (spans.length === 0) return []
+  const within = withinString(text, false, false, true)
+  return spans.map(([start, end]) => within(start, end)).filter(span => span !== undefined)
+}
+
 /** The pairs after each cookie header or key. WHY the pairs of one opener are read only up to the next one: each character is read once, however many openers a line holds. */
 function redactCookieHeaders(text: string, hits: Hits, found: Map<string, string>): string {
   // WHY: a text without the word takes no scan by the opener, whose lookbehind is tried at every position.
@@ -1147,7 +1166,7 @@ function redactCookieHeaders(text: string, hits: Hits, found: Map<string, string
     const from = opener.index + opener[0].length
     cookiePairs(text.slice(from, openers[i + 1]?.index ?? text.length), from, spans)
   })
-  return hideSpans(text, spans, hits, found)
+  return hideSpans(text, spansInStrings(text, spans), hits, found)
 }
 
 const CURL = /(?<![A-Za-z0-9_-])curl(?:\.exe)?(?=[ \t]|\\\r?\n)/g
@@ -1226,7 +1245,7 @@ function redactCurlCookies(text: string, hits: Hits, found: Map<string, string>)
     }
   }
   // The readings mostly find the same values: one span for those that overlap.
-  return hideSpans(text, mergeSpans(spans), hits, found)
+  return hideSpans(text, spansInStrings(text, mergeSpans(spans)), hits, found)
 }
 
 /** `spans` in order, with the overlapping ones joined: two readings of one text mostly find the same values. */
@@ -1331,7 +1350,7 @@ function quotedEnd(text: string, from: number, quote: string): number {
 // WHY a closed list, whole and in its own case: a short value of letters and digits can be a password, and a beginning with nothing behind it cannot. WHY only calls: v0.4.0 reads no call and hides such a value in an assignment, and what a release hides stays hidden.
 const PREFIX_FORM = String.raw`(?:sk-(?:(?:ant|proj|svcacct|admin)-)?|hf_|AKIA|ASIA|AIza|GOCSPX-|ya29\.|1//0|do[opr]_v1_|gh[pousr]_|github_pat_|gl(?:pat|oas|dt|rtr|rt|cbt|ptt|ft|imt|agent|wt|soat|ffct)-|GR1348941|npm_|dckr_[po]at_|pypi-AgE|SG\.|xox[abeposr]-|xoxe\.xox[bp]-|xapp-|[sr]k_(?:live|test)_|whsec_|eyJ)`
 const BEGINNING = new RegExp(`^${PREFIX_FORM}$`)
-/** Whether `value` is such a beginning, or alternatives of nothing but them, in one pair of parentheses or none. WHY split and no repeated group: the gates of the consumers report a repeated group that holds a repeat. */
+/** Whether `value` is such a beginning, or alternatives of nothing but them, in one pair of parentheses or none, of at most 400 characters. WHY split and no repeated group: the gates of the consumers report a repeated group that holds a repeat. */
 function isBareBeginning(value: string): boolean {
   if (value.length > 400) return false
   const inside = /^\((?:\?:)?([^()]*)\)$/.exec(value)
@@ -1540,11 +1559,19 @@ const WRITTEN_ESCAPE = new RegExp(
   'g',
 )
 
-/** A private-use character that `text` does not hold. */
+/**
+ * A character from the private-use area up that `text` does not hold. WHY one pass over the text and an end of the search (secrets-shield-core#34): the search went on for ever in a text made to hold every character, and read a long
+ * text again for each one it held. WHY U+FFFF when none is free: it stands for no character, so it can only be in a text made on purpose, and the callers may take it out there. Leaving the pass out would show a secret instead.
+ */
 function unusedCharacter(text: string): string {
-  let code = 0xe000
-  while (text.includes(String.fromCharCode(code))) code++
-  return String.fromCharCode(code)
+  if (!text.includes("\ue000")) return "\ue000"
+  const isUsed = new Uint8Array(0x2000)
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i)
+    if (code >= 0xe000) isUsed[code - 0xe000] = 1
+  }
+  const free = isUsed.indexOf(0)
+  return String.fromCharCode(free < 0 ? 0xffff : 0xe000 + free)
 }
 
 function applyAfterEscapes(text: string, hits: Hits, found: Map<string, string>): string {
@@ -2275,7 +2302,7 @@ const ESCAPE_CODE = /\x1b|\x9b|\\(?:[uU]00[19][bB]|x[19][bB]|033|e)/
 function redactMemberValue(key: string, value: string, hits: Hits, found: Map<string, string>): string {
   // WHY only the name of a key that stops in an assignment (`password=`, `export TOKEN: "`): such a key closes with a quote that reads as the opening one of a value, and the pair came back broken. A key that goes on
   // behind the sign (`Jwt:ClientSecret`, `token: last used`) is a name or a label of its own and stays.
-  const name = /(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]+)\s*[=:]\s*(?:[\x22\x27][^\x22\x27=:]*|[\s\x5c[{]*)$/.exec(key)?.[1]
+  const name = /(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]+)\s*[=:](?:\s*[\x22\x27][^\x22\x27=:]*|[\s\x5c[{]*)$/.exec(key)?.[1]
   const pair = JSON.stringify(name ?? key) + ":" + JSON.stringify(value)
   const hidden = redactInto(pair, hits, found, true)
   if (hidden === pair) return value
