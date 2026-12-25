@@ -426,6 +426,8 @@ describe("conditions that no other test needs", () => {
   })
   test("a written code right behind the end of a link, real or written, in a value that never closes", () => {
     for (const text of [`token="${V}${ESC}]8;;http://h/a${ESC}\\\\u001b[0m${W}`, `token="${V}${ESC}]8;;http://h/a${ESC}\\\\u001b[0m`, ` --password EY${ESC}]8;;http://h/a${ESC}\\\\u001b[0m${W}' x`,
+      // v0.4.0 did not know the charset switch, so only the new reading hides this one.
+      `token="${V}${ESC}]8;;http://h/a${ESC}\\\\u001b(B${W}`,
       `token="${V}\\u001b]8;;http://h/a\\u001b\\\\\\u001b[0m${W}`]) {
       expect([text, shows(redact(text).text, V, W)]).toEqual([text, false])
       for (const depth of [1, 2, 3]) for (const read of [redactText, redactJsonLine]) expect([depth, shows(read(nest(text, depth)).text, V, W)]).toEqual([depth, false])
