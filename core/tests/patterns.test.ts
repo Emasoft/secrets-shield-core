@@ -339,8 +339,8 @@ describe('OpenAI sk- keys with a body of 20 or more characters are hidden, nothi
   test('a file name that is cut before its sk- is left, every other sk- value of words is hidden', () => {
     const words = j('s', 'k-', 'list-carried-into-the-new-session')
     const read = (text: string): string[] => [redact(text).text, redactText(text).text, JSON.parse(redactText(JSON.stringify({ a: text })).text).a, JSON.parse(redactJsonLine(JSON.stringify({ a: text })).text).a]
-    for (const text of [` ...${words}.md | 1 +`, `...${words}.md`, `x\n ...${words}.test.ts | 12 ++--`, `"\u2026${words}.md"`]) expect(read(text)).toEqual([text, text, text, text])
-    for (const text of [`${words}.md`, `...${words}`, `... ${words}.md`, `....${words}.md`, `key...${words}.md`, `...${words}. Next`, `...${words}9.md`, `...${words}-Ab.md`, `...${words}_x.md`, `...${words}-.md`]) for (const out of read(text)) {
+    for (const text of [` ...${words}.md | 1 +`, `...${words}.md`, `x\n ...${words}.test.ts | 12 ++--`, `"\u2026${words}.md"`, `a\n...${words}.md`]) expect(read(text)).toEqual([text, text, text, text])
+    for (const text of [`${words}.md`, `...${words}`, `... ${words}.md`, `....${words}.md`, `key...${words}.md`, `...${words}. Next`, `...${words}9.md`, `...${words}-Ab.md`, `...${words}_x.md`, `...${words}-.md`, `...${words}.env`, `...${words}.then rotated`, `...${words}.mdx7`, `...${j('s', 'k-')}abcdefghijklmnopqrstuvwxy.md`, `...${j('s', 'k-')}abcdefghijklmnopqrst-ab-cd.md`, `API_KEY=${words}\n ...${words}.md`]) for (const out of read(text)) {
       expect([text, out.includes(words)]).toEqual([text, false])
     }
   })

@@ -316,12 +316,24 @@ export function propagates(value: string): boolean {
   if (isDottedName(value) && /^[A-Za-z]+$/.test(value.slice(value.lastIndexOf('.') + 1))) return false
   return (/[A-Za-z]/.test(value) && hasDigit) || value.length >= 16
 }
+// The rest of a file name behind an sk- that a tool cut: its extension, perhaps with one more word before it (`.test.ts`), and nothing that goes on.
+const FILE_EXTENSION = /^\.(?:[a-z]{1,8}\.)?(?:mdx?|txt|log|csv|jsonl?|ya?ml|toml|lock|[cm]?[jt]sx?|py|rs|go|rb|php|java|kt|swift|c|cc|cpp|h|hpp|cs|sh|sql|html?|css|scss|vue|svg|png|jpe?g|gif|webp|pdf)(?![A-Za-z0-9_-])/
 /**
  * Whether the sk- value at `at` is the rest of a file name that a tool cut (secrets-shield-core#27): `git show --stat` cuts a long name from the left, and `...sk-list-carried-over.md` is a name with "task" in it. Only that shape:
- * three dots or an ellipsis at the start of a word, lower-case words joined by hyphens, and the start of an extension (a dot and a lower-case letter). WHY not every sk- value of words only: a key that a person makes up for a proxy of their own can look like that.
+ * three dots or an ellipsis at the start of a word, three or more lower-case words of up to 16 letters joined by hyphens, a known file extension. WHY not every sk- value of words only: a key that a person makes up for a proxy
+ * of their own can look like that.
  */
 function isCutFileName(text: string, at: number, value: string): boolean {
-  return isLowercaseSlug(value) && !value.includes('_') && /^\.[a-z]/.test(text.slice(at + value.length, at + value.length + 2)) && /(?:^|[\s"'`])(?:\.{3}|\u2026)$/.test(text.slice(Math.max(0, at - 4), at))
+  if (!/^sk-[a-z-]+$/.test(value) || !isLowercaseSlug(value)) return false
+  const words = value.split('-')
+  const end = at + value.length
+  return words.length >= 4 && words.every(word => word.length <= 16) && FILE_EXTENSION.test(text.slice(end, end + 20)) && /(?:^|[\s"'`]|\\[nrt])(?:\.{3}|\u2026)$/.test(text.slice(Math.max(0, at - 5), at))
+}
+/** The sk- values of `text` that stand somewhere as anything but the rest of a cut file name. */
+function keysOutsideNames(text: string): Set<string> {
+  const keys = new Set<string>()
+  for (const { 0: value, index } of text.matchAll(openaiKey48.pattern)) if (!isCutFileName(text, index, value)) keys.add(value)
+  return keys
 }
 /** Replaces each match of `rule` with its mark, counting into `hits`; a hidden value that propagates() accepts is recorded in `found`. Exported so tests can drive a synthetic rule. */
 export function applyRule(text: string, rule: Rule, hits: Hits, found?: Map<string, string>): string {
@@ -331,11 +343,13 @@ export function applyRule(text: string, rule: Rule, hits: Hits, found?: Map<stri
 function applyRuleFrom(text: string, rule: Rule, hits: Hits, found?: Map<string, string>, after?: string, orBefore = false): string {
   // String.prototype.replace with a /g pattern sets lastIndex to 0 before it starts, so a lastIndex left behind by
   // anyone who ran .test() or .exec() on this shared RegExp cannot make it skip text. Keep it a replace (no exec loop).
+  let keys: Set<string> | undefined
   return text.replace(rule.pattern, (match: string, ...groups: unknown[]) => {
     const at = groups.find(value => Object.is(typeof value, "number")) as number
     // With `after`, only a match that starts right behind that character counts (applyAfterEscapes); with `orBefore` also one that ends right before it (applyBesideMasks).
     if (after !== undefined && text[at - 1] !== after && !(orBefore && text[at + match.length] === after)) return match
-    if (Object.is(rule, openaiKey48) && isCutFileName(text, at, match)) return match
+    // WHY not a value that also stands elsewhere in the text: `API_KEY=<v>` and then `...<v>.md` showed the key that the first line hides.
+    if (Object.is(rule, openaiKey48) && isCutFileName(text, at, match) && !(keys ??= keysOutsideNames(text)).has(match)) return match
     const group = rule.group ?? 0
     const secret = group === 0 ? match : String(groups[group - 1] ?? '')
     if (secret === '' || MARK.test(secret)) return match
@@ -1588,6 +1602,9 @@ export function redact(text: string): { text: string; hits: Hits } {
   return { text: readPastCodes(text, hits, found, readPieceAndKnown), hits }
 }
 
+// What stands where a character of a reading has no place in the text.
+const IN_MARK = -1
+const ADDED_SPACE = -2
 // `hasTools`: with the rules that came after v0.4.0, for tool passwords and for the values of calls.
 type Read = (text: string, hits: Hits, found: Map<string, string>, hasTools: boolean) => string
 const readPiece: Read = (text, hits, found, hasTools) => redactInto(text, hits, found, false, hasTools)
@@ -1614,7 +1631,7 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
     hidden.fill(1, span.start, span.end)
     marks.set(span.start, span.marks)
   }
-  /** Reads `clean` and hides in `text` what it finds; `placeOf` gives the place in `text` of a character of `clean`, or -1. Returns the counts of the reading. */
+  /** Reads `clean` and hides in `text` what it finds; `placeOf` gives the place in `text` of a character of `clean`, IN_MARK or ADDED_SPACE. Returns the counts of the reading. */
   const readFree = (clean: string, placeOf: (index: number) => number, hasTools = true): Hits => {
     const free: Hits = {}
     const values = new Map(found)
@@ -1623,7 +1640,12 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
     for (const span of newSpans(clean, out)) {
       const own = span.marks
       const taken: number[] = []
-      for (let i = span.start; i < span.end; i++) if (placeOf(i) >= 0) taken.push(placeOf(i))
+      let holdsMark = false
+      for (let i = span.start; i < span.end; i++) {
+        const place = placeOf(i)
+        if (place >= 0) taken.push(place)
+        else if (place === IN_MARK) holdsMark = true
+      }
       if (taken.length === 0) continue
       const from = taken[0]!
       const theirs: string[] = []
@@ -1632,8 +1654,8 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
       const enters = hidden[from] === 1 && !marks.has(from)
       const there = theirs.length + (enters ? 1 : 0)
       // WHY the marks of this reading when it has as many: the others saw pieces, and a piece can match the rule of another kind. WHY not when it has fewer: it took two secrets for one. The rest of a secret
-      // that a mark already stands for gets none; so does a stretch that holds such a mark (a character with no place). The same marks stay in the places they have, with the codes between them.
-      if (taken.length === span.end - span.start && own.join('') !== theirs.join('') && (own.length > there || (own.length === there && !enters))) {
+      // that a mark already stands for gets none; so does a stretch that holds such a mark. An added space is none: taken for one, the stretch had no mark, the next reading took it for the rest of another secret, and with no mark at all the text came back as it was, with the secret. The same marks stay in the places they have, with the codes between them.
+      if (!holdsMark && own.join('') !== theirs.join('') && (own.length > there || (own.length === there && !enters))) {
         for (const place of taken) marks.delete(place)
         marks.set(from, own)
       }
@@ -1658,7 +1680,7 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
   const late = partAtCodes(clean, at, true)
   if (late !== undefined && late.clean !== apart?.clean) parted.push(readFree(late.clean, i => late.at[i]!))
   const whole = readFree(clean, i => at[i]!)
-  if (marks.size === 0) return plain
+  if (!hidden.includes(1)) return plain
   // WHY: a rule that ends a value at a `;` can end it inside `ESC[01;31m`, and the half of the code that is left would print as text. WHY not a link: its address can hold a hidden password, and the mark stands in it.
   for (const code of text.matchAll(TERMINAL_CODE)) {
     const [from, to] = [code.index, code.index + code[0].length]
@@ -1703,7 +1725,7 @@ function startsBeginning(clean: string, at: number, isCut: (place: number) => bo
 }
 
 /**
- * `clean`, the text without codes, with a space before each beginning that a removed code glued to the word before it, and the places of its characters (-1 for the space); undefined when there is none. `isLate`: see startsBeginning.
+ * `clean`, the text without codes, with a space before each beginning that a removed code glued to the word before it, and the places of its characters (ADDED_SPACE for the space); undefined when there is none. `isLate`: see startsBeginning.
  */
 function partAtCodes(clean: string, at: readonly number[], isLate: boolean): { clean: string; at: number[] } | undefined {
   const parts: string[] = []
@@ -1718,7 +1740,7 @@ function partAtCodes(clean: string, at: readonly number[], isLate: boolean): { c
     if (!isCut(i) || !/[\w-]/.test(clean[i - 1]!) || !startsBeginning(clean, i, isCut, isLate)) continue
     copy(i)
     parts.push(' ')
-    places.push(-1)
+    places.push(ADDED_SPACE)
   }
   if (done === 0) return undefined
   copy(clean.length)
@@ -1735,13 +1757,13 @@ function hideRestPastCodes(text: string, hits: Hits, found: Map<string, string>)
 
 type Span = { start: number; end: number; marks: string[] }
 
-/** For each character of `before` with each stretch replaced by its marks: its place in `before`, or -1 inside a mark. */
+/** For each character of `before` with each stretch replaced by its marks: its place in `before`, or IN_MARK. */
 function placesOf(before: string, spans: readonly Span[]): number[] {
   const places: number[] = []
   let from = 0
   for (const span of spans) {
     for (; from < span.start; from++) places.push(from)
-    for (let i = span.marks.join('').length; i > 0; i--) places.push(-1)
+    for (let i = span.marks.join('').length; i > 0; i--) places.push(IN_MARK)
     from = span.end
   }
   for (; from < before.length; from++) places.push(from)
@@ -1886,11 +1908,13 @@ function beforeCutLink(text: string, start: number, end: number): number {
 }
 
 /**
- * `text` with everything hidden that `first` or `second`, two redactions of it, hides. A stretch that both have keeps the marks of `first`, unless `second` has more; marks that only `second` has are counted into `hits`.
- * When one of them is no redaction of `text` (see stretchesOf), and in a text that held a mark before, it is `first`. Nothing shows that either of them hides, but for the start of a link code (beforeCutLink).
+ * `before` with everything hidden that `first` or `second`, two redactions of it, hides. A stretch that both have keeps the marks of `first`, unless `second` has more; marks that only `second` has are counted into `hits`.
+ * When one of them is no redaction of `before` (see stretchesOf), it is `first`. Nothing shows that either of them hides, but for the start of a link code (beforeCutLink).
  */
-function hideBoth(text: string, first: string, second: string, hits: Hits): string {
-  if (second === text || second === first || text.search(MARK_SPLIT) >= 0) return first
+function hideBoth(before: string, first: string, second: string, hits: Hits): string {
+  if (second === before || second === first) return first
+  // WHY a mark that the text had counts as a hidden character: both redactions show it as a mark, like a secret that they hid. Without that a text that was redacted once and read again kept what only `second` hides.
+  const text = before.replace(MARKS, unusedCharacter(before + first + second))
   const [own, other] = [stretchesOf(text, first), stretchesOf(text, second)]
   if (own === undefined || other === undefined) return first
   const groups: Array<{ start: number; end: number; own: string[]; other: string[] }> = []
@@ -1923,7 +1947,7 @@ function hideBoth(text: string, first: string, second: string, hits: Hits): stri
  * hideBoth for each string of the JSON `doc` on its own. WHY not over the whole text: a changed string is written again with other escapes than it had (`\\/`, `\\u00e9`), so the places were lost, and one mark
  * from an earlier redaction anywhere in the line left the whole line to `first`.
  */
-function hideBothStrings(doc: string, first: string, second: string, hits: Hits): string {
+function hideBothStrings(doc: string, first: string, second: string, hits: Hits, depth = 0): string {
   if (second === doc || second === first || !isJsonDocument(second)) return first
   const [own, one, other] = [stringSpans(doc), stringSpans(first), stringSpans(second)]
   if (one.length !== own.length || other.length !== own.length) return first
@@ -1932,7 +1956,18 @@ function hideBothStrings(doc: string, first: string, second: string, hits: Hits)
   let last = 0
   for (const [i, span] of one.entries()) {
     const now = decode(first, span)
-    const next = hideBoth(decode(doc, own[i]!), now, decode(second, other[i]!), hits)
+    const [was, also] = [decode(doc, own[i]!), decode(second, other[i]!)]
+    let next = now
+    if (depth < JSON_NESTING_DEPTH && isJsonDocument(was) && isJsonDocument(now) && isJsonDocument(also)) next = hideBothStrings(was, now, also, hits, depth + 1)
+    else {
+      const more: Hits = {}
+      const both = hideBoth(was, now, also, more)
+      // WHY: as one text a quote inside a string of the document passed for its end, and the document was broken.
+      if (!isJsonDocument(now) || isJsonDocument(both)) {
+        next = both
+        addHits(hits, more)
+      }
+    }
     if (next === now) continue
     out += first.slice(last, span[0]) + JSON.stringify(next)
     last = span[1]
