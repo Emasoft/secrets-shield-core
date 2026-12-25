@@ -724,7 +724,7 @@ const BEARER_QUOTED: Rule = { kind: 'bearer-token', pattern: /\bBearer[ \t]+([\x
 
 // WHY these four exceptions (secrets-shield-core#7): on 6267 real files the mid-line pass hid 14 values that are code or prose. Each is as narrow as the lines that showed it; what they leave visible is the entry inline-code-shape of ../KNOWN-MISSES.md.
 // They apply to this pass only: the line pass already hides the same pairs when they open a line, and that behaviour is released.
-const FILE_OR_VERSION = /^(?:[A-Za-z0-9_-]+\.(?:py|sh|js|mjs|cjs|ts|tsx|json|yml|yaml|toml|md|txt|rs|go|rb|swift)|v?\d+\.[\d.]*\d)$/
+const FILE_OR_VERSION = /^(?:[A-Za-z0-9_-]+\.(?:sh|py|js|mjs|cjs|ts|tsx|json|yml|yaml|toml|md|txt|rs|go|rb|swift)|v?\d+\.[\d.]*\d)$/
 function isCodeShape(prefix: string, name: string, value: string, quote: string): boolean {
   // A test verdict label (`PASS: "PASS"`). `PASS=` is a variable and is still read.
   if (prefix.startsWith('PASS:')) return true
