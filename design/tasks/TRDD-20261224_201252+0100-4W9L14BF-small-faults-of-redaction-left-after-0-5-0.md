@@ -33,7 +33,7 @@ Found by the reviews of 0.5.0-rc8 and by the janitor on 2026-12-24. All of them 
 10. redactText on a line of JSON can count a secret in an open quote once more than redact does on the plain text.
 11. A file name cut before its sk- is hidden as an OpenAI key (secrets-shield-core#27). An exemption was built and taken out again: a made-up key of words has the same form.
 12. The hit count of redactJsonLine can be too low beside an old mark of the same kind (hideBoth credits the mark twice). Nothing shows, and the count is not zero.
-13. A quoted value with whitespace at an end or inside stays visible (secrets-shield-core#29). The rule for the ends is for 0.6.0.
+13. A quoted passphrase with whitespace inside stays visible (secrets-shield-core#29). The rule for whitespace at the ends is in 0.6.0.
 
 ## Approval log
 

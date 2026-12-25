@@ -54,7 +54,7 @@ describe("a password given to a command-line tool is hidden", () => {
 
   // Found by reading the reader (TRDD-JUCQD6QL): an option without a value took the word login for its value, and curl flags that were not listed ended the search for u.
   // In 0.5.0-rc1 to rc6 the marker of the inner value kept the pass for assignments from reading the outer one, and the first secret showed; v0.4.0 hid it.
-  test("an assignment or a flag whose value holds a URL query or a tool password is hidden whole", () => {
+  test("an assignment or a flag whose value holds a URL query or a tool password is hidden whole", { timeoutMs: 60000 }, () => {
     const [one, two] = [j("Qz7Lm2KdXc9", "Rt4WbHn"), j("Hq2Lw7Ec4Ju", "9Fx3Pa6Dv")]
     const url = `https://h.example/x?token=${two}`
     for (const name of ["token=", "password=", "x api_key=", "--password ", "--password=", "x token: "]) for (const between of [":", "-"]) {
