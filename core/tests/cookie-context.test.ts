@@ -161,25 +161,21 @@ describe('known over-hide', () => {
   })
 })
 
-describe('a cookie value stays inside its JSON string', () => {
-  test('an empty value at the end of a list item takes no bracket with it', () => {
-    for (const item of ['Cookie: password=', 'Cookie: session=', `Cookie: a=${hex}; password=`, "curl -b '", 'curl --cookie session=']) for (const doc of [[item, 7], { l: [item, 7, null], t: `password=${hex}` }, { d: JSON.stringify([item, 7]) }]) for (const layout of [0, 2]) {
-      const text = JSON.stringify(doc, null, layout)
-      for (const out of [redact(text).text, redactJsonLine(text).text]) expect(() => JSON.parse(out)).not.toThrow()
-    }
-    // With other text on the line the value runs on as before: what stands behind the JSON can be a secret.
-    expect(redact(`x ["Cookie: session=",1]token=token=${hex}`).text).not.toContain(hex)
-  })
-  test('a number behind such a name stays hidden, and the document stays whole', () => {
-    const number = ['8261', '9374', '052'].join('')
+describe('a number behind a string that ends in the name of a secret', () => {
+  const number = ['8261', '9374', '052'].join('')
+  test('is hidden behind a cookie name, with the signs around it', () => {
     const [session, password] = ['session=', 'password='].map(name => ['Coo', 'kie: ', name].join(''))
-    for (const doc of [`{"${session}":${number},"x":1}`, `["${password}",${number},"x"]`, `["${password}",${number},${number}]`, JSON.stringify({ d: `{"${session}":${number},"x":1}` })]) {
-      for (const out of [redact(doc).text, redactJsonLine(doc).text]) {
-        expect(out).not.toContain(number)
-        expect(() => JSON.parse(out)).not.toThrow()
-      }
+    for (const doc of [`{"${session}":${number},"x":1}`, `["${password}",${number},"x"]`, `[["${session}",${number},"a"],["password=",${number},"y"]]`, `x ["${session}",1]token=token=${hex}`]) {
+      const out = redact(doc).text
+      expect([out.includes(number), out.includes(hex)]).toEqual([false, false])
     }
-    expect(JSON.parse(redact(`{"${session}":${number},"x":1}`).text)).toEqual({ [session!]: mark('assignment'), x: 1 })
+  })
+  // v0.4.0 hid it with the commas, and the line was broken.
+  test('is hidden behind another name, and the line stays JSON', () => {
+    for (const name of ['password=', 'x token=', 'api_key=']) for (const [doc, done] of [[`["${name}",${number},"y"]`, [name, mark('assignment'), 'y']], [`["${name}",${number},-1.5e3,"y"]`, [name, mark('assignment'), mark('assignment'), 'y']]] as const) {
+      for (const out of [redact(doc).text, redactJsonLine(doc).text]) expect(JSON.parse(out)).toEqual(done)
+    }
+    for (const doc of ['["password=",true,null,"y"]', `["count=",${number},"y"]`]) expect(redact(doc).text).toBe(doc)
   })
 })
 

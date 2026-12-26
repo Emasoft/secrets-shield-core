@@ -1,6 +1,6 @@
 // secrets-shield-core#28: the pattern for assignment lines took seconds on a quote with a long run of blanks behind it. replaceAssignments reads the line once and must give what the pattern gave.
 import { describe, expect, test } from "claude-code/testing"
-import { mark, redact, redactJsonLine, redactText, replaceAssignments } from "../patterns"
+import { mark, redact, redactJsonLine, replaceAssignments } from "../patterns"
 import { measureLinear } from "./load/timing"
 
 // The pattern of v0.4.0, kept here for the comparison only.
@@ -55,37 +55,18 @@ describe("assignment lines (secrets-shield-core#28)", () => {
       expect([head.slice(0, 3), tail, measureLinear(text => redact(text).text.length, make, 16 * 1024, 128 * 1024).verdict]).toEqual([head.slice(0, 3), tail, "linear"])
     }
   })
-  // `docker inspect` prints the environment of a container this way: a list, one item on each line.
-  test("an item of a list in JSON printed over several lines keeps its closing quote", () => {
-    const value = ["Zq7Lm4", "Rt9Wx2kVb8"].join("")
-    const items = [value, `\nAPI_KEY=${value}`, `a\nb${value}`, `${value}\n`, `\\${value}`, `${value}\\`, `"${value}"`, `\t${value}"`, `'${value}`, `'${value}"`].map(rest => `password=${rest}`)
-    for (const item of items) for (const doc of [[item, 7], ["x", item], { Env: [item], a: 1 }]) {
-      const text = JSON.stringify(doc, null, 2)
-      for (const redacted of [redact(text).text, redactText(text).text, redactJsonLine(text).text]) {
-        expect(redacted).not.toContain(value)
-        expect(() => JSON.parse(redacted)).not.toThrow()
-      }
-    }
-    // A quote that closes behind the name, or one in the value alone, is no such quote.
-    for (const [text, out] of [[`"password": ${value}"`, `"password": ${mark("assignment")}`], [`password=${value}"`, `password=${mark("assignment")}`]] as const) expect(redact(text).text).toBe(out)
-  })
-  // The quote that stays must not change what else is hidden: it left weak copies visible, and one quote more on the first line made the argument on the next one plain text.
-  test("the closing quote of a list item that stays shows nothing that was hidden without it", () => {
+  // `docker inspect` prints a list this way, one item on each line. The closing quote of an item goes with its value, so the document is broken, as in v0.4.0. Two repairs that kept the quote showed the secrets below: a weak value that
+  // stands again in the list, and the argument of a command on the next line, which was read as text with one quote more.
+  test("in JSON printed over several lines nothing shows behind an item that is an assignment", () => {
     const [weak, strong, hex] = [["zq8k", "w41xy"].join(""), ["Zq7Lm4", "Rt9Wx2kVb8"].join(""), ["9f3a7c1e5b2d8f60", "a4c7e913d6b8f205"].join("")]
-    for (const text of [`[\n  "DB_PASSWORD=${weak}",\n  "run --db ${weak}"\n]`, `[\n  "${weak}",\n  "DB_PASSWORD=${weak}"\n]`, `[\n  '${weak}',\n  'secret: ${weak}'\n]`]) {
-      const { text: out } = redact(text)
-      expect(out).not.toContain(weak)
-      // Each string keeps its quotes, in the copies too.
-      expect(out.split(/["']/).length).toBe(text.split(/["']/).length)
-      if (!text.includes("'")) expect(() => JSON.parse(out)).not.toThrow()
-    }
+    for (const text of [`[\n  "DB_PASSWORD=${weak}",\n  "run --db ${weak}"\n]`, `[\n  "${weak}",\n  "DB_PASSWORD=${weak}"\n]`, `[\n  '${weak}',\n  'secret: ${weak}'\n]`]) expect(redact(text).text).not.toContain(weak)
     const cipher = ["openssl enc", " -k "]
     for (const quote of ['"', "'"]) for (const comma of [",", ""]) for (const [command, flag] of [...["-b session=", "-u me:"].map(rest => ["curl ", ` ${rest}`]), ["mysql", " -p"], cipher]) {
       const out = redact(`${command} \\\n${quote}API_KEY=${strong}${quote}${comma}\n${quote}${flag}${hex}${quote}`).text
-      expect(out).not.toContain(strong)
-      expect([command, out.includes(hex)]).toEqual([command, false])
-      expect(out).toContain(`API_KEY=${mark("assignment")}${quote}${comma}\n`)
+      expect([command, out.includes(strong), out.includes(hex)]).toEqual([command, false, false])
     }
+    const line = JSON.stringify({ a: `curl x\n'API_KEY=${strong}'\n' -b session=${hex}'` })
+    expect(redactJsonLine(line).text).not.toContain(hex)
   })
   // secrets-shield-core#34, and a key of a JSON line whose blanks were tried again from each place.
   test("a text that holds every character from the private-use area up keeps each of them", () => {
