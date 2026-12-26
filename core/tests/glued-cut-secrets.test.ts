@@ -72,4 +72,16 @@ describe('two secrets glued together by a terminal code, each cut by one', () =>
       }
     }
   })
+
+  // The letter behind the backslash that ends a link can be the first one of a secret: `\\e` and `\\ey...`.
+  test('a JWT right behind a written link is hidden, and a token around a link that ends in two ESC', () => {
+    const part = (text: string): string => btoa(text).split('=').join('')
+    const jwt = [part('{"alg":"HS256"}'), part('{"sub":"1234567890"}'), alnum].join('.')
+    const token = ['hf', '_', alnum].join('').slice(0, 37)
+    for (const esc of ['\\e', '\\033', '\\x1b', '\\u001b']) {
+      const behind = redact(`see ${esc}]8;;h${esc}\\${cut(jwt, 9, `${esc}(B`)} end`).text
+      const around = redact(`password=${cut(token, 30, `${esc}]8;;h${esc}${esc}\\\\`)} end`).text
+      expect([esc, behind.includes(jwt.slice(-20)), around.includes(token.slice(0, 20))]).toEqual([esc, false, false])
+    }
+  })
 })
