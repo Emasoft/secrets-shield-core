@@ -42,6 +42,7 @@ Found by the reviews of 0.5.0-rc8 and by the janitor on 2026-12-24. All of them 
 19. Copies that v0.4.0 hid by a sign beside them: a number of 14 digits or more, and a value of letters only with a stray quote (known miss copies-hunted-with-their-signs). A number behind sshpass -p DB_PASSWORD= in a list stays visible.
 20. redactText takes about 8 times as long as 0.5.0-rc8 on a long list of numbers behind the name of a secret (1.1 s for 512,000 characters, in step with the length), and a hit count can be one too high beside a cut secret.
 21. JSON inside a JSON string: with mysql -p or curl -u me: before a number and an open password: further left, redact and redactText break the inner document (rc8 and 0.5.0-rc9, not v0.4.0). redactAnsi masks the whole text when it cannot place a secret that written codes cut.
+22. Two keys glued together with a colour code in caret notation right in front (^[[0m<key><key>): the second one stays visible, also on the branch next, where hideGluedKeys hides it without the code. v0.4.0 hid it only when the same key stood a third time in the text.
 
 
 
