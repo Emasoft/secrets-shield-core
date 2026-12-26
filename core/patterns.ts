@@ -551,8 +551,10 @@ function redactGitlabSessionWindows(text: string, hits: Hits, found: Map<string,
 // milliseconds. An escaped value holds no backslash, because there the closing `\"` would read as an escape;
 // a secret with an escape sequence inside escaped JSON is a known miss. A plain value is the unrolled form of
 // "any character but a quote, or an escape pair", which repeats per escape pair, not per character.
+// WHY only one backslash at the end of a cut value: the value takes them in pairs, so at most one is left. With `\\*` the engine read a run of more than JSON_ESCAPE_BOUND pairs again to its end from every pair it gave back:
+// 49,153 pairs took half a minute under a name that is no secret (redactOverBoundJson takes such a value under a secret name).
 const jsonPair = (escapes: string, value: string): RegExp =>
-  new RegExp(String.raw`(${escapes})"([A-Za-z0-9_.-]+)\1"(\s*:\s*)\1"(${value})(\1"|\\*$)`, 'gm')
+  new RegExp(String.raw`(${escapes})"([A-Za-z0-9_.-]+)\1"(\s*:\s*)\1"(${value})(\1"|\\?$)`, 'gm')
 // The two passes are independent: each is its own replace over the whole text, and a pair that is not secret is
 // returned unchanged, so the escaped pass still sees the pairs inside `"args": "{\"token\":...}"` whichever runs
 // first. The order does not decide what is hidden. Escaped pairs run first only to refine the count when the outer
@@ -782,7 +784,7 @@ function redactAssignments(text: string, hits: Hits, found: Map<string, string>)
     return hidden === match ? match : hidden.slice(esc.length)
   }
   // WHY three statements and not a loop over the two patterns: the over-bound pass must run between them, and BEFORE JSON_PLAIN. With its
-  // `{0,JSON_ESCAPE_BOUND}` and the `\\*$` end alternative, JSON_PLAIN claims a PREFIX of an over-bound value when the rest of its line is only
+  // `{0,JSON_ESCAPE_BOUND}` and the `\\?$` end alternative, JSON_PLAIN claims a PREFIX of an over-bound value when the rest of its line is only
   // backslashes (more than the bound of `\\` pairs, cut off at the end of the line): it hides the prefix and leaves the backslashes visible. The pass
   // hides the whole value first, so JSON_PLAIN never sees it (TRDD-AGOEWF2E).
   out = replacePairs(out, JSON_ESCAPED, hideEscapedPair)
