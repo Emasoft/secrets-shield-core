@@ -53,6 +53,14 @@ describe('redactDeep judges a member value by its name', () => {
     expect(JSON.stringify(redactDeep({ [name]: plain, log: `{"m":"x\\t${tok}=${plain}${rest}"}` }).value).includes(rest)).toBe(false)
   })
 
+  test('a copy of a longer member value is hidden whole when a shorter value stands in it', () => {
+    const [name, rest] = [['pass', 'word'].join(''), ['k7w2q9', 'Xm3Vd8'].join('')]
+    for (const long of [plain + rest, rest + plain]) {
+      const out = redactDeep({ log: `${name}=${plain}`, x: long, list: [`see ${long} end`], [name]: long }).value
+      expect(out).toEqual({ log: `${name}=${mark('assignment')}`, x: mark('assignment'), list: [`see ${mark('assignment')} end`], [name]: mark('assignment') })
+    }
+  })
+
   test('a secret in a name is no hit, because names are not rewritten', () => {
     for (const value of [{ [`https://auth:${plain}@h.example/x`]: 'up' }, { [`export TOKEN=${plain} x`]: 'hello' }, { [`mysql --${['pass', 'word'].join('')}=${plain}`]: 'ok' }]) {
       const done = redactDeep(value)

@@ -34,8 +34,6 @@ const CORE_MARKER_ALL = new RegExp(CORE_MARKER, 'g')
  * Walk: the first literal piece must be a prefix of the original and the last a suffix; each middle piece is found by indexOf after the previous value, and the stretch between two pieces is what the marker replaced.
  * WHY a run of touching markers (an empty literal between them) is ONE stretch: the text alone cannot say where the first value ends and the second begins, and a guessed boundary would write an empty or wrong vault row. The run is vaulted as one value under the kind of its first marker and written as one marker; the restore is still byte for byte.
  * WHY an early indexOf hit (a short piece such as a newline found inside a multi-line key) is harmless: the new text is the literal pieces joined by markers, and it does not depend on where the boundaries fall, so it never shows more than the core output; only the split of the vault values moves, and the restore check still holds.
- * WHY a second try without the quotes around the markers: the core writes a hidden number of a JSON document as a marker in quotes, which the original does not have (keepDocuments in core/patterns.ts). The new text then holds the bare marker, so a restore
- * gives the number back byte for byte; the file is no JSON until then. Quotes that the original has are shown again.
  * Returns null when the output cannot be explained as the original with stretches replaced by markers (never throws).
  */
 export function alignStretches(original: string, redacted: string): Piece[] | null {
@@ -50,28 +48,9 @@ export function alignStretches(original: string, redacted: string): Piece[] | nu
     at = m.index + m[0].length
   }
   lits.push(redacted.slice(at))
-  const placed = placeLiterals(original, lits, kinds)
-  if (placed !== null) return placed.map(({ piece }) => piece)
-  const isQuoted = kinds.map((_, i) => {
-    if (!lits[i].endsWith('"') || !lits[i + 1].startsWith('"')) return false
-    lits[i] = lits[i].slice(0, -1)
-    lits[i + 1] = lits[i + 1].slice(1)
-    return true
-  })
-  if (!isQuoted.includes(true)) return null
-  const bare = placeLiterals(original, lits, kinds)
-  if (bare === null) return null
-  return bare.flatMap(({ piece, marker }) => {
-    if ('lit' in piece || !isQuoted[marker] || !/^"[^]+"$/.test(piece.value)) return [piece]
-    return [{ lit: '"' }, { value: piece.value.slice(1, -1), kind: piece.kind }, { lit: '"' }]
-  })
-}
-
-/** The walk of alignStretches: `lits`, the text between the markers, placed in the original; `marker` is the number of the first marker of a stretch (-1 for a literal piece). */
-function placeLiterals(original: string, lits: readonly string[], kinds: readonly string[]): Array<{ piece: Piece; marker: number }> | null {
   if (!original.startsWith(lits[0])) return null
-  const pieces: Array<{ piece: Piece; marker: number }> = []
-  if (lits[0] !== '') pieces.push({ piece: { lit: lits[0] }, marker: -1 })
+  const pieces: Piece[] = []
+  if (lits[0] !== '') pieces.push({ lit: lits[0] })
   let pos = lits[0].length
   let first = 0
   for (let i = 0; i < kinds.length; i++) {
@@ -88,8 +67,8 @@ function placeLiterals(original: string, lits: readonly string[], kinds: readonl
       end = original.indexOf(next, pos + 1)
       if (end < 0) return null
     }
-    pieces.push({ piece: { value: original.slice(pos, end), kind: kinds[first] }, marker: first })
-    if (next !== '') pieces.push({ piece: { lit: next }, marker: -1 })
+    pieces.push({ value: original.slice(pos, end), kind: kinds[first] })
+    if (next !== '') pieces.push({ lit: next })
     pos = end + next.length
     first = i + 1
   }
@@ -144,11 +123,16 @@ export function planRedaction(text: string, homes: readonly string[], passes: Re
     if ('old' in item) parts.push({ t: 'old', text: item.old })
     else if ('lit' in item) parts.push({ t: 'lit', text: item.lit })
     else {
-      const result = redactAll(item.seg, homes, marker)
+      let result = redactAll(item.seg, homes, marker)
+      let pieces = alignStretches(item.seg, result.text)
+      // WHY a second run: a hidden number of a JSON document is a marker in quotes that the text does not have, so the two do not line up. Without the repair of documents they do. The file is no JSON then until it is restored, as it was up to 0.5.0.
+      if (pieces === null) {
+        result = redactAll(item.seg, homes, marker, { keepsDocuments: false })
+        pieces = alignStretches(item.seg, result.text)
+      }
       // WHY the home pass runs on the marker output and is only counted here: a home rewrite is not a marker, so it cannot be aligned and is never vaulted; the worker applies it last, on the final text (spec R1).
       if (wantHome) addHits(hits, redactAll(result.text, homes, HOME_ONLY).hits)
       addHits(hits, result.hits)
-      const pieces = alignStretches(item.seg, result.text)
       if (pieces === null) {
         ok = false
         continue

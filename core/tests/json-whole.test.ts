@@ -125,6 +125,39 @@ describe('what the repair must not do', () => {
     }
   })
 
+  // The findings of the independent read of this repair (d997684b).
+  test('a block behind another document or a log line with fewer blanks is repaired too', () => {
+    const block = `  ${lines([`API_KEY=${value}`, 'x']).replaceAll('\n', '\n  ')}`
+    for (const before of ['{"ok":1}', '[INFO] start', '[\n {', 'ok']) for (const [name, run] of texts) expect([name, before, run(`${before}\n${block}\nend`)]).toEqual([name, before, `${before}\n${block.replace(value, M)}\nend`])
+  })
+
+  test('hidden names that would become one leave the document as the pass left it', () => {
+    const begin = ['-----BEGIN RSA PRIV', 'ATE KEY-----'].join('')
+    const out = redact(`{"k":"${begin}","b":1,"d":2}`).text
+    expect(() => JSON.parse(out)).toThrow()
+    expect(JSON.parse(redactJsonLine(`{"k":"${begin}","b":1,"d":2}`).text)).toEqual({ k: mark('private-key'), b: 1, d: 2 })
+  })
+
+  test('a value that is a document and hidden whole stays one mark', () => {
+    for (const inner of ['["x","y"]', '{"a":true,"b":null}', '[123456789]', '{"a":"b"}']) {
+      const line = JSON.stringify({ [PASS]: inner })
+      for (const run of [...texts.map(([, each]) => each), (text: string) => redactJsonLine(text).text]) expect([inner, JSON.parse(run(line))]).toEqual([inner, { [PASS]: M }])
+    }
+  })
+
+  test('a run of blanks and a block of very many lines', { timeoutMs: 120000 }, () => {
+    const cpu = (text: string): number => {
+      const from = process.cpuUsage()
+      expect(redact(text).text.includes(value)).toBe(false)
+      const { user, system } = process.cpuUsage(from)
+      return (user + system) / 1000
+    }
+    // 14.7 s in the first form of the repair.
+    expect(cpu(`x\n{"a":"API_KEY=${value}",${' '.repeat(80000)}"b":1}\ny`)).toBeLessThan(2000)
+    // One argument for each line made it throw.
+    expect(cpu(`x\n[\n"API_KEY=${value}",\n${'1,\n'.repeat(700000)}1\n]`)).toBeGreaterThan(0)
+  })
+
   test('marks and escapes in the document stay whole, and a second run changes nothing', () => {
     for (const doc of [lines([`API_KEY=${value}`, `API_KEY=${M}`, 'a\tb', '\u00e9 "q"']), lines({ a: [`${PASS}=${value}`, `a\n${PASS}: ${value}`], [`API_KEY=${other}`]: 1 })]) {
       for (const [name, run] of texts) {

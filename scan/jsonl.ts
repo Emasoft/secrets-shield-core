@@ -3,7 +3,7 @@
 // A value never leaves this module except inside the plan it returns: an error or a cause name never holds a value or a line of text. The plan is null when any line cannot be planned, and the stats count every cause over every line.
 
 import { redactAll, type Pass } from '../core/pipeline.ts'
-import { addHits, redactJsonLine, stringSpans, type Hits } from '../core/patterns.ts'
+import { addHits, redactJsonLine, redactJsonLineAsText, stringSpans, type Hits } from '../core/patterns.ts'
 import { alignStretches, CORE_MARKER, cutMarkers, HOME_ONLY, markerFreeHits, planRedaction, SHIELD_MARKER, withoutHome, type Part, type Plan, type Stretch } from './redact.ts'
 
 /** Why a line cannot be planned. One name per mechanism, so a dry run says what to design a fallback for. */
@@ -103,7 +103,7 @@ const otherPasses = (passes: ReadonlySet<Pass>): ReadonlySet<Pass> | null => {
  * WHY flat (one decoded string, nested JSON not walked): the passes read text and a marker has no quote or backslash, so a rewrite inside a nested document stays valid JSON, and the alignment of step 4 works on the same decoded string.
  * WHY the passes run on the segments between markers and not on the whole decoded string: a shield marker carries a uuid, and a pass must not read inside it; a rewrite there would move a marker (cause marker-moved) and a hit there would be a false residual. The shield markers and the core markers (the nonce form included) are kept as they are, as planRedaction and residualHits do on plain text (cutMarkers of redact.ts).
  */
-function decodedAfterPasses(doc: string, spans: ReadonlyArray<[number, number]>, homes: readonly string[], others: ReadonlySet<Pass> | null, wantHome: boolean, hits: Hits): string[] {
+function decodedAfterPasses(doc: string, spans: ReadonlyArray<[number, number]>, homes: readonly string[], others: ReadonlySet<Pass> | null, wantHome: boolean, hits: Hits, keepsDocuments = true): string[] {
   return spans.map(([start, end]) => {
     const decoded = decodeToken(doc.slice(start, end))
     if (others === null && !wantHome) return decoded
@@ -113,7 +113,7 @@ function decodedAfterPasses(doc: string, spans: ReadonlyArray<[number, number]>,
         if ('lit' in item) return item.lit
         let seg = item.seg
         if (others !== null) {
-          const result = redactAll(seg, homes, others)
+          const result = redactAll(seg, homes, others, { keepsDocuments })
           addHits(hits, result.hits)
           seg = result.text
         }
@@ -324,8 +324,8 @@ function planChangedToken(token: string, dOrig: string, dOut: string, c: Context
   return null
 }
 
-/** One line that parses as JSON (spec R6 steps 1 to 4): its parts and stretches (indexes local to the line) are pushed, a cause is added to `causes`. */
-function planJsonLine(line: string, c: Context, hits: Hits, parts: Part[], stretches: Stretch[], causes: Set<JsonlCause>): void {
+/** One line that parses as JSON (spec R6 steps 1 to 4): its parts and stretches (indexes local to the line) are pushed, a cause is added to `causes`. `keepsDocuments`: whether a document inside a string is kept whole (keepDocuments in core/patterns.ts). */
+function planJsonLine(line: string, c: Context, hits: Hits, parts: Part[], stretches: Stretch[], causes: Set<JsonlCause>, keepsDocuments: boolean): void {
   // Step 1: the raw core markers AND the raw shield markers, kept in order, and the line with the nonce form in their place.
   // WHY the shield markers too: see sentinelMarkers (round 2 of a redact read the markers of round 1 as secrets). Consequences, both known: (a) a value glued to a marker (`Password=<marker>abc`) is not counted, the core treats a value holding a marker as a known miss; (b) text shaped like a shield marker is never read by any pass, so a token in the Type field of a fake marker is not found, as on the plain path through cutMarkers.
   const { line: sentinelled, originals } = sentinelMarkers(line, c.nonceMarker)
@@ -333,7 +333,7 @@ function planJsonLine(line: string, c: Context, hits: Hits, parts: Part[], stret
   let out = sentinelled
   if (c.passes.has('secrets')) {
     try {
-      const result = redactJsonLine(sentinelled)
+      const result = keepsDocuments ? redactJsonLine(sentinelled) : redactJsonLineAsText(sentinelled)
       out = result.text
       addHits(hits, result.hits)
     } catch {
@@ -346,7 +346,7 @@ function planJsonLine(line: string, c: Context, hits: Hits, parts: Part[], stret
   }
   const origSpans = stringSpans(sentinelled)
   const outSpans = stringSpans(out)
-  const dOuts = decodedAfterPasses(out, outSpans, c.homes, c.others, c.wantHome, hits)
+  const dOuts = decodedAfterPasses(out, outSpans, c.homes, c.others, c.wantHome, hits, keepsDocuments)
   // Step 3: the same tokens and identical bytes between them. WHY: the plan is over the raw line, so the structure outside the strings must be the original's own text.
   let same = origSpans.length === outSpans.length
   if (same) {
@@ -453,8 +453,16 @@ export function planJsonl(text: string, homes: readonly string[], passes: Readon
     const causes = new Set<JsonlCause>()
     if (run.json) {
       stats.json++
-      const one: Hits = {}
-      planJsonLine(run.lines[0], c, one, runParts, runStretches, causes)
+      let one: Hits = {}
+      planJsonLine(run.lines[0], c, one, runParts, runStretches, causes, true)
+      // WHY a second run: see planRedaction. A hidden number of a document inside a string is a marker in quotes there, and the strings do not line up.
+      if (causes.size > 0) {
+        one = {}
+        runParts.length = 0
+        runStretches.length = 0
+        causes.clear()
+        planJsonLine(run.lines[0], c, one, runParts, runStretches, causes, false)
+      }
       addHits(hits, one)
       pushLineHits(lineHits, one, run.first + 1)
     } else {

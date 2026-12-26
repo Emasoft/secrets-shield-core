@@ -6,7 +6,7 @@ import { redactCards } from './cards'
 import { redactEmails } from './email'
 import type { EmailOptions } from './email'
 import { redactHome } from './home'
-import { addHits, keepDocuments, redact } from './patterns'
+import { addHits, keepDocuments, redact, redactAsText } from './patterns'
 import type { Hits } from './patterns'
 import { redactUnlabeled } from './unlabeled'
 
@@ -24,20 +24,21 @@ export function isPass(value: unknown): value is Pass {
 
 // WHY the options are one record keyed by pass and passed only to the runner that reads them: the report sanitizer must turn the email clone-address rule off (TRDD-L1I0FP5T), and the other passes have no setting; an absent entry means that pass default, so every existing caller is unchanged.
 // `secrets.unlabeled` turns on the opt-in rule set of unlabeled.ts (TRDD-J6ONINF8). It runs right after redact, so the named rules keep their kinds and it sees only what they left.
-export type PassOptions = { email?: EmailOptions; secrets?: { unlabeled?: boolean } }
+// `keepsDocuments: false` leaves a JSON document as the markers left it, broken or not, so that the result is the text with stretches replaced by markers and nothing else (scan/redact.ts lines the two up).
+export type PassOptions = { email?: EmailOptions; secrets?: { unlabeled?: boolean }; keepsDocuments?: boolean }
 
 const RUNNERS: Record<Pass, (text: string, homes: readonly string[], options: PassOptions) => { text: string; hits: Hits }> = {
   secrets: (text, _homes, options) => {
-    const named = redact(text)
+    const named = options.keepsDocuments === false ? redactAsText(text) : redact(text)
     if (options.secrets?.unlabeled !== true) return named
     const rest = redactUnlabeled(named.text)
     addHits(named.hits, rest.hits)
-    return { text: keepDocuments(named.text, rest.text), hits: named.hits }
+    return { text: options.keepsDocuments === false ? rest.text : keepDocuments(named.text, rest.text), hits: named.hits }
   },
   // WHY keepDocuments: a card written as a number of a JSON document became a bare marker, and the document no longer parsed (secrets-shield-core#31).
-  cards: (text) => {
+  cards: (text, _homes, options) => {
     const done = redactCards(text)
-    return { text: keepDocuments(text, done.text), hits: done.hits }
+    return options.keepsDocuments === false ? done : { text: keepDocuments(text, done.text), hits: done.hits }
   },
   email: (text, _homes, options) => redactEmails(text, options.email),
   home: (text, homes) => redactHome(text, homes),
