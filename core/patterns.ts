@@ -2247,21 +2247,26 @@ export function addHits(into: Hits, from: Hits): Hits {
 
 // Maps every string of a plain JSON value through `f`, keeping its shape (nodes deeper than 12 levels are left as they are).
 // `key` is the object key that holds the string, also through arrays (Node gives `set-cookie` as an array).
+// `isItem`: the string is an item of an array, so `key` is not its own name.
 // Exported for known.ts, so both walks of a tool result treat every string the same way.
-export const mapStrings = (value: unknown, f: (text: string, key?: string) => string): unknown => {
-  const walk = (node: unknown, depth: number, key?: string): unknown => {
-    if (typeof node === 'string') return f(node, key)
+export const mapStrings = (value: unknown, f: (text: string, key?: string, isItem?: boolean) => string): unknown => {
+  const walk = (node: unknown, depth: number, key?: string, isItem = false): unknown => {
+    if (typeof node === 'string') return f(node, key, isItem)
     if (depth > 12 || node === null || typeof node !== 'object') return node
-    if (Array.isArray(node)) return node.map(item => walk(item, depth + 1, key))
+    if (Array.isArray(node)) return node.map(item => walk(item, depth + 1, key, true))
     // WHY fromEntries: an assignment to `__proto__` sets the prototype, and the member was lost.
     return Object.fromEntries(Object.entries(node).map(([name, item]) => [name, walk(item, depth + 1, name)]))
   }
   return walk(value, 0)
 }
 
+// The words that a member name holds when the rules can judge its value by it. A wide net: redactMemberValue decides. WHY a net at all: that pass reads the value a second time, and a tool result can hold a whole file under `content`.
+const JUDGED_NAME = /secret|token|pass|pwd|key|cred|auth|sess|cookie/i
+
 /**
  * Redacts every string inside a plain JSON value (a tool's structured result),
  * keeping its shape; the value itself comes back when nothing was hidden.
+ * The value of a member is judged with its name too, as redactJsonLine does (secrets-shield-core#36): `{ password: "<v>" }`.
  * A value hidden in one string is hidden in every other string of the value too.
  * Walks 3 and 4 then read each JSON line of a string as JSON (readJsonLines, TRDD-CAZIKQVH).
  */
@@ -2269,13 +2274,14 @@ export function redactDeep(value: unknown): { value: unknown; hits: Hits } {
   const hits: Hits = {}
   const found = new Map<string, string>()
   const originals: string[] = []
-  const first = mapStrings(value, (node, key) => {
+  const first = mapStrings(value, (node, key, isItem) => {
     originals.push(node)
     const done: Hits = {}
     // WHY the header is put in front: under a `Cookie` or `set-cookie` key the pairs arrive without the text that makes them a cookie context.
     const header = key !== undefined && COOKIE_KEY.test(key) ? 'Cookie: ' : ''
     // WHY past the terminal codes here (TRDD-Z5T7IXAW): redactText and the tool results reach the rules through this walk. The header holds no code, so the slice still removes exactly it.
-    const out = readPastCodes(header + node, done, found, readPiece).slice(header.length)
+    const read = readPastCodes(header + node, done, found, readPiece).slice(header.length)
+    const out = key === undefined || isItem === true || !JUDGED_NAME.test(key) ? read : redactMemberValue(key, read, done, found)
     if (countOf(done) === 0) return node
     addHits(hits, done)
     return out
