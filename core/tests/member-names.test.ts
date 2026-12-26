@@ -41,6 +41,32 @@ describe('redactDeep judges a member value by its name', () => {
     }
   })
 
+  // The member step runs last, so what the other walks find is hidden as before. In the first form of this change the member was hidden whole before them, and each of these copies showed.
+  test('a secret inside a judged member is still found, and its copy in another member hidden', () => {
+    const [name, tok] = [['pass', 'word'].join(''), ['TOK', 'EN'].join('')]
+    const rest = ['k7w2q9', 'Xm3Vd8'].join('')
+    const inner = [`{"a":"x\\n${name}=${plain}"}`, `{"a":"${tok}=\\"${plain}\\""}`, `ok\n{"a":"x\\n${name}=${plain}"}`]
+    for (const text of inner) for (const key of ['secret', 'credentials', 'SecretString', 'sessionData']) {
+      expect([key, JSON.stringify(redactDeep({ [key]: text, log: plain }).value).includes(plain)]).toEqual([key, false])
+    }
+    expect(JSON.stringify(redactDeep({ data: `{"a":"${tok}=\\"${plain}\\""}`, log: plain, [name]: `${plain}"` }).value).includes(plain)).toBe(false)
+    expect(JSON.stringify(redactDeep({ [name]: plain, log: `{"m":"x\\t${tok}=${plain}${rest}"}` }).value).includes(rest)).toBe(false)
+  })
+
+  test('a secret in a name is no hit, because names are not rewritten', () => {
+    for (const value of [{ [`https://auth:${plain}@h.example/x`]: 'up' }, { [`export TOKEN=${plain} x`]: 'hello' }, { [`mysql --${['pass', 'word'].join('')}=${plain}`]: 'ok' }]) {
+      const done = redactDeep(value)
+      expect(done.value).toBe(value)
+      expect(done.hits).toEqual({})
+    }
+  })
+
+  test('the state of a source file and a sentence without blanks stay', () => {
+    const file = (rest: string): string => ['tok', 'en'].join('') + rest
+    for (const value of [{ [file('.ts')]: 'modified' }, { [`a/${file('-key.test.tsx')}`]: 'added12' }, { [`x-${file('-plan.json')}`]: hex }, { [`invalid_${file('_message')}`]: '\u4ee4\u724c\u65e0\u6548\uff0c\u8bf7\u91cd\u65b0\u767b\u5f55' }]) expect(redactDeep(value).value).toBe(value)
+    expect(redactDeep({ 'redis.cookie': `session=${plain}`, 'app.token': plain }).value).toEqual({ 'redis.cookie': `session=${mark('assignment')}`, 'app.token': mark('assignment') })
+  })
+
   test('mapStrings tells an item of an array from a member', () => {
     const seen: unknown[] = []
     mapStrings({ a: 'x', b: ['y', { c: 'z' }] }, (text, key, isItem) => {

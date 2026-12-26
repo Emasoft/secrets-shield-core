@@ -2400,7 +2400,7 @@ const JUDGED_NAME = /secret|token|pass|pwd|key|cred|auth|sess|cookie/i
 /**
  * Redacts every string inside a plain JSON value (a tool's structured result),
  * keeping its shape; the value itself comes back when nothing was hidden.
- * The value of a member is judged with its name too, as redactJsonLine does (secrets-shield-core#36): `{ password: "<v>" }`.
+ * The value of a member is judged with its name too, as redactJsonLine does (secrets-shield-core#36): `{ password: "<v>" }`. See judgeMembers.
  * A value hidden in one string is hidden in every other string of the value too.
  * Walks 3 and 4 then read each JSON line of a string as JSON (readJsonLines, TRDD-CAZIKQVH).
  */
@@ -2408,14 +2408,13 @@ export function redactDeep(value: unknown): { value: unknown; hits: Hits } {
   const hits: Hits = {}
   const found = new Map<string, string>()
   const originals: string[] = []
-  const first = mapStrings(value, (node, key, isItem) => {
+  const first = mapStrings(value, (node, key) => {
     originals.push(node)
     const done: Hits = {}
     // WHY the header is put in front: under a `Cookie` or `set-cookie` key the pairs arrive without the text that makes them a cookie context.
     const header = key !== undefined && COOKIE_KEY.test(key) ? 'Cookie: ' : ''
     // WHY past the terminal codes here (TRDD-Z5T7IXAW): redactText and the tool results reach the rules through this walk. The header holds no code, so the slice still removes exactly it.
-    const read = readPastCodes(header + node, done, found, readPiece).slice(header.length)
-    const out = key === undefined || isItem === true || !JUDGED_NAME.test(key) ? read : redactMemberValue(key, read, done, found)
+    const out = readPastCodes(header + node, done, found, readPiece).slice(header.length)
     if (countOf(done) === 0) return node
     const kept = keepDocuments(node, out)
     if (Object.is(kept, node) && !Object.is(out, node)) return node
@@ -2431,14 +2430,49 @@ export function redactDeep(value: unknown): { value: unknown; hits: Hits } {
     if (next !== node) isWider = true
     return next
   })
-  if (countOf(hits) === 0) return { value, hits }
+  if (countOf(hits) === 0) return { value: judgeMembers(value, hits), hits }
   // WHY walk 4 runs whenever a value was found, also when walk 3 found nothing new: walk 2 hides copies as plain text only, so a copy of a value the old walks found, written behind an escape in a
   // JSON line, is hidden by the decoded pass alone. When walk 3 found nothing new, walk 2 already did the plain pass, so only the decoded one runs.
   // WHY one prepared index for the whole walk: preparing it sorts every value, and the walk calls the copy pass once per string.
   const known = prepareKnown(found)
-  if (!isWider) return { value: mapStrings(old, node => hideKnownDecoded(node, known)), hits }
-  return { value: mapStrings(third, node => hideKnownText(node, known)), hits }
+  const done = isWider ? mapStrings(third, node => hideKnownText(node, known)) : mapStrings(old, node => hideKnownDecoded(node, known))
+  return { value: judgeMembers(done, hits), hits }
 }
+
+/**
+ * Walk 5 of redactDeep (secrets-shield-core#36): the value of each member judged with its name, then every copy of what that hid; `value` itself when nothing was.
+ * WHY last, over what the other walks left, and with values of its own: a member hidden whole before them took the secrets inside it along unread, and their copies in other members stayed visible. Here it can only add.
+ */
+function judgeMembers(value: unknown, hits: Hits): unknown {
+  const found = new Map<string, string>()
+  let isChanged = false
+  const judged = mapStrings(value, (node, key, isItem) => {
+    if (key === undefined || isItem === true || !JUDGED_NAME.test(key) || CODE_FILE.test(key) || isForeignText(node)) return node
+    const own: Hits = {}
+    const values = new Map<string, string>()
+    const next = redactMemberValue(key, node, own, values)
+    // WHY nothing is counted then: a rule can find a secret in the name, which is not rewritten here.
+    if (next === node) return node
+    isChanged = true
+    addHits(hits, own)
+    // The pair was read as JSON, so a value with an escape was found in its written form.
+    for (const [written, kind] of values) {
+      try {
+        const plain = written.includes('\\') ? (JSON.parse(`"${written}"`) as string) : written
+        if (propagates(plain)) found.set(plain, kind)
+      } catch {}
+    }
+    return next
+  })
+  if (!isChanged) return value
+  const known = prepareKnown(found)
+  return mapStrings(judged, node => hideKnownText(node, known))
+}
+
+// A name of a source or data file (`token.ts` in a list of changed files): the value tells about the file.
+const CODE_FILE = /\.(?:sh|[cm]?[jt]sx?|json[lc5]?|md|py|rb|rs|go|java|kt|swift|cs?|cpp|h|css|html?|xml|ya?ml|toml|lock|txt|log|svg|png)$/i
+/** Whether `value` is text in a language that is written without blanks: letters outside ASCII and no digit. */
+const isForeignText = (value: string): boolean => /[^\x00-\x7f]/.test(value) && !/[0-9]/.test(value)
 
 // WHY this exists (TRDD-BAQB9SYO): the transcript lane runs a line of JSON through redact() as plain text, and the rules are written for decoded text, so a secret that
 // sits behind an escape (`\n`, `\t`, `\"`, `\/`, a backslash-u sequence, a JSON document inside a string) is left whole. redactJsonLine decodes each string of the line first,
