@@ -6,7 +6,7 @@ import { redactCards } from './cards'
 import { redactEmails } from './email'
 import type { EmailOptions } from './email'
 import { redactHome } from './home'
-import { addHits, redact } from './patterns'
+import { addHits, keepDocuments, redact } from './patterns'
 import type { Hits } from './patterns'
 import { redactUnlabeled } from './unlabeled'
 
@@ -32,9 +32,13 @@ const RUNNERS: Record<Pass, (text: string, homes: readonly string[], options: Pa
     if (options.secrets?.unlabeled !== true) return named
     const rest = redactUnlabeled(named.text)
     addHits(named.hits, rest.hits)
-    return { text: rest.text, hits: named.hits }
+    return { text: keepDocuments(named.text, rest.text), hits: named.hits }
   },
-  cards: (text) => redactCards(text),
+  // WHY keepDocuments: a card written as a number of a JSON document became a bare marker, and the document no longer parsed (secrets-shield-core#31).
+  cards: (text) => {
+    const done = redactCards(text)
+    return { text: keepDocuments(text, done.text), hits: done.hits }
+  },
   email: (text, _homes, options) => redactEmails(text, options.email),
   home: (text, homes) => redactHome(text, homes),
 }

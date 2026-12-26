@@ -22,6 +22,8 @@ const MARK = new RegExp('^' + MARK_BODY + '$')
 const MARKS = new RegExp(MARK_BODY, 'g')
 // Cuts a text at its markers; the capture group keeps each marker as an odd entry. Not global: String.split ignores lastIndex.
 const MARK_SPLIT = new RegExp('(' + MARK_BODY + ')')
+// The same with the quotes around a marker as a part of it: a number of a JSON document becomes a marker in quotes that the document did not have.
+const QUOTED_MARK_SPLIT = new RegExp('("' + MARK_BODY + '"|' + MARK_BODY + ')')
 // Built from MARK_BODY so the marker grammar has one source.
 // WHY URL-password redaction reads the text by hand and no regex repeats a group over it (TRDD-AGV84UGC; the measurements are TRDD-HF7GNHNF and TRDD-AGOEWF2E): measured under claude plugin test, a greedy loop over a GROUP
 // (a group that repeats a character run and a colon or a marker, as the user part, the password and the port-skip query once did) has two iteration-count ceilings in that engine: the loop
@@ -1077,8 +1079,8 @@ function hideInline(text: string, re: RegExp, hits: Hits, found: Map<string, str
         for (const number of value.matchAll(/(?<=[:,[\s])-?\d[\d.eE+-]{3,}(?=[,\]}\s]|$)/g)) {
           const from = start + number.index
           hits.assignment = (hits.assignment ?? 0) + 1
-          // In quotes, so that the line stays JSON.
-          out += text.slice(last, from) + quote + mark('assignment') + quote
+          // WHY no quotes here: keepDocuments puts them around the mark of a number when the text is JSON. Written here, a reading of the same text without its terminal codes took them for characters of the text and tore them from the mark.
+          out += text.slice(last, from) + mark('assignment')
           last = from + number[0].length
         }
       }
@@ -1783,7 +1785,10 @@ const CUT_LETTER = /((?:^|[^\\])(?:\\\\)*)\\$/
 export function redact(text: string): { text: string; hits: Hits } {
   const hits: Hits = {}
   const found = new Map<string, string>()
-  return { text: readPastCodes(text, hits, found, readPieceAndKnown), hits }
+  const out = readPastCodes(text, hits, found, readPieceAndKnown)
+  const kept = keepDocuments(text, out)
+  // Only signs of a document were hidden, and they are back: nothing was found.
+  return { text: kept, hits: Object.is(kept, text) && !Object.is(out, text) ? {} : hits }
 }
 
 // What stands where a character of a reading has no place in the text.
@@ -2047,13 +2052,14 @@ function wholeLength(text: string, length: number): number {
  * The stretches of `text` that are hidden in `shown`, a redaction of it, each with the marks that stand for it, or undefined when `shown` is no redaction of it: its characters without the marks do not stand in `text` in this order.
  * `text` without them is what `shown` shows, always.
  * WHY not newSpans: readPastCodes writes one mark for a secret that codes cut, and leaves the codes. The rest of such a secret is a stretch of its own here, with no marks.
+ * `split` cuts `shown` at its marks.
  */
-function stretchesOf(text: string, shown: string): Span[] | undefined {
+function stretchesOf(text: string, shown: string, split: RegExp = MARK_SPLIT): Span[] | undefined {
   const spans: Span[] = []
   let marks: string[] = []
   let at = 0
   let budget = SEARCHES_IN_VAIN * text.length
-  const parts = shown.split(MARK_SPLIT).flatMap((part, i) => (i % 2 === 1 ? [{ part, isMark: true }] : part.split(CODE_SPLIT).filter(piece => piece !== "").map(piece => ({ part: piece, isMark: false }))))
+  const parts = shown.split(split).flatMap((part, i) => (i % 2 === 1 ? [{ part, isMark: true }] : part.split(CODE_SPLIT).filter(piece => piece !== "").map(piece => ({ part: piece, isMark: false }))))
   // WHY the latest places: a piece whose own place lost a character was found whole further on (`;;BEL ` of the next link), the pieces between had no place left, and all secrets of the string showed. No place behind the latest one is
   // taken, so the characters that follow always find theirs.
   const latest = latestPlaces(text, parts.map(({ part, isMark }) => (isMark ? "" : part)).join(""))
@@ -2193,6 +2199,177 @@ function hideBothStrings(doc: string, first: string, second: string, hits: Hits,
   return out + first.slice(last)
 }
 
+/** The string tokens of a JSON document and what stands between them but blanks and signs (numbers, true, false, null), as [start, end), in order. */
+function valueTokens(doc: string): Array<[number, number]> {
+  const tokens: Array<[number, number]> = []
+  let last = 0
+  const between = (end: number): void => {
+    for (const each of doc.slice(last, end).matchAll(/[^\s{}[\],:]+/g)) tokens.push([last + each.index, last + each.index + each[0].length])
+  }
+  for (const span of stringSpans(doc)) {
+    between(span[0])
+    tokens.push(span)
+    last = span[1]
+  }
+  between(doc.length)
+  return tokens
+}
+
+/**
+ * The JSON document `before` with everything hidden that `after`, a redaction of its raw text, hides, written so that the signs of the document stay: brackets, commas, colons, blanks, the quotes of its strings, true, false and null.
+ * A number of which a part is hidden becomes a mark in quotes, and an escape that is cut is hidden whole. undefined when `after` is no redaction of `before`.
+ * WHY nothing more can show: each other character written here stands in `after` too, outside its marks.
+ */
+function hideInDocument(before: string, after: string): string | undefined {
+  // WHY the marks that the text had count as hidden characters: see hideBoth.
+  const text = before.replace(MARKS, unusedCharacter(before + after))
+  const spans = stretchesOf(text, after, QUOTED_MARK_SPLIT)
+  if (spans === undefined) return undefined
+  const marks = spans.map(span => span.marks.map(each => (each.startsWith('"') ? each.slice(1, -1) : each)))
+  // The first place that a stretch hides gets its marks, each further one the last of them: a string that is hidden whole must not come back as an empty one.
+  const take = (i: number): string => {
+    const own = marks[i]!
+    marks[i] = own.slice(-1)
+    return own.join('')
+  }
+  const parts: string[] = []
+  let done = 0
+  let next = 0
+  for (const [start, end] of valueTokens(text)) {
+    while (next < spans.length && spans[next]!.end <= start) next++
+    const isString = text.charCodeAt(start) === 34
+    if (!isString && !/^-?\d/.test(text.slice(start, start + 2))) continue
+    const [first, last] = isString ? [start + 1, end - 1] : [start, end]
+    let number = ''
+    let isHidden = false
+    for (let i = next; i < spans.length && spans[i]!.start < last; i++) {
+      let [from, to] = [Math.max(first, spans[i]!.start), Math.min(last, spans[i]!.end)]
+      if (from >= to) continue
+      if (!isString) {
+        isHidden = true
+        number += take(i)
+        continue
+      }
+      from = Math.max(done, wholeLength(text, from))
+      const cut = wholeLength(text, to)
+      if (cut < to) to = text.charCodeAt(cut) === 92 ? cut + (text.charAt(cut + 1) === 'u' ? 6 : 2) : to + 1
+      parts.push(text.slice(done, from), take(i))
+      done = Math.max(from, to)
+    }
+    if (!isHidden) continue
+    parts.push(text.slice(done, start), JSON.stringify(number === '' ? mark('assignment') : number))
+    done = end
+  }
+  return parts.join('') + text.slice(done)
+}
+
+// A string that can hold a JSON document: isJsonDocument decides. One flat class: see mapJsonNumbers.
+const MAY_HOLD_DOCUMENT = /"[\\nrt\s]*[{[]/
+
+/** `after`, a redaction of the raw text of the JSON document `before`, as a JSON document again when it is none (hideInDocument), and the same for the documents in its strings; `after` itself when that is not possible. */
+function keepDocument(before: string, after: string, depth: number): string {
+  let out = after
+  if (!isJsonDocument(after)) {
+    const hidden = hideInDocument(before, after)
+    if (hidden === undefined || !isJsonDocument(hidden)) return after
+    out = hidden
+  }
+  if (depth >= JSON_NESTING_DEPTH || !MAY_HOLD_DOCUMENT.test(before)) return out
+  const [own, now] = [valueTokens(before), valueTokens(out)]
+  // A rule can take the end of one string and the start of the next, with what stands between them.
+  if (own.length !== now.length) return out
+  const parts: string[] = []
+  let done = 0
+  for (const [i, [start, end]] of own.entries()) {
+    const [from, to] = now[i]!
+    const [was, is] = [before.slice(start, end), out.slice(from, to)]
+    if (was === is || !MAY_HOLD_DOCUMENT.test(was) || !is.startsWith('"')) continue
+    const [inner, shown] = [JSON.parse(was) as string, JSON.parse(is) as string]
+    if (!isJsonDocument(inner)) continue
+    const kept = keepDocument(inner, shown, depth + 1)
+    if (kept === shown) continue
+    parts.push(out.slice(done, from), JSON.stringify(kept))
+    done = to
+  }
+  return parts.join('') + out.slice(done)
+}
+
+/** For each line of `before` the number of its line in `after`, a redaction of it, or -1 when a secret took the line end before or behind it; undefined when that cannot be told. */
+function linesIn(before: string, after: string): number[] | undefined {
+  const lines = before.split('\n')
+  const count = after.split('\n').length
+  // No mark holds a line end, so with as many lines as before none is hidden.
+  if (lines.length === count) return lines.map((_, i) => i)
+  const text = before.replace(MARKS, unusedCharacter(before + after))
+  const spans = stretchesOf(text, after, QUOTED_MARK_SPLIT)
+  if (spans === undefined) return undefined
+  const rows: number[] = []
+  let [at, row, next] = [0, 0, 0]
+  let isJoined = false
+  for (const line of text.split('\n')) {
+    at += line.length
+    while (next < spans.length && spans[next]!.end <= at) next++
+    const isHidden = next < spans.length && spans[next]!.start <= at
+    rows.push(isJoined || isHidden ? -1 : row)
+    if (!isHidden) row++
+    isJoined = isHidden
+    at++
+  }
+  return row === count ? rows : undefined
+}
+
+/**
+ * `after`, what a pass over the raw text `before` gave, with each JSON document of `before` that the pass broke written as a document again: the whole text, a line (a comma can follow), or the lines from one that starts with `{` or `[` to the next one
+ * that starts with `}` or `]` behind the same blanks. A document that still parses stays as the pass left it.
+ * WHY after the pass and not in the rules (TRDD-4W9L14BF): the rules read a quote more or less when one of them puts a sign back, and each repair inside them showed a secret. This one only reads what a finished pass hid.
+ * Exported for pipeline.ts, whose card pass can hide a number.
+ */
+export function keepDocuments(before: string, after: string): string {
+  if (after === before || !/[{[]/.test(before)) return after
+  if (isJsonDocument(before)) return keepDocument(before, after, 0)
+  const own = before.split('\n')
+  if (!own.some(line => /^\s*[{[]/.test(line))) return after
+  const rows = linesIn(before, after)
+  if (rows === undefined) return after
+  const now = after.split('\n')
+  /** The lines `first` to `last` when they are a document, `last` read up to `end`. */
+  const keep = (first: number, last: number, end: number): boolean => {
+    const row = rows[first]!
+    const tail = own[last]!.slice(end)
+    const [was, is] = [own.slice(first, last + 1).join('\n').slice(0, -tail.length || undefined), now.slice(row, row + last - first + 1).join('\n')]
+    if (!isJsonDocument(was) || !is.endsWith(tail)) return false
+    const kept = (keepDocument(was, is.slice(0, is.length - tail.length), 0) + tail).split('\n')
+    if (kept.length === last - first + 1) now.splice(row, kept.length, ...kept)
+    return true
+  }
+  let open: { line: number; blanks: string } | undefined
+  let isChanged = false
+  for (const [i, line] of own.entries()) {
+    const row = rows[i]!
+    if (row < 0) {
+      open = undefined
+      continue
+    }
+    const [, blanks, sign] = /^(\s*)(\S?)/.exec(line)!
+    const isOwn = now[row] !== line
+    if (sign === '{' || sign === '[') {
+      if (isOwn && keep(i, i, line.replace(/,?\s*$/, '').length)) {
+        isChanged = true
+        continue
+      }
+      if (open === undefined || blanks!.length <= open.blanks.length) {
+        open = { line: i, blanks: blanks! }
+        isChanged = false
+      }
+    }
+    isChanged ||= isOwn
+    if ((sign !== '}' && sign !== ']') || open?.blanks !== blanks) continue
+    if (isChanged) keep(open!.line, i, blanks!.length + 1)
+    open = undefined
+  }
+  return now.join('\n')
+}
+
 export function countOf(hits: Hits): number {
   return Object.values(hits).reduce((sum, n) => sum + n, 0)
 }
@@ -2240,11 +2417,13 @@ export function redactDeep(value: unknown): { value: unknown; hits: Hits } {
     const read = readPastCodes(header + node, done, found, readPiece).slice(header.length)
     const out = key === undefined || isItem === true || !JUDGED_NAME.test(key) ? read : redactMemberValue(key, read, done, found)
     if (countOf(done) === 0) return node
+    const kept = keepDocuments(node, out)
+    if (Object.is(kept, node) && !Object.is(out, node)) return node
     addHits(hits, done)
-    return out
+    return kept
   })
   // The second walk covers every string, also the ones that had no hit of their own.
-  const old = countOf(hits) === 0 ? first : mapStrings(first, node => hideKnown(node, found))
+  const old = countOf(hits) === 0 ? first : mapStrings(first, node => keepDocuments(node, hideKnown(node, found)))
   let isWider = false
   let i = 0
   const third = mapStrings(old, node => {
@@ -2343,7 +2522,10 @@ function redactMemberValue(key: string, value: string, hits: Hits, found: Map<st
 /** Walk 1 over `doc`: every string token goes through the rules on its own, a member value with its key first; a token that is itself a JSON document is walked the same way, then given the whole-document pass, for key and value context. */
 function redactTokens(doc: string, depth: number, hits: Hits, found: Map<string, string>): string {
   return mapStringTokens(doc, (decoded, key) => {
-    if (depth < JSON_NESTING_DEPTH && isJsonDocument(decoded)) return redactInto(redactTokens(decoded, depth + 1, hits, found), hits, found, true)
+    if (depth < JSON_NESTING_DEPTH && isJsonDocument(decoded)) {
+      const read = redactTokens(decoded, depth + 1, hits, found)
+      return keepDocuments(read, redactInto(read, hits, found, true))
+    }
     return redactString(decoded, key, hits, found)
   })
 }
@@ -2454,10 +2636,11 @@ export function redactJsonLine(line: string): { text: string; hits: Hits } {
   }
   const hits: Hits = {}
   const found = new Map<string, string>()
-  let out = redactTokens(line, 0, hits, found)
-  out = redactInto(parseable(out), hits, found, true)
+  const read = parseable(redactTokens(line, 0, hits, found))
+  let out = keepDocuments(read, redactInto(read, hits, found, true))
   // WHY past the terminal codes (TRDD-Z5T7IXAW): a code in a JSON line is written as a backslash-u escape, so only the decoded string holds the real ESC that cuts a copy.
   out = mapJsonStrings(parseable(out), 0, s => hideRestPastCodes(s, hits, found))
+  // WHY a raw reading that broke the line is left out and not repaired: behind an open private key it hides every string to the end of the line, the names of the members too.
   // WHY the raw line too, as it was, when it holds a code: a token rule takes the name behind a token and a code (`glpat-<token>\\\\e[m-password=<v>`), and in the raw line the name stands apart from the token.
   if (hasTerminalCode(line)) {
     const more: Hits = {}
@@ -2531,7 +2714,8 @@ function hideKnownDecoded(text: string, known: Known): string {
 function hideKnownText(text: string, known: Known): string {
   if (known.values.length === 0) return text
   // WHY the plain pass runs after the decoded one, not instead of it: the plain pass hides every copy, also one outside a string (a number); the decoded pass adds the copies behind an escape.
-  return hideKnownWith(hideKnownDecoded(text, known), known)
+  const read = hideKnownDecoded(text, known)
+  return keepDocuments(read, hideKnownWith(read, known))
 }
 
 /**
@@ -2587,11 +2771,13 @@ export function redactBlocks(content: readonly Block[]): { content: Block[]; hit
     const done: Hits = {}
     // Past the terminal codes, as redactDeep reads a string.
     const out = readPastCodes(text, done, found, readPiece)
+    const kept = keepDocuments(text, out)
+    if (Object.is(kept, text) && !Object.is(out, text)) return text
     addHits(hits, done)
-    return out
+    return kept
   })
   // Nothing propagates when nothing was recorded: skip the second walk, which would only copy every block again.
-  const old = found.size === 0 ? first : mapBlockTexts(first, text => hideKnown(text, found))
+  const old = found.size === 0 ? first : mapBlockTexts(first, text => keepDocuments(text, hideKnown(text, found)))
   let isWider = false
   let i = 0
   const third = mapBlockTexts(old, text => {
