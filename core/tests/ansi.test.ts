@@ -167,6 +167,14 @@ describe('redactAnsi: only the characters of a secret change', () => {
     untouched(drawn('kqkqkqkqkqkqkqkqkq'))
     masked(drawn, 'kqwtkqwtkqwtkqwtkq', 'assignment')
   })
+
+  test('a number between two strings of JSON is masked in its place, and nothing else', () => {
+    const number = j('8261', '9374', '052')
+    const list = `["${name}=",${number},"y"]`
+    expect(redactAnsi(`${sgr('32')}${list}${sgr('0')} done`).text).toBe(`${sgr('32')}["${name}=",${stars(11)},"y"]${sgr('0')} done`)
+    const both = redactAnsi(`{"${name}":"${value}","l":${list}} done`).text
+    expect([both.includes(value), both.includes(number), both.endsWith('"y"]} done')]).toEqual([false, false, true])
+  })
 })
 
 describe('hiddenRanges: where the markers were', () => {

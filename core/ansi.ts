@@ -176,6 +176,15 @@ export function hiddenRanges(before: string, after: string): Array<[number, numb
   return ranges
 }
 
+const QUOTED_MARK = new RegExp('"(' + MARK_BODY + ')"', 'g')
+/**
+ * hiddenRanges, and once more without the quotes around the markers when a place was not found. WHY: a number between two strings of JSON (`["password=",123...,"y"]`) becomes a marker in quotes that the text did not have, and all of the
+ * text was masked for it. A value in quotes is then masked with its quotes.
+ */
+function placesHidden(before: string, after: string): Array<[number, number]> | undefined {
+  return hiddenRanges(before, after) ?? hiddenRanges(before, after.replace(QUOTED_MARK, '$1'))
+}
+
 // Line breaks, tabs and box lines hold a layout together and are no part of a secret, so they are never masked.
 const LAYOUT = /^[\n\r\t─-▟]$/
 const NO_COLUMN = /^[\p{Mn}\p{Me}\u200b-\u200f\u2060\ufe00-\ufe0f]$/u
@@ -224,7 +233,7 @@ export function redactAnsi(text: string): { text: string; hits: Hits } {
   const hits: Hits = {}
   const scan = (reading: string, keep: (start: number, end: number) => (i: number) => boolean): void => {
     const done = redact(reading)
-    const ranges = hiddenRanges(reading, done.text)
+    const ranges = placesHidden(reading, done.text)
     if (ranges === undefined) {
       for (const [kind, n] of Object.entries(done.hits)) hits[kind] = Math.max(hits[kind] ?? 0, n)
       hidden.fill(1)
@@ -268,7 +277,7 @@ export function redactAnsi(text: string): { text: string; hits: Hits } {
   const extra = swallowedReading(text)
   if (extra !== undefined) {
     const done = redact(extra.reading)
-    const ranges = hiddenRanges(extra.reading, done.text)
+    const ranges = placesHidden(extra.reading, done.text)
     const index = new Map(at.map((place, i) => [place, i]))
     // As in scan(): a find with no known place masks everything and says so.
     if (ranges === undefined) hits['ansi-unlocated'] = 1

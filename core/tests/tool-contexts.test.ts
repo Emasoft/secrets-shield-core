@@ -54,6 +54,23 @@ describe("a password given to a command-line tool is hidden", () => {
 
   // Found by reading the reader (TRDD-JUCQD6QL): an option without a value took the word login for its value, and curl flags that were not listed ended the search for u.
   // In 0.5.0-rc1 to rc6 the marker of the inner value kept the pass for assignments from reading the outer one, and the first secret showed; v0.4.0 hid it.
+  test("a copy of a value that stands in a tool password behind a name is hidden", () => {
+    const value = j("7c1e9a4f2b8d", "6035ae17c94b")
+    for (const command of ["sshpass -p DB_PASSWORD=V -b session=V", "sshpass -p password=V --cookie session=V"]) {
+      const text = command.replaceAll("V", value)
+      for (const out of [redact(text).text, redactText(JSON.stringify({ c: text })).text]) expect([command, out.includes(value)]).toEqual([command, false])
+    }
+    // Numbers of a document are left to the other passes: the document stays whole, also inside a string of another one.
+    for (const number of [j("-12345678", ".12345678e5"), j("8261937", "4052664"), "2.5e-7", "1234"]) {
+      for (const shape of [`["sshpass -p DB_PASSWORD=",N,"y",{"lat":N}]`, `["sshpass -p DB_PASSWORD=",N,"y",N,"z"]`, `{"command":"sshpass -p DB_PASSWORD=N","lat":N}`]) {
+        const text = shape.replace(/\bN\b/g, number)
+        for (const [doc, inner] of [[text, false], [JSON.stringify([text]), true]] as const) for (const out of [redact(doc).text, redactText(doc).text]) {
+          const read = JSON.parse(out) as string[]
+          if (inner) expect(() => JSON.parse(read[0]!)).not.toThrow()
+        }
+      }
+    }
+  })
   test("an assignment or a flag whose value holds a URL query or a tool password is hidden whole", { timeoutMs: 60000 }, () => {
     const [one, two] = [j("Qz7Lm2KdXc9", "Rt4WbHn"), j("Hq2Lw7Ec4Ju", "9Fx3Pa6Dv")]
     const url = `https://h.example/x?token=${two}`
