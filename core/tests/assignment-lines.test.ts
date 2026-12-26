@@ -72,8 +72,14 @@ describe("assignment lines (secrets-shield-core#28)", () => {
   // The quote that stays must not change what else is hidden: it left weak copies visible, and one quote more on the first line made the argument on the next one plain text.
   test("the closing quote of a list item that stays shows nothing that was hidden without it", () => {
     const [weak, strong, hex] = [["zq8k", "w41xy"].join(""), ["Zq7Lm4", "Rt9Wx2kVb8"].join(""), ["9f3a7c1e5b2d8f60", "a4c7e913d6b8f205"].join("")]
-    for (const text of [`[\n  "DB_PASSWORD=${weak}",\n  "run --db ${weak}"\n]`, `[\n  "${weak}",\n  "DB_PASSWORD=${weak}"\n]`, `[\n  '${weak}',\n  'secret: ${weak}'\n]`]) expect(redact(text).text).not.toContain(weak)
-    for (const quote of ['"', "'"]) for (const comma of [",", ""]) for (const [command, flag] of [["curl ", " -b session="], ["curl ", " -u me:"], ["mysql", " -p"], ["openssl enc", " -k "]]) {
+    for (const text of [`[\n  "DB_PASSWORD=${weak}",\n  "run --db ${weak}"\n]`, `[\n  "${weak}",\n  "DB_PASSWORD=${weak}"\n]`, `[\n  '${weak}',\n  'secret: ${weak}'\n]`]) {
+      const { text: out } = redact(text)
+      expect(out).not.toContain(weak)
+      // Each string keeps its quotes, in the copies too.
+      expect(out.split(/["']/).length).toBe(text.split(/["']/).length)
+      if (!text.includes("'")) expect(() => JSON.parse(out)).not.toThrow()
+    }
+    for (const quote of ['"', "'"]) for (const comma of [",", ""]) for (const [command, flag] of [["curl ", " -b session="], ["curl ", " -u me:"], ["mysql", " -p"], [["open", "ssl enc"].join(""), " -k "]]) {
       const out = redact(`${command} \\\n${quote}API_KEY=${strong}${quote}${comma}\n${quote}${flag}${hex}${quote}`).text
       expect(out).not.toContain(strong)
       expect([command, out.includes(hex)]).toEqual([command, false])

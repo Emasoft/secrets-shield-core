@@ -758,6 +758,18 @@ function closingOuterQuote(lead: string, sep: string, value: string): string {
 /** The characters that stand for a double and for a single quote until the last pass is over. */
 type Covers = { double: string; single: string }
 
+/** The covers for `text`. WHY the quote itself when no character is free: a cover that the text holds would turn into a quote there. */
+function coversFor(text: string): Covers {
+  const [double, single] = ["\ue000", "\ue001"]
+  if (!text.includes(double) && !text.includes(single)) return { double, single }
+  const free = (quote: string, taken: string): string => {
+    const cover = unusedCharacter(taken)
+    return taken.includes(cover) ? quote : cover
+  }
+  const first = free("\x22", text)
+  return { double: first, single: free("\x27", text + first) }
+}
+
 /** `.env`, shell, YAML and TOML lines: `API_KEY=...`, `export TOKEN="..."`, `password: ...`. */
 function redactAssignments(text: string, hits: Hits, found: Map<string, string>, covers: Covers): string {
   let out = replaceAssignments(text, (match, lead, name, sep, quote, value, tail) => {
@@ -778,8 +790,8 @@ function redactAssignments(text: string, hits: Hits, found: Map<string, string>,
     const behind = quote === "" ? closingOuterQuote(lead, sep, value) : ""
     const secret = value.slice(isOpen ? opened.length : 0, value.length - behind.length)
     if (propagates(secret)) found.set(secret, "assignment")
-    // WHY with its quote when the value alone is too weak to be hunted for: so it was read before the quote stayed, and its copies in front of a quote were hidden.
-    else if (behind !== "" && propagates(secret + behind)) found.set(secret + behind, "assignment")
+    // WHY with its quote when the value alone is too weak to be hunted for: so it was read before the quote stayed, and its copies in front of a quote were hidden. The quote behind the kind tells hidePiece to write it again behind the mark, so that the document stays whole.
+    else if (behind !== "" && propagates(secret + behind)) found.set(secret + behind, `assignment${behind}`)
     const cover = behind === "" ? "" : Object.is(behind, "\x22") ? covers.double : covers.single
     return `${lead}${name}${sep}${quote}${isOpen ? opened : ""}${mark("assignment")}${cover}${quote}${tail}`
   })
@@ -1434,13 +1446,7 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>, isWalk
   // Right after the provider tokens, so every provider rule wins first and its own kind stays; before the URL passwords, which never see a session value.
   out = redactGitlabSessionWindows(out, hits, found)
   out = redactUrlPasswords(out, hits, found)
-  // WHY the quote itself when no character is free: a cover that the text holds would turn into a quote there.
-  const cover = (quote: string, taken: string): string => {
-    const free = unusedCharacter(taken)
-    return taken.includes(free) ? quote : free
-  }
-  const double = cover("\x22", out)
-  const covers = { double, single: cover("\x27", out + double) }
+  const covers = coversFor(out)
   out = redactAssignments(out, hits, found, covers)
   out = redactConnectionStrings(out, hits, found)
   // After the line, JSON and connection-string passes, so what they hid stays theirs and their context checks read the text as before (janitor#443).
@@ -1489,7 +1495,8 @@ const WRITTEN_ESCAPE = new RegExp(
  * hold every character, and read a long text again for each one it held. WHY U+FFFF when none is free: it stands for no character, and the callers may take it out there. Leaving the pass out would show a secret instead.
  */
 function unusedCharacter(text: string): string {
-  if (!text.includes("\ue000")) return "\ue000"
+  // WHY two are tried on their own: a scan of the whole text for each string of a line of JSON took a third more time.
+  for (const each of ["\ue000", "\ue001"]) if (!text.includes(each)) return each
   const isUsed = new Uint8Array(0x10000)
   for (let i = 0; i < text.length; i++) isUsed[text.charCodeAt(i)] = 1
   const free = isUsed.indexOf(0, 0xe000)
@@ -1592,7 +1599,7 @@ function knownForms(secret: string): Set<string> {
 }
 
 /** `found` prepared once for many texts: the values longest first with their forms, and the values with a copy in a piece of text, by their place in that order. */
-type Known = { values: Array<{ kind: string; forms: string[] }>; present: (piece: string) => number[] }
+type Known = { values: Array<{ kind: string; quote: string; forms: string[] }>; present: (piece: string) => number[] }
 
 // WHY the values with a copy in a piece are picked before the piece is cut (TRDD-CAZIKQVH): cutting every piece by every form of every value grew with pieces times values; measured
 // 2026-11-18, 2,000 JSON lines carrying 4,000 values took 12 s in the JSON-line walks, over the 10 s a hook may take, and a hook that times out after next() leaves the raw result. A form that is
@@ -1603,7 +1610,11 @@ type Known = { values: Array<{ kind: string; forms: string[] }>; present: (piece
 const INDEX_FROM = 256
 const KEY_MAX = 12
 function prepareKnown(found: Map<string, string>): Known {
-  const values = [...found].sort((a, b) => b[0].length - a[0].length).map(([secret, kind]) => ({ kind, forms: [...knownForms(secret)] }))
+  const values = [...found].sort((a, b) => b[0].length - a[0].length).map(([secret, kind]) => {
+    // A kind with a quote at its end (redactAssignments): the value was recorded with the quote that closes its string, and that quote goes back behind the mark.
+    const quote = /["']$/.exec(kind)?.[0] ?? ""
+    return { kind: kind.slice(0, kind.length - quote.length), quote, forms: [...knownForms(secret)] }
+  })
   const forms = values.flatMap((value, i) => value.forms.map(form => [i, form] as const))
   if (forms.length <= INDEX_FROM) {
     return { values, present: piece => values.flatMap((value, i) => (value.forms.some(form => piece.includes(form)) ? [i] : [])) }
@@ -1675,8 +1686,10 @@ function hideKnownWith(text: string, known: Known): string {
 function hidePiece(piece: string, values: Known['values']): string {
   if (values.length === 0) return piece
   let pieces: Array<{ piece: string; hidden: boolean; copy?: string }> = [{ piece, hidden: false }]
-  for (const { kind, forms } of values) {
+  for (const { kind, quote, forms } of values) {
     for (const variant of forms) {
+      // The quote as this form writes it, with a backslash or as `%22`.
+      const kept = quote === "" ? "" : (/(?:\\?["']|%22)$/.exec(variant)?.[0] ?? "")
       const next: typeof pieces = []
       for (const part of pieces) {
         const bits = part.hidden ? [part.piece] : part.piece.split(variant)
@@ -1686,7 +1699,7 @@ function hidePiece(piece: string, values: Known['values']): string {
         }
         bits.forEach((bit, i) => {
           if (i > 0) next.push({ piece: mark(kind), hidden: true, copy: variant })
-          next.push({ piece: bit, hidden: false })
+          next.push({ piece: i > 0 ? kept + bit : bit, hidden: false })
         })
       }
       pieces = next
