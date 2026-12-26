@@ -940,7 +940,7 @@ function lastBefore(intervals: ReadonlyArray<[number, number]>, at: number): [nu
 }
 
 /** An assignment that hideInline hides: where its name starts, and where its value stands. */
-type Assigned = { name: number; start: number; end: number; isNumber?: boolean }
+type Assigned = { name: number; start: number; end: number }
 
 /**
  * The spans of the strings of the JSON `doc`, in order, with those of the documents that its strings carry in the place of such a string, down to JSON_NESTING_DEPTH. `placeOf` gives the place of a character of `doc` in the line.
@@ -1071,10 +1071,10 @@ function hideInline(text: string, re: RegExp, hits: Hits, found: Map<string, str
     } else {
       // WHY: in `["password=",123...,"y"]` the quote that closes the string reads as the opening one of a value, and withinString drops what stands between two strings. v0.4.0 hid it with its commas and broke the line. WHY four characters: a PIN is the
       // shortest secret of digits, and a count (`["password:",[null,1],""]`) is none.
-      if (span === undefined && quote === '"' && hides(value)) {
+      // WHY not for redactToolContexts (`assigned`): it reads the raw text of a string too, where a marker in plain quotes broke the document inside.
+      if (span === undefined && assigned === undefined && quote === '"' && hides(value)) {
         for (const number of value.matchAll(/(?<=[:,[\s])-?\d[\d.eE+-]{3,}(?=[,\]}\s]|$)/g)) {
           const from = start + number.index
-          assigned?.push({ name: m.index, start: from, end: from + number[0].length, isNumber: true })
           hits.assignment = (hits.assignment ?? 0) + 1
           // In quotes, so that the line stays JSON.
           out += text.slice(last, from) + quote + mark('assignment') + quote
@@ -1134,7 +1134,7 @@ function cookiePairs(text: string, offset: number, spans: Array<[number, number]
 }
 
 /** `text` with each span (in order, not overlapping) replaced by the assignment mark. */
-function hideSpans(text: string, spans: Array<[number, number]>, hits: Hits, found: Map<string, string>, numbers?: ReadonlySet<number>): string {
+function hideSpans(text: string, spans: Array<[number, number]>, hits: Hits, found: Map<string, string>): string {
   let out = ''
   let last = 0
   for (const [start, end] of spans) {
@@ -1142,9 +1142,7 @@ function hideSpans(text: string, spans: Array<[number, number]>, hits: Hits, fou
     hits.assignment = (hits.assignment ?? 0) + 1
     // As hideInline: an identifier-shaped value is hidden but its copies are not hunted for.
     if (propagates(value) && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) found.set(value, 'assignment')
-    // A number between two strings of JSON: its marker is a string, so the line stays JSON.
-    const quote = numbers?.has(start) ? '"' : ''
-    out += text.slice(last, start) + quote + mark('assignment') + quote
+    out += text.slice(last, start) + mark('assignment')
     last = end
   }
   return out + text.slice(last)
@@ -1293,7 +1291,6 @@ function assignmentsIn(text: string): Assigned[] {
 function redactToolContexts(text: string, hits: Hits, found: Map<string, string>): string {
   const within = withinString(text, false, true)
   const spans: Array<[number, number]> = []
-  const numbers = new Set<number>()
   for (const value of toolValues(text)) {
     if (!toolContextHides(text, value)) continue
     const span = within(value.start, value.end)
@@ -1311,11 +1308,10 @@ function redactToolContexts(text: string, hits: Hits, found: Map<string, string>
       if (to === -1) to = text.length
       while (at < own.length && own[at]![0] < to) at++
       // Both lists are in order, so each is read once.
-      for (const { name, start, end, isNumber } of assignmentsIn(text.slice(from, to))) {
+      for (const { name, start, end } of assignmentsIn(text.slice(from, to))) {
         while (next < own.length && own[next]![1] <= from + name) next++
         if (next >= own.length || own[next]![0] >= from + end) continue
         spans.push([from + start, from + end])
-        if (isNumber) numbers.add(from + start)
         // WHY recorded on its own too: of `sshpass -p DB_PASSWORD=<v>` the whole argument is hidden and hunted for, and a copy of <v> without the name, which v0.4.0 hid, stayed visible.
         const value = text.slice(from + start, from + end)
         // WHY no number: a copy of one can be a number of a JSON document, and a bare marker in its place broke the line.
@@ -1323,7 +1319,7 @@ function redactToolContexts(text: string, hits: Hits, found: Map<string, string>
       }
     }
   }
-  return hideSpans(text, mergeSpans(spans), hits, found, numbers)
+  return hideSpans(text, mergeSpans(spans), hits, found)
 }
 
 // A call that names a secret in its first string argument and passes the value as the second one: `vi.stubEnv("API_KEY", "...")`, `monkeypatch.setenv(...)`,
