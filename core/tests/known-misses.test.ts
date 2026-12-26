@@ -912,3 +912,16 @@ describe("known miss: a long token with no name", () => {
     }
   })
 })
+
+describe("known miss: copies that v0.4.0 found by a sign beside them", () => {
+  test("KNOWN MISS copies-hunted-with-their-signs: the copy of a long number and of a letters-only value beside a stray quote stays visible, the first one is hidden", () => {
+    const number = fake(j("8261937", "4052664", "183"))
+    const list = redact('[["NAME=",NUMBER,"y"],[1,NUMBER,2]]'.replace("NAME", ["pass", "word"].join("")).replaceAll("NUMBER", number)).text
+    check("the number is hidden once", list.split(number).length === 2)
+    const letters = fake(j("GhTrWqPl", "MzNbVkXsJd"))
+    const command = ["docker login -p\\", `${["API", "KEY"].join("_")}=LETTERS'`, "LETTERS'"].join("\n").replaceAll("LETTERS", letters)
+    const line = JSON.parse(redactText(JSON.stringify({ a: command })).text) as { a: string }
+    check("the letters are hidden once", line.a.split(letters).length === 2)
+    check("plain text hides both", !redact(command).text.includes(letters))
+  })
+})

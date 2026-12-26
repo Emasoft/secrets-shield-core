@@ -658,6 +658,14 @@ Hidden instead: The same with a space before the name.
 Card: TRDD-3NELS1QH
 Test: KNOWN MISS quoted-value-behind-a-glued-name: Bearer <w>-token="<v>" leaves <v> visible, with a space before the name it is hidden
 
+## copies-hunted-with-their-signs
+
+Reason: (c) a bound kept for a reason named in the entry: a copy is hunted for only when the value alone is strong enough (prop-refused-shapes). v0.4.0 sometimes took a sign beside a value for a part of it, which made a weak value strong by chance, and it broke the JSON of the copy.
+Shape: Two forms that v0.4.0 hid. (1) A number of 14 digits or more behind a string that ends in the name of a secret (["password=",<n>,"y"]) is hidden, and a second <n> elsewhere stays visible; v0.4.0 hunted for it with its commas. (2) Through redactText on a line of JSON, a value of letters only with a stray quote behind it, in a tool password on a continued line (docker login -p, a backslash and a line end, API_KEY=<v>'), is hidden, and a second <v>' stays visible.
+Hidden instead: The first one in both forms, and the copies of a value with a letter and a digit and 10 characters or more. redact hides the copy of the second form in plain text.
+Card: TRDD-4W9L14BF
+Test: KNOWN MISS copies-hunted-with-their-signs: the copy of a long number and of a letters-only value beside a stray quote stays visible, the first one is hidden
+
 ## short-unquoted-braille
 
 Reason: (c) a bound kept for a reason named in the entry: the last rule of looksSecret in core/patterns.ts hides an unquoted value with no digit only from 16 characters, and braille holds no digit; the owner answer of 2026-12-19 on secrets-shield-core#16 opened this case as its own design card, and no code is written until the owner approves its design.
