@@ -88,11 +88,14 @@ describe("a password given to a command-line tool is hidden", () => {
       const out = redact(`sshpass -p ${NAME}=${text} h\n${row}`.replaceAll("V", value)).text
       expect([text, out.split("\n")[1]]).toEqual([text, row.replace("V", "[JANITOR-REDACTED:assignment]")])
     }
-    // Lists of numbers and the words of JSON are no text to hunt for.
-    const [one, two] = [j("4718", "2093"), j("6052", "8841")]
-    for (const [text, row] of [[`"${one},${two}"`, `{"l":[${one},${two}]}`], [`"${one}, ${two}"`, `[${one}, ${two}]`], [`'null,true,${one}'`, `[null,true,${one}]`], [`e+${one}`, `{"l":1e+${one}}`]] as const) {
-      expect(redact(`sshpass -p ${NAME}=${text} h\n${row}`).text.split("\n")[1]).toBe(row)
+    // Hidden in v0.4.0, so hidden here: the copy of a value that is too weak without the quote behind it, and of a list of numbers.
+    const list = [j("4718", "2093"), j("6052", "8841")].join(",")
+    for (const [text, copy] of [[`'${j("k7W2q", "9Z4b")}"'`, `${j("k7W2q", "9Z4b")}"`], [`'${j("GhTrWqPl", "MzNbVkXs")}"'`, `${j("GhTrWqPl", "MzNbVkXs")}"`], [`"${list}"`, list]] as const) {
+      expect([copy.length, redact(`sshpass -p ${NAME}=${text} h\nsee ${copy} end`).text.split("\n")[1]]).toEqual([copy.length, "see [JANITOR-REDACTED:assignment] end"])
     }
+    // Numbers that are left when a code is cut off are not hunted for: the document with the same numbers stays whole.
+    const row = `{"l":[${list}]}`
+    expect(redact(`sshpass -p "${NAME}=${list}\x1b[0m" h\n${row}`).text.split("\n")[1]).toBe(row)
     // A terminal code behind the value is no part of it.
     for (const code of ["\x1b[0m", "\x1b[K", "\x1b(B"]) {
       const line = JSON.stringify({ c: `sshpass -p "${NAME}=${value}${code}" h`, o: `use ${value} end` })

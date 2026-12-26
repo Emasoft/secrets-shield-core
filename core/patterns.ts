@@ -1319,17 +1319,23 @@ function redactToolContexts(text: string, hits: Hits, found: Map<string, string>
   if (spans.length > 0) {
     const own = mergeSpans([...spans])
     // WHY recorded on its own too: of `sshpass -p DB_PASSWORD=<v>` the whole argument is hidden and hunted for, and a copy of <v> without the name, which v0.4.0 hid, stayed visible.
-    const record = (raw: string): void => {
-      const value = bareValue(raw)
-      // WHY no numbers: a copy of one can be a number of a JSON document, and a bare marker in its place broke the line. The same holds for a list of them and for the words of JSON.
-      if (propagates(value) && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(value) && !/^[\d.eE+\s,:[\]{}-]*$/.test(value.replace(/true|false|null/g, ''))) found.set(value, 'assignment')
+    // WHY no number: a copy of one can be a number of a JSON document, and a bare marker in its place broke the line. WHY a list of them is hunted for all the same: v0.4.0 hid its copies.
+    const isHunted = (value: string): boolean => propagates(value) && !/^(?:[A-Za-z_][A-Za-z0-9_]*|-?\d[\d.eE+-]*)$/.test(value)
+    /** `isCut`: something stood in the value that is no longer in `raw`. */
+    const record = (raw: string, isCut: boolean): void => {
+      const bare = bareValue(raw)
+      // WHY the value with its signs when it is too weak without them (nine characters and a stray quote): v0.4.0 hid the copy that has the same sign. WHY not with a backslash: its copy takes one from a document, and v0.4.0 did not hide it.
+      // WHY not when nothing but numbers is left without them: such a text stands in many documents, and v0.4.0 did not hunt for it there.
+      const isNumbers = (isCut || !Object.is(bare, raw)) && /^[\d.eE+\s,:[\]{}-]*$/.test(bare)
+      if (isHunted(bare) && !isNumbers) found.set(bare, 'assignment')
+      else if (!isCut && isHunted(raw) && !/[\\\x1b]/.test(raw)) found.set(raw, 'assignment')
     }
     // WHY an argument with a terminal code is read without it as well: with the code its value is not judged to be a secret, and the reading of the whole text without codes records nothing.
     for (const [start, end] of own) {
       const argument = text.slice(start, end)
       if (!argument.includes("\x1b") && !hasTerminalCode(argument)) continue
       const clean = stripTerminalCodes(argument).clean.replaceAll("\x1b", "")
-      for (const each of assignmentsIn(clean)) record(clean.slice(each.start, each.end))
+      for (const each of assignmentsIn(clean)) record(clean.slice(each.start, each.end), true)
     }
     let next = 0
     // Only the lines that hold such a value are read: no pattern here takes a line end, and reading the whole text again for one value doubled the time of a source file.
@@ -1343,7 +1349,7 @@ function redactToolContexts(text: string, hits: Hits, found: Map<string, string>
         while (next < own.length && own[next]![1] <= from + name) next++
         if (next >= own.length || own[next]![0] >= from + end) continue
         spans.push([from + start, from + end])
-        record(text.slice(from + start, from + end))
+        record(text.slice(from + start, from + end), false)
       }
     }
   }
