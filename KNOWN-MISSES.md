@@ -669,8 +669,8 @@ Test: KNOWN MISS copies-hunted-with-their-signs: the copy of a long number and o
 ## password-behind-a-broken-off-link
 
 Reason: (c) a bound kept for a reason named in the entry: a written link ends at ESC and a backslash, and in a line of JSON the backslash of the next escape is taken for that end when a terminal code breaks the link off. The line is then no JSON, so redactText does not read its decoded strings. Three other forms of the pattern were tried for 0.5.0, and each showed a secret that this one hides.
-Shape: Through redactText on a line of JSON: the password of a URL, or a token, that a link code cuts which another terminal code breaks off itself (https://u:<part>, ESC ] 8, a colour code, ;;http://h ESC and a backslash, <rest>@h). The line comes back broken, and <rest> can stay visible. v0.4.0 hides the text that was found; it shows other texts of this form too. One of 20,000 random texts of two secrets cut by such codes.
-Hidden instead: The same with a whole link, and most texts with a link that is broken off, whose first part a rule knows.
+Shape: Through redactText on a line of JSON: the password of a URL, or a token, that a link code cuts which another terminal code breaks off itself (https://u:<part>, ESC ] 8, a colour code, ;;http://h ESC and a backslash, <rest>@h). The line comes back broken, and <rest> can stay visible. A password behind such a link usually stays visible in every version, also through redactJsonLine. v0.4.0 did better in one of 20,000 random texts of two secrets cut by such codes.
+Hidden instead: The same with a whole link in a URL whose scheme starts a word (https://).
 Card: TRDD-4W9L14BF
 Test: none; found by a random comparison with v0.4.0.
 

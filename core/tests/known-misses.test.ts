@@ -918,6 +918,12 @@ describe("known miss: copies that v0.4.0 found by a sign beside them", () => {
     const number = fake(j("8261937", "4052664", "183"))
     const list = redact('[["NAME=",NUMBER,"y"],[1,NUMBER,2]]'.replace("NAME", ["pass", "word"].join("")).replaceAll("NUMBER", number)).text
     check("the number is hidden once", list.split(number).length === 2)
+    const both = redact('["curl -u me:",NUMBER,"NAME=",NUMBER,"y"]'.replace("NAME", ["tok", "en"].join("")).replaceAll("NUMBER", number)).text
+    check("only the number behind the name is hidden", both.split(number).length === 2)
+    const tool = redact('["sshpass -p NAME=",NUMBER,"y"]'.replace("NAME", ["pass", "word"].join("")).replace("NUMBER", number)).text
+    check("a number behind a tool password stays", tool.includes(number))
+    const small = '["NAME=",404,"y"]'.replace("NAME", ["pass", "word"].join(""))
+    check("a small number stays", redact(small).text === small)
     const letters = fake(j("GhTrWqPl", "MzNbVkXsJd"))
     const command = ["docker login -p\\", `${["API", "KEY"].join("_")}=LETTERS'`, "LETTERS'"].join("\n").replaceAll("LETTERS", letters)
     const line = JSON.parse(redactText(JSON.stringify({ a: command })).text) as { a: string }
