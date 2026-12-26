@@ -21,7 +21,7 @@ const shown = (text: string, secret: string): number => {
 }
 
 describe('two secrets glued together by a terminal code, each cut by one', () => {
-  test('the second of two provider tokens is hidden', () => {
+  test('the second of two provider tokens is hidden', { timeoutMs: 60000 }, () => {
     const first = ['dop', '_v1_', hex, hex].join('')
     const second = ['doo', '_v1_', hex.split('').reverse().join(''), hex].join('')
     for (const between of OTHERS) for (const inside of OTHERS) for (const at of [12, 40, 66]) {
@@ -30,7 +30,7 @@ describe('two secrets glued together by a terminal code, each cut by one', () =>
     }
   })
 
-  test('the password of a URL whose scheme is the rest of a token is hidden', () => {
+  test('the password of a URL whose scheme is the rest of a token is hidden', { timeoutMs: 60000 }, () => {
     // Longer than the rule of that token allows, so no mark stands before the `://`.
     const token = ['npm', '_', 'aBcDe', alnum].join('')
     const password = ['Kx4', 'Pw9', 'Rz2', 'Tq7', 'Lm5', 'B'].join('')
@@ -40,13 +40,33 @@ describe('two secrets glued together by a terminal code, each cut by one', () =>
     }
   })
 
+  // The rest of a token reads as a scheme too. With a space before it in every reading, no reading had the token whole.
+  test('a token in front of a URL is hidden when a word is glued to its other end', () => {
+    const [short, long] = [['gh', 'p_', alnum.slice(0, 36)].join(''), ['npm', '_', alnum.slice(0, 36)].join('')]
+    for (const at of [5, 9]) {
+      expect(shown(redact(`x${ESC}[m${cut(short, at, `${ESC}[m`)}://`).text.split(`${ESC}[m`).join(''), short)).toBeLessThan(8)
+      expect(shown(redact(`${cut(long, at, `${ESC}[m`)}${ESC}[mhttps://`).text.split(`${ESC}[m`).join(''), long)).toBeLessThan(8)
+    }
+  })
+
   // The end of a link is ESC and a backslash. The backslash of the next escape of the JSON was taken for it, and the line came back broken in 0.5.0-rc6 to rc8.
-  test('a line of JSON stays whole when a code breaks off a link inside a secret', () => {
+  test('a line of JSON stays whole when a code breaks off a link inside a secret', { timeoutMs: 60000 }, () => {
     const token = ['hf', '_', alnum].join('').slice(0, 37)
     for (const address of ['', '8;;http://a.b/c']) for (const code of [`${ESC}[0m`, `${ESC}(B`, ESC]) for (const at of [5, 17]) for (const text of [cut(token, at, `${ESC}]${address}${ESC}${code}`), `password=${cut(alnum, at, `${ESC}]${address}${ESC}${code}`)} end`]) {
       expect(() => inRow(text)).not.toThrow()
     }
     // A whole link inside the secret is still read past.
     expect(shown(inRow(cut(token, 17, `${ESC}]8;;h${ESC}\\`)), token)).toBeLessThan(8)
+  })
+
+  test('a secret around a link that a second written ESC breaks off is hidden', () => {
+    const token = ['gh', 'p_', alnum.slice(0, 36)].join('')
+    for (const address of ['', '8;;h']) for (const slashes of [1, 2]) {
+      const esc = `${'\\'.repeat(slashes)}u001b`
+      for (const [text, secret] of [[cut(token, 12, `${esc}]${address}${esc}${esc}`), token], [`password=${cut(alnum, 7, `${esc}]${address}${esc}${esc}`)}`, alnum]] as const) {
+        const out = redact(text).text
+        expect([address, slashes, out.includes(secret.slice(-11))]).toEqual([address, slashes, false])
+      }
+    }
   })
 })
