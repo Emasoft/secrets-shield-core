@@ -238,6 +238,8 @@ describe('what keeps the row', () => {
         reader.close()
       }
       expect(read('a.env')).toBe(`id=${FALSE_POSITIVE}\n`)
+      // The log still holds the page with the value: the second delete is needed.
+      expect(readFileSync(join(process.env[VAULT_DIR_ENV]!, 'vault.db-wal')).includes(FALSE_POSITIVE) || readFileSync(join(process.env[VAULT_DIR_ENV]!, 'vault.db')).includes(FALSE_POSITIVE)).toBe(true)
       const again = await run(join(import.meta.dir, '..', 'vault.ts'), ['delete', id])
       expect({ code: again.code, out: again.out, err: again.err }).toEqual({ code: 1, out: 'not found\n', err: '' })
       // The row went with the first delete. The second one empties the log, which still held the page with the value.
