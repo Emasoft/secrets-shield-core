@@ -650,6 +650,22 @@ Hidden instead: The first one in both forms, and the copies of a value with a le
 Card: TRDD-4W9L14BF
 Test: KNOWN MISS copies-hunted-with-their-signs: the copy of a long number and of a letters-only value beside a stray quote stays visible, the first one is hidden
 
+## rest-behind-a-copy
+
+Reason: (c) a bound kept for a reason named in the entry: the raw line is read first and hides the copy, and a value that holds a marker is not judged again in the decoded string, because a text that was redacted before must come back unchanged.
+Shape: Through redactText, redactDeep and redactBlocks on a line of JSON: a value <v> in a tool password behind a name (sshpass -p DB_PASSWORD=<v>), and in another string of the line a longer secret in written quotes, or behind a written line end, that starts or ends with <v> (TOKEN="[JANITOR-REDACTED:assignment]"): <v> is hidden twice, and <rest> stays visible, as in v0.4.0. v0.5.0-rc8 hid <rest> and showed the copies of <v> that stand alone. With mysql -pDB_PASSWORD=<v> and a DB_PASSWORD=<v><rest> behind a written tab, <rest> stays visible too, which v0.4.0 hid.
+Hidden instead: The whole second value when it does not hold <v>, and both through redactJsonLine in the first form.
+Card: TRDD-4W9L14BF
+Test: KNOWN MISS rest-behind-a-copy: the rest of a longer secret that starts with a value hidden before stays visible in a JSON line, without the first value it is hidden
+
+## value-in-front-of-an-escaped-quote
+
+Reason: (c) a bound kept for a reason named in the entry: a JSON pair is read up to the quote that closes its string, and a value with text behind an escaped quote is not judged as one password, because such a string is mostly a sentence or a cut document.
+Shape: "token":"<v>\" more text" on a line of JSON, and the cut form "token":"<v>\"} whose string never closes: <v> stays visible, in v0.4.0 too. With a written terminal code between <v> and the escaped quote ("token":"<v>\\e[m\" more text") v0.4.0 hid <v> through redact and redactText, because it did not know the code and took its first letter for the end of the value.
+Hidden instead: The same with both quotes escaped (\"token\":\"<v>\\e[m\"), and with a second escaped quote and nothing behind it.
+Card: TRDD-4W9L14BF
+Test: KNOWN MISS value-in-front-of-an-escaped-quote: a value with text behind an escaped quote stays visible with and without a written code, with both quotes escaped it is hidden
+
 ## password-behind-a-broken-off-link
 
 Reason: (c) a bound kept for a reason named in the entry: a written link ends at ESC and a backslash, and in a line of JSON the backslash of the next escape is taken for that end when a terminal code breaks the link off. The line is then no JSON, so redactText does not read its decoded strings. Three other forms of the pattern were tried for 0.5.0, and each showed a secret that this one hides.

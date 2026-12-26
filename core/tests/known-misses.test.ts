@@ -915,3 +915,27 @@ describe("known miss: copies that v0.4.0 found by a sign beside them", () => {
     check("plain text hides both", !redact(command).text.includes(letters))
   })
 })
+
+describe("known miss: a longer secret that starts with a value hidden before", () => {
+  test("KNOWN MISS rest-behind-a-copy: the rest of a longer secret that starts with a value hidden before stays visible in a JSON line, without the first value it is hidden", () => {
+    const [value, rest] = [fake(j("7c1e9a4f2b8d", "6035ae17c94b")), fake(j("k7w2q9", "z4bXm3Vd"))]
+    const command = `sshpass -p ${["DB_PASS", "WORD"].join("")}=${value} ssh h`
+    const second = `run; ${["TOK", "EN"].join("")}="${value}${rest}"`
+    const both = redactText(JSON.stringify({ a: command, b: second })).text
+    check("the copy is hidden", !both.includes(value))
+    check("the rest is visible", both.includes(rest))
+    check("without the command the rest is hidden", !redactText(JSON.stringify({ a: "ssh h", b: second })).text.includes(rest))
+    check("redactJsonLine hides the rest", !redactJsonLine(JSON.stringify({ a: command, b: second })).text.includes(rest))
+  })
+})
+
+describe("known miss: a value in front of an escaped quote", () => {
+  test("KNOWN MISS value-in-front-of-an-escaped-quote: a value with text behind an escaped quote stays visible with and without a written code, with both quotes escaped it is hidden", () => {
+    const value = fake(j("Hn5bV3kT8yF6", "Qm4Xv9Tz2Lp7"))
+    const name = ["tok", "en"].join("")
+    for (const code of ["", "\\\\e[m"]) {
+      for (const text of [`{"${name}":"${value}${code}\\" more text","b":1}`, `{"${name}":"${value}${code}\\"}`]) check("the value is visible", redact(text).text.includes(value))
+      check("with both quotes escaped it is hidden", !redact(`{\\"${name}\\":\\"${value}${code}\\"}`).text.includes(value))
+    }
+  })
+})

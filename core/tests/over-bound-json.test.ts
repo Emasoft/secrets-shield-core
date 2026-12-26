@@ -123,3 +123,24 @@ describe('a value over the bound ends where the regex value ends', () => {
     expect(r.text === j('{"api_key": "', M, '\n{"token": "', M, '"}')).toBe(true)
   })
 })
+
+describe('a run of backslashes over the bound', () => {
+  test('takes linear time under a name that is no secret, and comes back as it is', { timeoutMs: 120000 }, () => {
+    const cpu = (pairs: number): number => {
+      const text = j('{"note":"', '\\\\'.repeat(pairs), '"}')
+      const from = process.cpuUsage()
+      expect(redact(text).text === text).toBe(true)
+      const { user, system } = process.cpuUsage(from)
+      return (user + system) / 1000
+    }
+    cpu(1000)
+    // Half a minute before; below the bound it was linear all along.
+    expect(cpu(BOUND + 8000)).toBeLessThan(3000)
+  })
+  test('a value cut behind one backslash or inside a pair is hidden up to its end', () => {
+    for (const tail of ['', '\\', '\\\\', '\\\\\\']) {
+      const value = j(fake(), tail)
+      expect([tail, redact(j('{"api_key":"', value)).text]).toEqual([tail, j('{"api_key":"', M, tail.length % 2 === 1 ? '\\' : '')])
+    }
+  })
+})

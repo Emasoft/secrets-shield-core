@@ -554,8 +554,10 @@ function redactGitlabSessionWindows(text: string, hits: Hits, found: Map<string,
 // milliseconds. An escaped value holds no backslash, because there the closing `\"` would read as an escape;
 // a secret with an escape sequence inside escaped JSON is a known miss. A plain value is the unrolled form of
 // "any character but a quote, or an escape pair", which repeats per escape pair, not per character.
+// WHY only one backslash at the end of a cut value: the value takes them in pairs, so at most one is left. With `\\*` the engine read a run of more than JSON_ESCAPE_BOUND pairs again to its end from every pair it gave back:
+// 49,153 pairs took half a minute under a name that is no secret (redactOverBoundJson takes such a value under a secret name).
 const jsonPair = (escapes: string, value: string): RegExp =>
-  new RegExp(String.raw`(${escapes})"([A-Za-z0-9_.-]+)\1"(\s*:\s*)\1"(${value})(\1"|\\*$)`, 'gm')
+  new RegExp(String.raw`(${escapes})"([A-Za-z0-9_.-]+)\1"(\s*:\s*)\1"(${value})(\1"|\\?$)`, 'gm')
 // The two passes are independent: each is its own replace over the whole text, and a pair that is not secret is
 // returned unchanged, so the escaped pass still sees the pairs inside `"args": "{\"token\":...}"` whichever runs
 // first. The order does not decide what is hidden. Escaped pairs run first only to refine the count when the outer
@@ -785,7 +787,7 @@ function redactAssignments(text: string, hits: Hits, found: Map<string, string>)
     return hidden === match ? match : hidden.slice(esc.length)
   }
   // WHY three statements and not a loop over the two patterns: the over-bound pass must run between them, and BEFORE JSON_PLAIN. With its
-  // `{0,JSON_ESCAPE_BOUND}` and the `\\*$` end alternative, JSON_PLAIN claims a PREFIX of an over-bound value when the rest of its line is only
+  // `{0,JSON_ESCAPE_BOUND}` and the `\\?$` end alternative, JSON_PLAIN claims a PREFIX of an over-bound value when the rest of its line is only
   // backslashes (more than the bound of `\\` pairs, cut off at the end of the line): it hides the prefix and leaves the backslashes visible. The pass
   // hides the whole value first, so JSON_PLAIN never sees it (TRDD-AGOEWF2E).
   out = replacePairs(out, JSON_ESCAPED, hideEscapedPair)
@@ -1299,6 +1301,22 @@ function assignmentsIn(text: string): Assigned[] {
   return assigned.sort((a, b) => a.name - b.name)
 }
 
+/**
+ * `value` without terminal codes, and without the quotes, backslashes and escape bytes at its ends and what stands outside them (`<v>\`, `<v>"}`): the text of which a copy is hunted for.
+ * WHY: in `-p \"NAME='<v>'\"` a sign of the command stands in the value. Hunted for with it, a copy in a document took a backslash or a quote of the document with it, and the document was broken.
+ */
+function bareValue(value: string): string {
+  const { clean } = stripTerminalCodes(value)
+  // The escape byte too: a value without quotes ends at the `[` or `(` of a terminal code, and only the first byte of the code is in it.
+  const isSign = (at: number): boolean => '"\'`\\\x1b'.includes(clean.charAt(at))
+  const isOutside = (at: number): boolean => isSign(at) || '[]{}(),;: '.includes(clean.charAt(at))
+  let [start, end] = [0, clean.length]
+  // Signs without a quote or a backslash between them and the value stay: they can be a part of it.
+  for (let at = 0; at < end && isOutside(at); at++) if (isSign(at)) start = at + 1
+  for (let at = end - 1; at >= start && isOutside(at); at--) if (isSign(at)) end = at
+  return clean.slice(start, end)
+}
+
 /** The passwords given to command-line tools, in netrc entries, to `config set` and in URL queries (TRDD-ZY42VOQ1, secrets-shield-core#7). */
 function redactToolContexts(text: string, hits: Hits, found: Map<string, string>): string {
   const within = withinString(text, false, true)
@@ -1312,6 +1330,19 @@ function redactToolContexts(text: string, hits: Hits, found: Map<string, string>
   // second one of `machine h password <v>;password: <w>`.
   if (spans.length > 0) {
     const own = mergeSpans([...spans])
+    // WHY recorded on its own too: of `sshpass -p DB_PASSWORD=<v>` the whole argument is hidden and hunted for, and a copy of <v> without the name, which v0.4.0 hid, stayed visible.
+    const record = (raw: string): void => {
+      const value = bareValue(raw)
+      // WHY no numbers: a copy of one can be a number of a JSON document, and a bare marker in its place broke the line. The same holds for a list of them and for the words of JSON.
+      if (propagates(value) && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(value) && !/^[\d.eE+\s,:[\]{}-]*$/.test(value.replace(/true|false|null/g, ''))) found.set(value, 'assignment')
+    }
+    // WHY an argument with a terminal code is read without it as well: with the code its value is not judged to be a secret, and the reading of the whole text without codes records nothing.
+    for (const [start, end] of own) {
+      const argument = text.slice(start, end)
+      if (!argument.includes("\x1b") && !hasTerminalCode(argument)) continue
+      const clean = stripTerminalCodes(argument).clean.replaceAll("\x1b", "")
+      for (const each of assignmentsIn(clean)) record(clean.slice(each.start, each.end))
+    }
     let next = 0
     // Only the lines that hold such a value are read: no pattern here takes a line end, and reading the whole text again for one value doubled the time of a source file.
     for (let at = 0; at < own.length; ) {
@@ -1324,10 +1355,7 @@ function redactToolContexts(text: string, hits: Hits, found: Map<string, string>
         while (next < own.length && own[next]![1] <= from + name) next++
         if (next >= own.length || own[next]![0] >= from + end) continue
         spans.push([from + start, from + end])
-        // WHY recorded on its own too: of `sshpass -p DB_PASSWORD=<v>` the whole argument is hidden and hunted for, and a copy of <v> without the name, which v0.4.0 hid, stayed visible.
-        const value = text.slice(from + start, from + end)
-        // WHY no number: a copy of one can be a number of a JSON document, and a bare marker in its place broke the line.
-        if (propagates(value) && !/^(?:[A-Za-z_][A-Za-z0-9_]*|-?\d[\d.eE+-]*)$/.test(value)) found.set(value, 'assignment')
+        record(text.slice(from + start, from + end))
       }
     }
   }
