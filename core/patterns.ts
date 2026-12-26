@@ -1328,8 +1328,9 @@ function bareValue(value: string): string {
  */
 function passOn(values: Map<string, string>, found: Map<string, string>): void {
   for (const [value, kind] of values) {
+    if (found.has(value)) continue
     const bare = bareValue(value)
-    if (found.has(value) || ONLY_NUMBERS.test(bare)) continue
+    if (ONLY_NUMBERS.test(bare)) continue
     // Nothing but codes gone: the value as it stands.
     if (Object.is(bare, stripTerminalCodes(value).clean)) found.set(value, kind)
     else if (propagates(bare) && !/["'`]/.test(bare)) found.set(bare, kind)
@@ -1627,8 +1628,12 @@ function knownForms(secret: string): Set<string> {
   return forms
 }
 
-/** `found` prepared once for many texts: the values longest first with their forms, and the values with a copy in a piece of text, by their place in that order. */
-type Known = { values: Array<{ kind: string; forms: string[] }>; present: (piece: string) => number[] }
+/** One form of the hidden value `secret`: `order` is the place of the value among those found, `nth` the one of the form among the forms of the value. */
+type Form = { form: string; secret: string; order: number; nth: number }
+/** The order in which copies are hidden: the longest value first, so that a value that contains another is hidden whole, then as they were found. */
+const inOrder = (a: Form, b: Form): number => b.secret.length - a.secret.length || a.order - b.order || a.nth - b.nth
+/** The values of `found`, prepared once for many texts. `count` of them are read; `forms` are in order while there are few; past INDEX_FROM they stand in `index` by their first `key` characters, their length and their text. */
+type Known = { found: Map<string, string>; count: number; forms: Form[]; index: Map<string, Map<number, Map<string, Form>>> | undefined; key: number }
 
 // WHY the values with a copy in a piece are picked before the piece is cut (TRDD-CAZIKQVH): cutting every piece by every form of every value grew with pieces times values; measured
 // 2026-11-18, 2,000 JSON lines carrying 4,000 values took 12 s in the JSON-line walks, over the 10 s a hook may take, and a hook that times out after next() leaves the raw result. A form that is
@@ -1638,43 +1643,78 @@ type Known = { values: Array<{ kind: string; forms: string[] }>; present: (piece
 // was faster than the index, which reads every position of the text in JavaScript; from 256 forms on the index was faster in both.
 const INDEX_FROM = 256
 const KEY_MAX = 12
-function prepareKnown(found: Map<string, string>): Known {
-  const values = [...found].sort((a, b) => b[0].length - a[0].length).map(([secret, kind]) => ({ kind, forms: [...knownForms(secret)] }))
-  const forms = values.flatMap((value, i) => value.forms.map(form => [i, form] as const))
-  if (forms.length <= INDEX_FROM) {
-    return { values, present: piece => values.flatMap((value, i) => (value.forms.some(form => piece.includes(form)) ? [i] : [])) }
+/**
+ * `found` prepared. WHY the prepared values grow with the map: a walk calls this once per string, and a string with a new value had all of them prepared again, so the time grew with strings times values. Values are only added to a map
+ * and stand in it in the order they were added, so the count tells which are new.
+ * WHY a WeakMap: the prepared values are raw secrets, and they must not outlive the call that found them.
+ */
+function prepareKnown(found: Map<string, string>, from = 0): Known {
+  let known = preparedFor.get(found)
+  if (known === undefined) preparedFor.set(found, (known = { found, count: 0, forms: [], index: undefined, key: KEY_MAX }))
+  if (known.count === found.size) return known
+  const added: Form[] = []
+  let order = 0
+  for (const secret of found.keys()) {
+    if (order++ < known.count) continue
+    let nth = 0
+    for (const form of knownForms(secret)) added.push({ form, secret, order: from + order, nth: nth++ })
   }
-  // WHY reduce, not Math.min(...): spreading thousands of forms as arguments can exceed the engine's argument limit and throw.
-  const key = forms.reduce((n, [, form]) => Math.min(n, form.length), KEY_MAX)
-  // WHY each bucket is split by form length and then by the form itself: values that share their first `key` characters (measured 2026-11-18: 4,000 values with one 12-character prefix and
-  // 4,000 lookalikes took 4.1 s, growing with values times lookalikes) would otherwise be compared one by one at every position the prefix appears; this way a position costs one lookup per
-  // distinct length in its bucket.
-  const index = new Map<string, Map<number, Map<string, number[]>>>()
-  for (const [i, form] of forms) {
-    const head = form.slice(0, key)
-    let byLength = index.get(head)
-    if (byLength === undefined) index.set(head, (byLength = new Map()))
-    let byForm = byLength.get(form.length)
-    if (byForm === undefined) byLength.set(form.length, (byForm = new Map()))
-    const list = byForm.get(form)
-    if (list === undefined) byForm.set(form, [i])
-    else list.push(i)
+  known.count = found.size
+  // WHY a loop, not push(...added) or Math.min(...): thousands of arguments can exceed the engine's limit and throw.
+  for (const each of added) known.forms.push(each)
+  const old = known.key
+  for (const { form } of added) known.key = Math.min(known.key, form.length)
+  if (known.forms.length <= INDEX_FROM) {
+    known.forms.sort(inOrder)
+    return known
   }
-  const present = (piece: string): number[] => {
-    const hit = new Set<number>()
-    for (let at = 0; at + key <= piece.length; at++) {
-      const byLength = index.get(piece.slice(at, at + key))
-      if (byLength === undefined) continue
-      for (const [length, byForm] of byLength) {
-        if (at + length > piece.length) continue
-        const list = byForm.get(piece.slice(at, at + length))
-        if (list !== undefined) for (const i of list) hit.add(i)
-      }
+  // The first time over the limit, and when a form is shorter than the key, all of them are put into a new index.
+  const isNew = known.index === undefined || known.key < old
+  if (isNew) known.index = new Map()
+  for (const each of isNew ? known.forms : added) addForm(known.index!, known.key, each)
+  return known
+}
+const preparedFor = new WeakMap<Map<string, string>, Known>()
+
+// WHY each bucket is split by form length and then by the form itself: values that share their first `key` characters (measured 2026-11-18: 4,000 values with one 12-character prefix and
+// 4,000 lookalikes took 4.1 s, growing with values times lookalikes) would otherwise be compared one by one at every position the prefix appears; this way a position costs one lookup per
+// distinct length in its bucket.
+function addForm(index: Map<string, Map<number, Map<string, Form>>>, key: number, each: Form): void {
+  const head = each.form.slice(0, key)
+  let byLength = index.get(head)
+  if (byLength === undefined) index.set(head, (byLength = new Map()))
+  let byForm = byLength.get(each.form.length)
+  if (byForm === undefined) byLength.set(each.form.length, (byForm = new Map()))
+  // Two values can have the same form. The first one in order hides all its copies.
+  const same = byForm.get(each.form)
+  if (same === undefined || inOrder(each, same) < 0) byForm.set(each.form, each)
+}
+
+/** Adds to `places` the forms of `known` with a copy in `piece`, each with the places where a copy starts, in order. */
+function findCopies(piece: string, known: Known, places: Map<Form, number[]>): void {
+  const { index, key, forms } = known
+  if (index === undefined) {
+    for (const each of forms) {
+      let at = piece.indexOf(each.form)
+      if (at < 0) continue
+      const starts: number[] = []
+      for (; at >= 0; at = piece.indexOf(each.form, at + 1)) starts.push(at)
+      places.set(each, starts)
     }
-    // WHY sorted: hidePiece must take the values longest first, as hideKnown always did, so a value that contains another is hidden whole; the scan meets them in text order.
-    return [...hit].sort((a, b) => a - b)
+    return
   }
-  return { values, present }
+  for (let at = 0; at + key <= piece.length; at++) {
+    const byLength = index.get(piece.slice(at, at + key))
+    if (byLength === undefined) continue
+    for (const [length, byForm] of byLength) {
+      if (at + length > piece.length) continue
+      const each = byForm.get(piece.slice(at, at + length))
+      if (each === undefined) continue
+      const starts = places.get(each)
+      if (starts === undefined) places.set(each, [at])
+      else starts.push(at)
+    }
+  }
 }
 
 // Hides every copy of an already hidden value that no rule matched on its own (a password written in an assignment,
@@ -1688,15 +1728,10 @@ function prepareKnown(found: Map<string, string>): Known {
 // refuses such values. Known misses: copies in separate calls, copies split by a line break, truncated copies, base64
 // forms such as Basic auth, and the JSON-decoded form of a JSON_PLAIN value that contains an escape (never searched).
 // Copies are not counted in `hits`: they are the same secret, already counted once.
-function hideKnown(text: string, found: Map<string, string>): string {
-  if (found.size === 0) return text
-  // WHY kept: a walk calls this once per string with the same values, and preparing them each time made the time grow with strings times values. Values are only added, so the count tells whether there is a new one.
-  // WHY a WeakMap: the prepared values are raw secrets, and they must not outlive the call that found them.
-  let ready = preparedFor.get(found)
-  if (ready?.size !== found.size) preparedFor.set(found, (ready = { size: found.size, known: prepareKnown(found) }))
-  return hideKnownWith(text, ready.known)
+// `before`: more values, found before those of `found` and kept apart, so that they are prepared once.
+function hideKnown(text: string, found: Map<string, string>, before?: Map<string, string>): string {
+  return hideKnownWith(text, before === undefined ? [prepareKnown(found)] : [prepareKnown(before), prepareKnown(found, before.size)])
 }
-const preparedFor = new WeakMap<Map<string, string>, { size: number; known: Known }>()
 
 // What ends the value of a URL parameter (tool-contexts.ts) and can stand in a password.
 const ENDS_PARAMETER = /[&#<>()[\]{},;|]/
@@ -1720,52 +1755,57 @@ function splitValues(found: Map<string, string>): Map<string, string> {
  * WHY: in `?token=<v>` with a `&` in <v> the pass for URL parameters hides the piece in front of the sign first, and behind that mark the copy was no longer found. The rest of it showed, which v0.4.0 hid. The same in
  * `sshpass -p <v>` with a written line end or a quote in <v>.
  */
-function hideCopies(text: string, out: string, found: Map<string, string>): string {
-  const shown = hideKnown(out, found)
+function hideCopies(text: string, out: string, found: Map<string, string>, before?: Map<string, string>): string {
+  const shown = hideKnown(out, found, before)
   if (Object.is(out, text)) return shown
-  const whole = hideKnown(text, splitValues(found))
+  const whole = hideKnown(text, splitValues(found), before === undefined ? undefined : splitValues(before))
   return Object.is(whole, text) ? shown : hideBoth(text, shown, whole, {})
 }
 
-function hideKnownWith(text: string, known: Known): string {
-  if (known.values.length === 0) return text
+const isEmpty = (known: readonly Known[]): boolean => known.every(({ count }) => count === 0)
+
+/** Every copy of the values of `known` in `text` hidden. */
+function hideKnownWith(text: string, known: readonly Known[]): string {
+  if (isEmpty(known)) return text
   // Even entries are plain text, odd entries are whole markers (the capture group of the split keeps them).
   return text
     .split(MARK_SPLIT)
-    .map((piece, i) => (i % 2 === 1 ? piece : hidePiece(piece, known.present(piece).map(n => known.values[n]!))))
+    .map((piece, i) => (i % 2 === 1 ? piece : hidePiece(piece, known)))
     .join('')
 }
 
-/** One piece of plain text with every copy of `values` (longest first) hidden. */
-function hidePiece(piece: string, values: Known['values']): string {
-  if (values.length === 0) return piece
-  let pieces: Array<{ piece: string; hidden: boolean; copy?: string }> = [{ piece, hidden: false }]
-  for (const { kind, forms } of values) {
-    for (const variant of forms) {
-      const next: typeof pieces = []
-      for (const part of pieces) {
-        const bits = part.hidden ? [part.piece] : part.piece.split(variant)
-        if (bits.length === 1) {
-          next.push(part)
-          continue
-        }
-        bits.forEach((bit, i) => {
-          if (i > 0) next.push({ piece: mark(kind), hidden: true, copy: variant })
-          next.push({ piece: bit, hidden: false })
-        })
-      }
-      pieces = next
+/**
+ * One piece of plain text with every copy of the values of `known` hidden.
+ * WHY the places are collected first and then taken in order: cutting the piece by one value after the other read all its parts again for each value, and a text with 4,000 values in one piece took 9 s.
+ */
+function hidePiece(piece: string, known: readonly Known[]): string {
+  const places = new Map<Form, number[]>()
+  for (const each of known) findCopies(piece, each, places)
+  if (places.size === 0) return piece
+  const isTaken = new Uint8Array(piece.length)
+  const copies: Array<{ at: number; form: Form }> = []
+  for (const [form, starts] of [...places].sort(([a], [b]) => inOrder(a, b))) {
+    for (const at of starts) {
+      const end = at + form.form.length
+      if (isTaken[at] === 1 || isTaken.subarray(at, end).includes(1)) continue
+      isTaken.fill(1, at, end)
+      copies.push({ at, form })
     }
   }
-  // WHY an escape that a copy cut goes with it: `\u001b` and the rest of a value that starts with `b` left `\u001` before the mark, and the line was no JSON. A backslash before a letter that makes no escape stays (`C:\<v>`).
-  return pieces
-    .map((part, i) => {
-      const copy = pieces[i + 1]?.copy
-      if (copy === undefined || part.hidden) return part.piece
-      const kept = /^[0-9A-Fa-f]/.test(copy) ? part.piece.replace(CUT_CODE, "$1") : part.piece
-      return /^[bfnrtu"\\/]/.test(copy) ? kept.replace(CUT_LETTER, "$1") : kept
-    })
-    .join('')
+  copies.sort((a, b) => a.at - b.at)
+  let out = ''
+  let last = 0
+  for (const { at, form: { form, secret } } of copies) {
+    // The kind that the value was found with last.
+    const kind = known.reduce((last, each) => each.found.get(secret) ?? last, '')
+    // WHY an escape that a copy cut goes with it: `\u001b` and the rest of a value that starts with `b` left `\u001` before the mark, and the line was no JSON. A backslash before a letter that makes no escape stays (`C:\<v>`).
+    let kept = piece.slice(last, at)
+    if (/^[0-9A-Fa-f]/.test(form)) kept = kept.replace(CUT_CODE, "$1")
+    if (/^[bfnrtu"\\/]/.test(form)) kept = kept.replace(CUT_LETTER, "$1")
+    out += kept + mark(kind)
+    last = at + form.length
+  }
+  return out + piece.slice(last)
 }
 const CUT_CODE = /((?:^|[^\\])(?:\\\\)*)\\u[0-9A-Fa-f]{0,3}$/
 const CUT_LETTER = /((?:^|[^\\])(?:\\\\)*)\\$/
@@ -1781,9 +1821,10 @@ export function redact(text: string): { text: string; hits: Hits } {
 const IN_MARK = -1
 const ADDED_SPACE = -2
 // `hasTools`: with the rules that came after v0.4.0, for tool passwords and for the values of calls.
-type Read = (text: string, hits: Hits, found: Map<string, string>, hasTools: boolean) => string
+// `before`: the values that were found before those of `found`.
+type Read = (text: string, hits: Hits, found: Map<string, string>, hasTools: boolean, before?: Map<string, string>) => string
 const readPiece: Read = (text, hits, found, hasTools) => redactInto(text, hits, found, false, hasTools)
-const readPieceAndKnown: Read = (text, hits, found, hasTools) => hideCopies(text, readPiece(text, hits, found, hasTools), found)
+const readPieceAndKnown: Read = (text, hits, found, hasTools, before) => hideCopies(text, readPiece(text, hits, found, hasTools), found, before)
 
 // WHY (TRDD-Z5T7IXAW): the rules read a secret as one run of characters, so a colour, erase or link code inside it or right before it kept it visible. The text is read as it is and without those codes, and what
 // any reading hides is hidden; a text without a code is read once and stays as it was. No code is removed, except inside a stretch the plain reading hides whole (a URL password).
@@ -1810,8 +1851,9 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
   /** Reads `clean` and hides in `text` what it finds; `placeOf` gives the place in `text` of a character of `clean`, IN_MARK or ADDED_SPACE. Returns the counts of the reading. */
   const readFree = (clean: string, placeOf: (index: number) => number, hasTools = true, isWhole = false): Hits => {
     const free: Hits = {}
-    const values = new Map(found)
-    const out = hideKnown(read(clean, free, values, hasTools), values)
+    // WHY the new values apart from those found before: a copy of all of them for each string made the time grow with strings times values.
+    const values = new Map<string, string>()
+    const out = hideKnown(read(clean, free, values, hasTools, found), values, found)
     if (Object.is(out, clean)) return free
     // WHY the values of the whole text go on to the other strings: `API_KEY=<v>ESC[0m` is recorded with its code, or not at all, and a copy of <v> in another string of a JSON line or a tool result showed, which v0.4.0 hid in a line.
     if (isWhole) passOn(values, found)
@@ -2246,7 +2288,7 @@ export function redactDeep(value: unknown): { value: unknown; hits: Hits } {
   // WHY walk 4 runs whenever a value was found, also when walk 3 found nothing new: walk 2 hides copies as plain text only, so a copy of a value the old walks found, written behind an escape in a
   // JSON line, is hidden by the decoded pass alone. When walk 3 found nothing new, walk 2 already did the plain pass, so only the decoded one runs.
   // WHY one prepared index for the whole walk: preparing it sorts every value, and the walk calls the copy pass once per string.
-  const known = prepareKnown(found)
+  const known = [prepareKnown(found)]
   i = 0
   return { value: mapStrings(third, node => hideCutCopies(isWider ? hideKnownText(node, known) : hideKnownDecoded(node, known), originals[i++]!, found)), hits }
 }
@@ -2493,8 +2535,8 @@ function readJsonLines(text: string, original: string, hits: Hits, found: Map<st
 }
 
 /** The decoded strings of each JSON line of `text` with every copy of a known value hidden (a copy written behind an escape); the line stays JSON. Every other line as it is. */
-function hideKnownDecoded(text: string, known: Known): string {
-  if (known.values.length === 0) return text
+function hideKnownDecoded(text: string, known: readonly Known[]): string {
+  if (isEmpty(known)) return text
   const split = jsonLines(text)
   if (split === undefined) return text
   // WHY a line with no backslash is skipped: its decoded strings are its raw text, which the plain pass over the whole text covers.
@@ -2502,8 +2544,8 @@ function hideKnownDecoded(text: string, known: Known): string {
 }
 
 /** Walk 4: every copy of a known value hidden, first in each decoded string of a JSON line, then in the whole text as plain text. */
-function hideKnownText(text: string, known: Known): string {
-  if (known.values.length === 0) return text
+function hideKnownText(text: string, known: readonly Known[]): string {
+  if (isEmpty(known)) return text
   // WHY the plain pass runs after the decoded one, not instead of it: the plain pass hides every copy, also one outside a string (a number); the decoded pass adds the copies behind an escape.
   return hideKnownWith(hideKnownDecoded(text, known), known)
 }
@@ -2596,7 +2638,7 @@ export function redactBlocks(content: readonly Block[]): { content: Block[]; hit
   })
   if (found.size === 0) return { content: isWider ? third : old, hits }
   // WHY walk 4 runs whenever a value was found, also when walk 3 found nothing new: see redactDeep.
-  const known = prepareKnown(found)
+  const known = [prepareKnown(found)]
   i = 0
   return { content: mapBlockTexts(third, text => hideCutCopies(isWider ? hideKnownText(text, known) : hideKnownDecoded(text, known), originals[i++]!, found)), hits }
 }

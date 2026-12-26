@@ -935,7 +935,9 @@ describe("known miss: copies that v0.4.0 found by a sign beside them", () => {
     const secret = fake(j("7c1e9a4f2b8d", "6035ae17"))
     const nested = JSON.stringify([secret, JSON.stringify([{ a: `openssl -passin pass:\\"${["API", "KEY"].join("")}="${secret}\"\"\"\\"` }])])
     check("three pairs of quotes: the copy stays, the password is hidden", redactText(nested).text.split(secret).length === 2)
-    for (const code of ["", "\\u001b[31m"]) {
+    const mixed = JSON.stringify(["", `${secret} mysqldump --${["pass", "word"].join("")}=\\"--${["pass", "word"].join("")}="${secret}`])
+    check("quotes that do not match: the copy stays, the password is hidden", redactText(mixed).text.split(secret).length === 2)
+    for (const code of ["", "\\u001b[31m", "\\u001b(B"]) {
       const out = redactText(`{"a":"${["API", "KEY"].join("_")}=${code}${float}","b":[${float}]}`).text
       check("a number is hidden in both places", !out.includes(float))
       expect(() => JSON.parse(out)).toThrow()
