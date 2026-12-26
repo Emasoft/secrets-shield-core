@@ -1310,7 +1310,11 @@ function redactToolContexts(text: string, hits: Hits, found: Map<string, string>
       // Both lists are in order, so each is read once.
       for (const { name, start, end } of assignmentsIn(text.slice(from, to))) {
         while (next < own.length && own[next]![1] <= from + name) next++
-        if (next < own.length && own[next]![0] < from + end) spans.push([from + start, from + end])
+        if (next >= own.length || own[next]![0] >= from + end) continue
+        spans.push([from + start, from + end])
+        // WHY recorded on its own too: of `sshpass -p DB_PASSWORD=<v>` the whole argument is hidden and hunted for, and a copy of <v> without the name, which v0.4.0 hid, stayed visible.
+        const value = text.slice(from + start, from + end)
+        if (propagates(value) && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) found.set(value, 'assignment')
       }
     }
   }
