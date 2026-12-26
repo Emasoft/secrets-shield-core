@@ -56,7 +56,9 @@ describe('mid-line shapes that are code or prose, not secrets (secrets-shield-co
   test('an assignment right behind an angle bracket is hidden, and markup without a secret stays', () => {
     const name = ['pass', 'word'].join('')
     for (const text of [j('<b>', name, '=', value, '</b>'), j('<', name, '=', value, '>'), j('a <', name, ': ', value, '>'), j('echo a>', tok, '="', value, '"')]) hidden(text)
-    const markup = ['<NAME>', '<b>NAME=</b>', '<Input NAME={NAME} />', 'Map<NAME:string>']
+    const markup = ['<NAME>', '<b>NAME=</b>', '<Input NAME={NAME} />', 'Map<NAME:string>', 'r+="<b>NAME:"+e.pw+"</b>"', "r+='<b>NAME:'+e.pw2+'</b>'", '<NAME:Kind2Type/>', '<NAME:RequestV2 a="1">']
     for (const text of markup) visible(text.replaceAll('NAME', name))
+    // A string that ends in a label: the code behind it was hidden as the value, with the name of the next secret, and that secret showed.
+    for (const text of ['f("<NAME:",TOK="VALUE")', "s='<NAME=',TOK='VALUE'", 'echo ">NAME=";TOK="VALUE" run', '<NAME="abc,TOK="VALUE"']) hidden(text.replace('NAME', name).replace('TOK', tok).replace('VALUE', value))
   })
 })

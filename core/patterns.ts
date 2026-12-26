@@ -870,6 +870,15 @@ function isCodeShape(prefix: string, name: string, value: string, quote: string)
 }
 
 /**
+ * What stands behind `<` or `>` and is no value (from 0.6.0, when the two became boundaries): the local name of a tag with a namespace (`<secret:Kind2Type/>`), and code behind a string that ends in a label (`"<b>Password:"+e.pw+"</b>"`,
+ * `f("<password:",token="<v>")`). WHY the second: the quote that closes the string reads as the opening one of a value. Hidden, the code took the name of the next secret with it, and that secret showed.
+ */
+function isMarkup(before: string, prefix: string, value: string, quote: string): boolean {
+  if (before !== '<' && before !== '>') return false
+  return quote === '' ? before === '<' && prefix.endsWith(':') : !/^[A-Za-z0-9][^\s,;]*$/.test(value)
+}
+
+/**
  * The gates of an inline assignment, in this order (TRDD-0UVFDPQP INLINE-1 spec B and its amendments): the name says secret; a value that holds a marker is left (a token inside it was hidden first, as redactConnectionStrings does);
  * a long flag that ends in `-stdin` or `_stdin` (`--password-stdin` reads the secret from stdin) or starts with `no-` (`--no-password`) is left; a value that starts with `=`, `>`, `~` or `:` is an operator (`==`, `=>`, `=~`, `:=`, `::`), not a value;
  * an unquoted value followed at once by `(` or `[` is a call or an index (`token=fetchToken2(x)`); an unquoted identifier with no digit is a variable name (`f(password=some_long_identifier)`);
@@ -1047,7 +1056,7 @@ function hideInline(text: string, re: RegExp, hits: Hits, found: Map<string, str
     const end = m.index + m[0].length - (isCode ? 1 : 0)
     const valueStart = m.index + prefix.length
     const start = valueStart + quote.length
-    const hides = (shown: string): boolean => !isCodeShape(prefix, m[2] ?? '', shown, quote) && inlineHides(m[2] ?? '', shown, !Object.is(quote, ''), text.charAt(end), flag)
+    const hides = (shown: string): boolean => !isMarkup(text.charAt(m.index - 1), prefix, shown, quote) && !isCodeShape(prefix, m[2] ?? '', shown, quote) && inlineHides(m[2] ?? '', shown, !Object.is(quote, ''), text.charAt(end), flag)
     const span = hides(value) ? within(start, start + value.length) : undefined
     const isWhole = span !== undefined && Object.is(span[1], start + value.length)
     const shown = span === undefined ? '' : text.slice(span[0], span[1])
