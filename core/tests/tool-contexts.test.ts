@@ -71,6 +71,36 @@ describe("a password given to a command-line tool is hidden", () => {
       }
     }
   })
+  test("the copy of such a value is hunted for without the signs of the command beside it", () => {
+    const value = j("7c1e9a4f2b8d", "6035ae17c94b")
+    const NAME = ["DB", "PASSWORD"].join("_")
+    const json = (text: string): string[] => Object.values(JSON.parse(text) as Record<string, string>)
+    // A document in a string of the same line: the recorded value took the backslash of the document with it, and the inner document was broken in 0.5.0-rc9.
+    for (const quote of ["\\'", "\\`", '\\"']) for (const tool of ["sshpass -p ", "docker login -p "]) {
+      const line = JSON.stringify({ a: `${tool}${NAME}=${quote}${value}${quote} h`, b: JSON.stringify({ q: `say "${value}"` }) })
+      for (const [name, out] of [["redact", redact(line).text], ["redactText", redactText(line).text]] as const) {
+        expect([name, tool, quote, out.includes(value)]).toEqual([name, tool, quote, false])
+        expect([name, tool, quote, JSON.parse(json(out)[1]!)]).toEqual([name, tool, quote, { q: 'say "[JANITOR-REDACTED:assignment]"' }])
+      }
+    }
+    // A quote at an end of the value, and what stands outside it.
+    for (const [text, row] of [[`'V"'`, '["V"]'], [`'"V'`, '["V"]'], [`'V"}'`, '{"id":"V"}'], [`'V"],'`, '[["V"],1]']] as const) {
+      const out = redact(`sshpass -p ${NAME}=${text} h\n${row}`.replaceAll("V", value)).text
+      expect([text, out.split("\n")[1]]).toEqual([text, row.replace("V", "[JANITOR-REDACTED:assignment]")])
+    }
+    // Lists of numbers and the words of JSON are no text to hunt for.
+    const [one, two] = [j("4718", "2093"), j("6052", "8841")]
+    for (const [text, row] of [[`"${one},${two}"`, `{"l":[${one},${two}]}`], [`"${one}, ${two}"`, `[${one}, ${two}]`], [`'null,true,${one}'`, `[null,true,${one}]`], [`e+${one}`, `{"l":1e+${one}}`]] as const) {
+      expect(redact(`sshpass -p ${NAME}=${text} h\n${row}`).text.split("\n")[1]).toBe(row)
+    }
+    // A terminal code behind the value is no part of it.
+    for (const code of ["\x1b[0m", "\x1b[K", "\x1b(B"]) {
+      const line = JSON.stringify({ c: `sshpass -p "${NAME}=${value}${code}" h`, o: `use ${value} end` })
+      for (const out of [redactJsonLine(line).text, redactText(line).text]) expect([code, out.includes(value)]).toEqual([code, false])
+    }
+    // A sign at an end with no quote between it and the value is a part of it: a colon does not end a value in quotes.
+    expect(redact(`sshpass -p '${NAME}="${value}:"' h\nx ${value}: y`).text.endsWith("x [JANITOR-REDACTED:assignment] y")).toBe(true)
+  })
   test("an assignment or a flag whose value holds a URL query or a tool password is hidden whole", { timeoutMs: 60000 }, () => {
     const [one, two] = [j("Qz7Lm2KdXc9", "Rt4WbHn"), j("Hq2Lw7Ec4Ju", "9Fx3Pa6Dv")]
     const url = `https://h.example/x?token=${two}`
