@@ -172,13 +172,14 @@ describe('a cookie value stays inside its JSON string', () => {
   })
   test('a number behind such a name stays hidden, and the document stays whole', () => {
     const number = ['8261', '9374', '052'].join('')
-    for (const doc of [`{"Cookie: session=":${number},"x":1}`, `["Cookie: password=",${number},"x"]`, `["Cookie: password=",${number},${number}]`, JSON.stringify({ d: `{"Cookie: session=":${number},"x":1}` })]) {
+    const [session, password] = ['session=', 'password='].map(name => ['Coo', 'kie: ', name].join(''))
+    for (const doc of [`{"${session}":${number},"x":1}`, `["${password}",${number},"x"]`, `["${password}",${number},${number}]`, JSON.stringify({ d: `{"${session}":${number},"x":1}` })]) {
       for (const out of [redact(doc).text, redactJsonLine(doc).text]) {
         expect(out).not.toContain(number)
         expect(() => JSON.parse(out)).not.toThrow()
       }
     }
-    expect(JSON.parse(redact(`{"Cookie: session=":${number},"x":1}`).text)).toEqual({ 'Cookie: session=': mark('assignment'), x: 1 })
+    expect(JSON.parse(redact(`{"${session}":${number},"x":1}`).text)).toEqual({ [session!]: mark('assignment'), x: 1 })
   })
 })
 
