@@ -1324,11 +1324,11 @@ function redactToolContexts(text: string, hits: Hits, found: Map<string, string>
     /** `isCut`: something stood in the value that is no longer in `raw`. */
     const record = (raw: string, isCut: boolean): void => {
       const bare = bareValue(raw)
-      // WHY the value with its signs when it is too weak without them (nine characters and a stray quote): v0.4.0 hid the copy that has the same sign. WHY not with a backslash: its copy takes one from a document, and v0.4.0 did not hide it.
+      // WHY the value with its signs when it is too weak without them (nine characters and a stray quote): v0.4.0 hid the copy that has the same sign. WHY not with a backslash, but for one that writes a quote (`<v>\"` on a raw line of JSON): its copy takes one from a document, and v0.4.0 did not hide it.
       // WHY not when nothing but numbers is left without them: such a text stands in many documents, and v0.4.0 did not hunt for it there.
       const isNumbers = (isCut || !Object.is(bare, raw)) && /^[\d.eE+\s,:[\]{}-]*$/.test(bare)
       if (isHunted(bare) && !isNumbers) found.set(bare, 'assignment')
-      else if (!isCut && isHunted(raw) && !/[\\\x1b]/.test(raw)) found.set(raw, 'assignment')
+      else if (!isCut && isHunted(raw) && !/\\(?!")|\x1b/.test(raw)) found.set(raw, 'assignment')
     }
     // WHY an argument with a terminal code is read without it as well: with the code its value is not judged to be a secret, and the reading of the whole text without codes records nothing.
     for (const [start, end] of own) {
@@ -1658,6 +1658,27 @@ function hideKnown(text: string, found: Map<string, string>): string {
 }
 const preparedFor = new WeakMap<Map<string, string>, { size: number; known: Known }>()
 
+// What ends the value of a URL parameter (tool-contexts.ts) and can stand in a password.
+const ENDS_PARAMETER = /[&#<>()[\]{},;|]/
+const splitFor = new WeakMap<Map<string, string>, { size: number; values: Map<string, string> }>()
+/** The values of `found` that the pass for URL parameters hides only up to one of their characters. WHY none with an escape byte or a backslash: the bracket in them is mostly the one of a terminal code that the value took with it. */
+function splitValues(found: Map<string, string>): Map<string, string> {
+  let ready = splitFor.get(found)
+  if (ready?.size !== found.size) splitFor.set(found, (ready = { size: found.size, values: new Map([...found].filter(([value]) => ENDS_PARAMETER.test(value) && !/[\x1b\\]/.test(value))) }))
+  return ready.values
+}
+
+/**
+ * hideKnown for `out`, what the rules left of `text`. A copy that `text` holds whole is hidden whole.
+ * WHY: in `?token=<v>` with a `&` in <v> the pass for URL parameters hides the piece in front of the sign first, and behind that mark the copy was no longer found. The rest of it showed, which v0.4.0 hid.
+ */
+function hideCopies(text: string, out: string, found: Map<string, string>): string {
+  const shown = hideKnown(out, found)
+  if (Object.is(out, text)) return shown
+  const whole = hideKnown(text, splitValues(found))
+  return Object.is(whole, text) ? shown : hideBoth(text, shown, whole, {})
+}
+
 function hideKnownWith(text: string, known: Known): string {
   if (known.values.length === 0) return text
   // Even entries are plain text, odd entries are whole markers (the capture group of the split keeps them).
@@ -1714,7 +1735,7 @@ const ADDED_SPACE = -2
 // `hasTools`: with the rules that came after v0.4.0, for tool passwords and for the values of calls.
 type Read = (text: string, hits: Hits, found: Map<string, string>, hasTools: boolean) => string
 const readPiece: Read = (text, hits, found, hasTools) => redactInto(text, hits, found, false, hasTools)
-const readPieceAndKnown: Read = (text, hits, found, hasTools) => hideKnown(readPiece(text, hits, found, hasTools), found)
+const readPieceAndKnown: Read = (text, hits, found, hasTools) => hideCopies(text, readPiece(text, hits, found, hasTools), found)
 
 // WHY (TRDD-Z5T7IXAW): the rules read a secret as one run of characters, so a colour, erase or link code inside it or right before it kept it visible. The text is read as it is and without those codes, and what
 // any reading hides is hidden; a text without a code is read once and stays as it was. No code is removed, except inside a stretch the plain reading hides whole (a URL password).
@@ -2160,9 +2181,10 @@ export function redactDeep(value: unknown): { value: unknown; hits: Hits } {
     return out
   })
   // The second walk covers every string, also the ones that had no hit of their own.
-  const old = countOf(hits) === 0 ? first : mapStrings(first, node => hideKnown(node, found))
-  let isWider = false
   let i = 0
+  const old = countOf(hits) === 0 ? first : mapStrings(first, node => hideCopies(originals[i++]!, node, found))
+  let isWider = false
+  i = 0
   const third = mapStrings(old, node => {
     const next = readJsonLines(node, originals[i++]!, hits, found)
     if (next !== node) isWider = true
@@ -2348,6 +2370,9 @@ export function redactJsonLine(line: string): { text: string; hits: Hits } {
   out = redactInto(parseable(out), hits, found, true)
   // WHY past the terminal codes (TRDD-Z5T7IXAW): a code in a JSON line is written as a backslash-u escape, so only the decoded string holds the real ESC that cuts a copy.
   out = mapJsonStrings(parseable(out), 0, s => hideRestPastCodes(s, hits, found))
+  // The copies that the line held whole: see hideCopies.
+  const split = splitValues(found)
+  if (split.size > 0) out = hideBothStrings(line, out, mapJsonStrings(line, 0, s => hideKnown(s, split)), {})
   // WHY the raw line too, as it was, when it holds a code: a token rule takes the name behind a token and a code (`glpat-<token>\\\\e[m-password=<v>`), and in the raw line the name stands apart from the token.
   if (hasTerminalCode(line)) {
     const more: Hits = {}
@@ -2481,9 +2506,10 @@ export function redactBlocks(content: readonly Block[]): { content: Block[]; hit
     return out
   })
   // Nothing propagates when nothing was recorded: skip the second walk, which would only copy every block again.
-  const old = found.size === 0 ? first : mapBlockTexts(first, text => hideKnown(text, found))
-  let isWider = false
   let i = 0
+  const old = found.size === 0 ? first : mapBlockTexts(first, text => hideCopies(originals[i++]!, text, found))
+  let isWider = false
+  i = 0
   const third = mapBlockTexts(old, text => {
     const next = readJsonLines(text, originals[i++]!, hits, found)
     if (next !== text) isWider = true

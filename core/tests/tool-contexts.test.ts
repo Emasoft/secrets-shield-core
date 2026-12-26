@@ -71,6 +71,18 @@ describe("a password given to a command-line tool is hidden", () => {
       }
     }
   })
+  test("a password with a sign that ends a URL parameter is hidden whole when it stands elsewhere too", () => {
+    const key = ["API", "KEY"].join("_")
+    for (const sign of ["&", "#", ";", ",", "|", "(", "}"]) {
+      const [front, rest] = [j("Qz7", "Lm2"), j("Xc9R", "t4Wb")]
+      const value = front + sign + rest
+      for (const text of [`GET https://h.example/?token=${value}&b=1 then ${key}="${value}"`, `${key}="${value}" then https://h.example/?token=${value}`]) {
+        for (const out of [redact(text).text, redactText(text).text, redactJsonLine(JSON.stringify({ a: text })).text, JSON.stringify(redactDeep({ a: text }).value), JSON.stringify(redactDeep([text, `see https://h.example/?token=${value} end`]).value)]) {
+          expect([sign, out.includes(rest), out.includes(front)]).toEqual([sign, false, false])
+        }
+      }
+    }
+  })
   test("the copy of such a value is hunted for without the signs of the command beside it", () => {
     const value = j("7c1e9a4f2b8d", "6035ae17c94b")
     const NAME = ["DB", "PASSWORD"].join("_")
@@ -92,6 +104,9 @@ describe("a password given to a command-line tool is hidden", () => {
     const list = [j("4718", "2093"), j("6052", "8841")].join(",")
     for (const [text, copy] of [[`'${j("k7W2q", "9Z4b")}"'`, `${j("k7W2q", "9Z4b")}"`], [`'${j("GhTrWqPl", "MzNbVkXs")}"'`, `${j("GhTrWqPl", "MzNbVkXs")}"`], [`"${list}"`, list]] as const) {
       expect([copy.length, redact(`sshpass -p ${NAME}=${text} h\nsee ${copy} end`).text.split("\n")[1]]).toEqual([copy.length, "see [JANITOR-REDACTED:assignment] end"])
+      // On a line of JSON the quote is written with a backslash. In 0.5.0-rc10 the copy showed there.
+      const line = JSON.stringify({ a: `sshpass -p ${NAME}=${text} h`, b: `see ${copy} end` })
+      for (const out of [redact(line).text, redactText(line).text, redactJsonLine(line).text]) expect([copy.length, (JSON.parse(out) as { b: string }).b]).toEqual([copy.length, "see [JANITOR-REDACTED:assignment] end"])
     }
     // Numbers that are left when a code is cut off are not hunted for: the document with the same numbers stays whole.
     const row = `{"l":[${list}]}`
