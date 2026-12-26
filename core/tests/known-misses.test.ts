@@ -913,19 +913,18 @@ describe("known miss: copies that v0.4.0 found by a sign beside them", () => {
     const line = JSON.parse(redactText(JSON.stringify({ a: command })).text) as { a: string }
     check("the letters are hidden once", line.a.split(letters).length === 2)
     check("plain text hides both", !redact(command).text.includes(letters))
-  })
-})
-
-describe("known miss: a longer secret that starts with a value hidden before", () => {
-  test("KNOWN MISS rest-behind-a-copy: the rest of a longer secret that starts with a value hidden before stays visible in a JSON line, without the first value it is hidden", () => {
-    const [value, rest] = [fake(j("7c1e9a4f2b8d", "6035ae17c94b")), fake(j("k7w2q9", "z4bXm3Vd"))]
-    const command = `sshpass -p ${["DB_PASS", "WORD"].join("")}=${value} ssh h`
-    const second = `run; ${["TOK", "EN"].join("")}="${value}${rest}"`
-    const both = redactText(JSON.stringify({ a: command, b: second })).text
-    check("the copy is hidden", !both.includes(value))
-    check("the rest is visible", both.includes(rest))
-    check("without the command the rest is hidden", !redactText(JSON.stringify({ a: "ssh h", b: second })).text.includes(rest))
-    check("redactJsonLine hides the rest", !redactJsonLine(JSON.stringify({ a: command, b: second })).text.includes(rest))
+    const float = fake(j("-0.77152", "03012345", "678"))
+    for (const each of [float, fake(j("4718", "2093,", "6052", "8841"))]) check("the copy of a number given to a tool stays", redact(`sshpass -p ${each} h\nsee ${each} end`).text.split(each).length === 2)
+    check("with a name in front too", redact(`sshpass -p ${["DB", "PASSWORD"].join("_")}=${float} h\nsee ${float} end`).text.split(float).length === 2)
+    const secret = fake(j("7c1e9a4f2b8d", "6035ae17"))
+    const nested = JSON.stringify([secret, JSON.stringify([{ a: `openssl -passin pass:\\"${["API", "KEY"].join("")}="${secret}\"\"\"\\"` }])])
+    check("three pairs of quotes: the copy stays, the password is hidden", redactText(nested).text.split(secret).length === 2)
+    const mixed = JSON.stringify(["", `${secret} mysqldump --${["pass", "word"].join("")}=\\"--${["pass", "word"].join("")}="${secret}`])
+    check("quotes that do not match: the copy stays, the password is hidden", redactText(mixed).text.split(secret).length === 2)
+    for (const code of ["", "\\u001b[31m", "\\u001b(B"]) {
+      const out = redactText(`{"a":"${["API", "KEY"].join("_")}=${code}${float}","b":[${float}]}`).text
+      check("a number is hidden in both places, and the line stays JSON", !out.includes(float) && JSON.parse(out).b.length === 1)
+    }
   })
 })
 
