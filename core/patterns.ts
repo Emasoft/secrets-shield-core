@@ -1135,15 +1135,18 @@ function cookiePairs(text: string, offset: number, spans: Array<[number, number]
   }
 }
 
-/** `text` with each span (in order, not overlapping) replaced by the assignment mark. */
-function hideSpans(text: string, spans: Array<[number, number]>, hits: Hits, found: Map<string, string>): string {
+// One number, or numbers with the signs of a list or of JSON between them.
+const ONLY_NUMBERS = /^[\d.eE+\s,:[\]{}-]*$/
+/** `text` with each span (in order, not overlapping) replaced by the assignment mark. `isTool`: the spans are passwords given to tools. */
+function hideSpans(text: string, spans: Array<[number, number]>, hits: Hits, found: Map<string, string>, isTool = false): string {
   let out = ''
   let last = 0
   for (const [start, end] of spans) {
     const value = text.slice(start, end)
     hits.assignment = (hits.assignment ?? 0) + 1
     // As hideInline: an identifier-shaped value is hidden but its copies are not hunted for.
-    if (propagates(value) && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) found.set(value, 'assignment')
+    // WHY no numbers of a tool: a copy can be a number of a JSON document. The mark in its place broke the line, and the other secrets of the line were not read. v0.4.0 did not hunt for the password of a tool.
+    if (propagates(value) && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(value) && !(isTool && ONLY_NUMBERS.test(value))) found.set(value, 'assignment')
     out += text.slice(last, start) + mark('assignment')
     last = end
   }
@@ -1273,13 +1276,27 @@ function toolContextHides(text: string, value: ToolValue): boolean {
 }
 
 /** Every assignment, option and quoted Bearer token of `text`, in the order of their names, also where the quotes are written with backslashes. */
-function assignmentsIn(text: string): Assigned[] {
+function assignmentsIn(text: string, isInner = false): Assigned[] {
   const assigned: Assigned[] = []
   hideInline(text, INLINE_NAME_VALUE, {}, new Map(), false, false, assigned)
   hideInline(text, INLINE_WRITTEN_QUOTE, {}, new Map(), false, false, assigned)
   if (text.includes("--")) {
-    hideInline(text, INLINE_LONG_FLAG, {}, new Map(), true, false, assigned)
-    hideInline(text, INLINE_FLAG_WRITTEN_QUOTE, {}, new Map(), true, false, assigned)
+    const names = assigned.map(each => each.name).sort((a, b) => a - b)
+    const flags: Assigned[] = []
+    hideInline(text, INLINE_LONG_FLAG, {}, new Map(), true, false, flags)
+    hideInline(text, INLINE_FLAG_WRITTEN_QUOTE, {}, new Map(), true, false, flags)
+    // WHY the piece in front of an assignment that stands in the value too: in `--password=<v>;token=<w>` the option takes both. v0.4.0 hid the second one first, then <v> alone, and its copies.
+    let next = 0
+    for (const { name, start, end } of flags.sort((a, b) => a.name - b.name)) {
+      while (next < names.length && names[next]! <= start) next++
+      assigned.push({ name, start, end })
+      // `--password='--password=<v>;token=<w>'`: the outer option takes the inner one with it. WHY one level: each one reads the rest of the value again.
+      if (!isInner && text.slice(start, end).includes("--")) for (const each of assignmentsIn(text.slice(start, end), true)) assigned.push({ name, start: start + each.start, end: start + each.end })
+      const inner = names[next]
+      if (inner === undefined || inner >= end) continue
+      const piece = text.slice(start, inner).replace(/[;,&|]$/, "")
+      if (inlineHides("password", piece, false, text.charAt(start + piece.length), true)) assigned.push({ name, start, end: start + piece.length })
+    }
   }
   // A tool password can also take the word Bearer in front of a quoted token (`-p <v>:Bearer "<token>"`).
   if (text.includes("Bearer")) for (const m of text.matchAll(BEARER_QUOTED.pattern)) {
@@ -1305,12 +1322,33 @@ function bareValue(value: string): string {
   return clean.slice(start, end)
 }
 
+/**
+ * Adds to `found` what a reading without terminal codes recorded in `values`. WHY no numbers: the copy can be a number of a JSON document, and a mark in its place breaks it. WHY without the signs at the ends: with the code gone the
+ * quote behind it passes for a part of the value (`API_KEY=<v>ESC[0m"`), and the copy `<v>"` took the quote that ends its string.
+ */
+function passOn(values: Map<string, string>, found: Map<string, string>): void {
+  for (const [value, kind] of values) {
+    const bare = bareValue(value)
+    if (found.has(value) || ONLY_NUMBERS.test(bare)) continue
+    // Nothing but codes gone: the value as it stands.
+    if (Object.is(bare, stripTerminalCodes(value).clean)) found.set(value, kind)
+    else if (propagates(bare) && !/["'`]/.test(bare)) found.set(bare, kind)
+  }
+}
+
 /** The passwords given to command-line tools, in netrc entries, to `config set` and in URL queries (TRDD-ZY42VOQ1, secrets-shield-core#7). */
 function redactToolContexts(text: string, hits: Hits, found: Map<string, string>): string {
   const within = withinString(text, false, true)
   const spans: Array<[number, number]> = []
+  const old = [...text.matchAll(MARKS)].map(({ index, 0: each }): [number, number] => [index, index + each.length])
+  // WHY not a value that starts or ends inside a mark: the colon in the mark of `curl -u NAME=<mark>` passed for the one between user and password. A mark was written into the mark, and the reading without codes, which
+  // no longer found the text between the marks, hid everything behind it.
+  const cutsMark = (at: number): boolean => {
+    const mark = lastBefore(old, at)
+    return mark !== undefined && mark[0] < at && at < mark[1]
+  }
   for (const value of toolValues(text)) {
-    if (!toolContextHides(text, value)) continue
+    if (cutsMark(value.start) || cutsMark(value.end) || !toolContextHides(text, value)) continue
     const span = within(value.start, value.end)
     if (span !== undefined && (Object.is(span[1], value.end) || toolContextHides(text, { ...value, start: span[0], end: span[1] }))) spans.push(span)
   }
@@ -1326,8 +1364,10 @@ function redactToolContexts(text: string, hits: Hits, found: Map<string, string>
       const bare = bareValue(raw)
       // WHY the value with its signs when it is too weak without them (nine characters and a stray quote): v0.4.0 hid the copy that has the same sign. WHY not with a backslash, but for one that writes a quote (`<v>\"` on a raw line of JSON): its copy takes one from a document, and v0.4.0 did not hide it.
       // WHY not when nothing but numbers is left without them: such a text stands in many documents, and v0.4.0 did not hunt for it there.
-      const isNumbers = (isCut || !Object.is(bare, raw)) && /^[\d.eE+\s,:[\]{}-]*$/.test(bare)
-      if (isHunted(bare) && !isNumbers) found.set(bare, 'assignment')
+      const isNumbers = (isCut || !Object.is(bare, raw)) && ONLY_NUMBERS.test(bare)
+      // WHY not with a quote in it: of a password that is JSON itself (`{"id":"<v>"}`) the text `id":"<v>` was left, and its copy took the name and the quotes of another document. As it stands it is hunted for whole.
+      const isPart = !Object.is(bare, raw) && /["'`]/.test(bare)
+      if (isHunted(bare) && !isNumbers && !isPart) found.set(bare, 'assignment')
       else if (!isCut && isHunted(raw) && !/\\(?!")|\x1b/.test(raw)) found.set(raw, 'assignment')
     }
     // WHY an argument with a terminal code is read without it as well: with the code its value is not judged to be a secret, and the reading of the whole text without codes records nothing.
@@ -1353,7 +1393,7 @@ function redactToolContexts(text: string, hits: Hits, found: Map<string, string>
       }
     }
   }
-  return hideSpans(text, mergeSpans(spans), hits, found)
+  return hideSpans(text, mergeSpans(spans), hits, found, true)
 }
 
 // A call that names a secret in its first string argument and passes the value as the second one: `vi.stubEnv("API_KEY", "...")`, `monkeypatch.setenv(...)`,
@@ -1660,17 +1700,25 @@ const preparedFor = new WeakMap<Map<string, string>, { size: number; known: Know
 
 // What ends the value of a URL parameter (tool-contexts.ts) and can stand in a password.
 const ENDS_PARAMETER = /[&#<>()[\]{},;|]/
+// What ends the value of a tool, a netrc entry or a call and can stand in a password: a quote, or a written line end or tab. WHY only with something behind it: a value that ends with such a sign took it from the text around it.
+const ENDS_ARGUMENT = /[^"'`\\]["'`\\]+[^"'`\\]/
 const splitFor = new WeakMap<Map<string, string>, { size: number; values: Map<string, string> }>()
-/** The values of `found` that the pass for URL parameters hides only up to one of their characters. WHY none with an escape byte or a backslash: the bracket in them is mostly the one of a terminal code that the value took with it. */
+// The first byte of a terminal code, real or written, or a lone backslash, that a value took with it.
+const ENDS_IN_CODE = /(?:\x1b|\x9b|\\(?:[uU]00[19][bB]|x[19][bB]|033|e)?)\[?$/
+/**
+ * The values of `found` that the passes added after v0.4.0 (URL parameters, tools, netrc, calls) hide only up to one of their characters. WHY none that ends in the start of a terminal code: the
+ * value took it from the text around it.
+ */
 function splitValues(found: Map<string, string>): Map<string, string> {
   let ready = splitFor.get(found)
-  if (ready?.size !== found.size) splitFor.set(found, (ready = { size: found.size, values: new Map([...found].filter(([value]) => ENDS_PARAMETER.test(value) && !/[\x1b\\]/.test(value))) }))
+  if (ready?.size !== found.size) splitFor.set(found, (ready = { size: found.size, values: new Map([...found].filter(([value]) => (ENDS_PARAMETER.test(value) && !/[\x1b\\]/.test(value)) || (ENDS_ARGUMENT.test(value) && !ENDS_IN_CODE.test(value)))) }))
   return ready.values
 }
 
 /**
  * hideKnown for `out`, what the rules left of `text`. A copy that `text` holds whole is hidden whole.
- * WHY: in `?token=<v>` with a `&` in <v> the pass for URL parameters hides the piece in front of the sign first, and behind that mark the copy was no longer found. The rest of it showed, which v0.4.0 hid.
+ * WHY: in `?token=<v>` with a `&` in <v> the pass for URL parameters hides the piece in front of the sign first, and behind that mark the copy was no longer found. The rest of it showed, which v0.4.0 hid. The same in
+ * `sshpass -p <v>` with a written line end or a quote in <v>.
  */
 function hideCopies(text: string, out: string, found: Map<string, string>): string {
   const shown = hideKnown(out, found)
@@ -1760,11 +1808,13 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
     marks.set(span.start, span.marks)
   }
   /** Reads `clean` and hides in `text` what it finds; `placeOf` gives the place in `text` of a character of `clean`, IN_MARK or ADDED_SPACE. Returns the counts of the reading. */
-  const readFree = (clean: string, placeOf: (index: number) => number, hasTools = true): Hits => {
+  const readFree = (clean: string, placeOf: (index: number) => number, hasTools = true, isWhole = false): Hits => {
     const free: Hits = {}
     const values = new Map(found)
     const out = hideKnown(read(clean, free, values, hasTools), values)
     if (Object.is(out, clean)) return free
+    // WHY the values of the whole text go on to the other strings: `API_KEY=<v>ESC[0m` is recorded with its code, or not at all, and a copy of <v> in another string of a JSON line or a tool result showed, which v0.4.0 hid in a line.
+    if (isWhole) passOn(values, found)
     for (const span of newSpans(clean, out)) {
       const own = span.marks
       const taken: number[] = []
@@ -1777,7 +1827,7 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
       if (taken.length === 0) continue
       const from = taken[0]!
       const theirs: string[] = []
-      for (const place of taken) theirs.push(...(marks.get(place) ?? []))
+      for (const place of taken) for (const each of marks.get(place) ?? []) theirs.push(each)
       // Whether a stretch of the readings before begins ahead of this one and runs into it: a code before a value can be hidden with it.
       const enters = hidden[from] === 1 && !marks.has(from)
       const there = theirs.length + (enters ? 1 : 0)
@@ -1838,7 +1888,7 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
     done.add(some.clean)
     parted.push(readFree(some.clean, i => some.at[i]!))
   }
-  const whole = readFree(clean, i => at[i]!)
+  const whole = readFree(clean, i => at[i]!, true, true)
   if (!hidden.includes(1)) return plain
   // WHY: a rule that ends a value at a `;` can end it inside `ESC[01;31m`, and the half of the code that is left would print as text. WHY not a link: its address can hold a hidden password, and the mark stands in it.
   for (const code of text.matchAll(TERMINAL_CODE)) {
@@ -2082,7 +2132,9 @@ function hideBoth(before: string, first: string, second: string, hits: Hits): st
     let group = groups[groups.length - 1]
     if (group === undefined || start >= group.end) groups.push((group = { start, end, own: [], other: [] }))
     group.end = Math.max(group.end, end)
-    ;(isOwn ? group.own : group.other).push(...marks)
+    // WHY one by one: copies that touch each other are one stretch with all their marks, and more than about 120,000 arguments of one call end it with an error.
+    const all = isOwn ? group.own : group.other
+    for (const each of marks) all.push(each)
   }
   const parts: string[] = []
   let done = 0
@@ -2098,7 +2150,7 @@ function hideBoth(before: string, first: string, second: string, hits: Hits): st
         else addHits(hits, { [each.slice(mark("").length - 1, -1)]: 1 })
       }
     }
-    parts.push(text.slice(done, group.start), ...(isMore ? group.other : group.own))
+    parts.push(text.slice(done, group.start), (isMore ? group.other : group.own).join(""))
     done = beforeCutLink(text, group.start, group.end)
   }
   return parts.join("") + text.slice(done)
@@ -2195,8 +2247,8 @@ export function redactDeep(value: unknown): { value: unknown; hits: Hits } {
   // JSON line, is hidden by the decoded pass alone. When walk 3 found nothing new, walk 2 already did the plain pass, so only the decoded one runs.
   // WHY one prepared index for the whole walk: preparing it sorts every value, and the walk calls the copy pass once per string.
   const known = prepareKnown(found)
-  if (!isWider) return { value: mapStrings(old, node => hideKnownDecoded(node, known)), hits }
-  return { value: mapStrings(third, node => hideKnownText(node, known)), hits }
+  i = 0
+  return { value: mapStrings(third, node => hideCutCopies(isWider ? hideKnownText(node, known) : hideKnownDecoded(node, known), originals[i++]!, found)), hits }
 }
 
 // WHY this exists (TRDD-BAQB9SYO): the transcript lane runs a line of JSON through redact() as plain text, and the rules are written for decoded text, so a secret that
@@ -2260,6 +2312,8 @@ function isJsonDocument(text: string): boolean {
 
 const JSON_NESTING_DEPTH = 3
 // An escape byte, or the start of a code written with a backslash.
+// A mark with a character of a secret right beside it: a copy that stood inside a longer secret (`TOKEN="<v><rest>"` with <v> found elsewhere). WHY no `=` and no colon in front: they stand behind a name.
+const GLUED_MARK = new RegExp(`${MARK_BODY}[A-Za-z0-9+/=_.~$!@#%^&*-]|[A-Za-z0-9+/_.~$!@#%^&*-]${MARK_BODY}`)
 const ESCAPE_CODE = /\x1b|\x9b|\\(?:[uU]00[19][bB]|x[19][bB]|033|e)/
 
 /** A member value judged with its key, `"key":"value"` as the rules read a plain JSON pair (the raw line shows the pair only with its escapes); the value, hidden or as it was. */
@@ -2294,7 +2348,7 @@ function redactString(decoded: string, key: string | undefined, hits: Hits, foun
 }
 
 /**
- * `done`, the redacted form of the JSON document `doc`, with everything hidden too that the rules find in the strings of `doc` as they were, for each string that holds an escape code of any kind and in which something is hidden already.
+ * `done`, the redacted form of the JSON document `doc`, with everything hidden too that the rules find in the strings of `doc` as they were, for each string that holds an escape code of any kind, or a mark with something glued to it (GLUED_MARK), and in which something is hidden already.
  * WHY: the raw line is read first, and there a value ends at the backslash of a written code. With a mark in the place of its first piece the value is not judged again in the decoded string, where it goes on
  * behind the code, and v0.4.0, which took no such first piece, hid it whole. Documents that no longer have the same strings stay as they are.
  */
@@ -2312,10 +2366,12 @@ function hideOriginals(doc: string, done: string, depth: number, hits: Hits, fou
     let next = now
     if (isJsonDocument(decoded)) {
       if (depth < JSON_NESTING_DEPTH && isJsonDocument(now)) next = hideOriginals(decoded, now, depth + 1, hits, found)
-    } else if (ESCAPE_CODE.test(decoded)) {
+    } else if (ESCAPE_CODE.test(decoded) || GLUED_MARK.test(now)) {
       const values = new Map<string, string>()
       next = hideBoth(decoded, now, redactString(decoded, key, {}, values), hits)
-      if (next !== now) for (const [value, kind] of values) found.set(value, kind)
+      // WHY also when nothing more is hidden here: the raw line hid the value and recorded it with its code or not at all, and a copy in another string showed, which v0.4.0 hid.
+      if (next === now) passOn(values, found)
+      else for (const [value, kind] of values) found.set(value, kind)
     }
     if (next !== now) wider.set(at, next)
     return decoded
@@ -2376,7 +2432,10 @@ export function redactJsonLine(line: string): { text: string; hits: Hits } {
   // WHY the raw line too, as it was, when it holds a code: a token rule takes the name behind a token and a code (`glpat-<token>\\\\e[m-password=<v>`), and in the raw line the name stands apart from the token.
   if (hasTerminalCode(line)) {
     const more: Hits = {}
-    const both = hideBothStrings(line, out, redactInto(line, {}, new Map(found), true), more)
+    const values = new Map(found)
+    let both = hideBothStrings(line, out, redactInto(line, {}, values, true), more)
+    // WHY the copies of its values: in `API_KEY=<v>\u001b[Kh` the raw line ends the value at the code, and the decoded string took `<v>h`. A copy of <v> in another string showed, which v0.4.0 hid.
+    if (values.size > found.size) both = hideBothStrings(line, both, mapJsonStrings(line, 0, s => hideKnown(s, values)), {})
     if (!Object.is(both, out) && isJsonDocument(both)) {
       out = both
       addHits(hits, more)
@@ -2421,7 +2480,7 @@ function readJsonLines(text: string, original: string, hits: Hits, found: Map<st
         // WHY the walk over the strings with a terminal code (TRDD-Z5T7IXAW): the plain walks after this one hide a copy only where no code cuts it. parseable turns a broken line into the fixed error caught below.
         let out = mapJsonStrings(parseable(redactTokens(line, 0, lineHits, lineFound)), 0, s => (hasTerminalCode(s) ? hideRestPastCodes(s, lineHits, lineFound) : s))
         const old = before?.length === split.lines.length ? before[i]! : line
-        if (old !== line && ESCAPE_CODE.test(old) && isJsonDocument(old)) out = parseable(hideOriginals(old, out, 0, lineHits, lineFound))
+        if (old !== line && (ESCAPE_CODE.test(old) || GLUED_MARK.test(out)) && isJsonDocument(old)) out = parseable(hideOriginals(old, out, 0, lineHits, lineFound))
         addHits(hits, lineHits)
         for (const [value, kind] of lineFound) found.set(value, kind)
         return out
@@ -2447,6 +2506,26 @@ function hideKnownText(text: string, known: Known): string {
   if (known.values.length === 0) return text
   // WHY the plain pass runs after the decoded one, not instead of it: the plain pass hides every copy, also one outside a string (a number); the decoded pass adds the copies behind an escape.
   return hideKnownWith(hideKnownDecoded(text, known), known)
+}
+
+/**
+ * `text`, what the walks left of `original`, with every copy hidden whole that `original` holds whole (see hideCopies), in the decoded strings of a JSON line too. WHY after the last walk: the value of an assignment behind a written line end
+ * is known only when the strings of its JSON line were read, and by then a tool's mark stands in its copy.
+ */
+function hideCutCopies(text: string, original: string, found: Map<string, string>): string {
+  const split = splitValues(found)
+  if (split.size === 0 || Object.is(text, original)) return text
+  const [lines, before] = [text.split("\n"), original.split("\n")]
+  if (lines.length !== before.length) return hideBoth(original, text, hideKnown(original, split), {})
+  return lines
+    .map((line, i) => {
+      const old = before[i]!
+      if (Object.is(line, old)) return line
+      // WHY the line as it is written too: a value that was read in a document inside a string has the backslashes that the written line has.
+      if (isJsonDocument(line) && isJsonDocument(old)) return hideBothStrings(old, line, hideKnown(mapJsonStrings(old, 0, each => hideKnown(each, split)), split), {})
+      return hideBoth(old, line, hideKnown(old, split), {})
+    })
+    .join("\n")
 }
 
 /**
@@ -2518,8 +2597,8 @@ export function redactBlocks(content: readonly Block[]): { content: Block[]; hit
   if (found.size === 0) return { content: isWider ? third : old, hits }
   // WHY walk 4 runs whenever a value was found, also when walk 3 found nothing new: see redactDeep.
   const known = prepareKnown(found)
-  if (!isWider) return { content: mapBlockTexts(old, text => hideKnownDecoded(text, known)), hits }
-  return { content: mapBlockTexts(third, text => hideKnownText(text, known)), hits }
+  i = 0
+  return { content: mapBlockTexts(third, text => hideCutCopies(isWider ? hideKnownText(text, known) : hideKnownDecoded(text, known), originals[i++]!, found)), hits }
 }
 
 /** The same blocks with every text they carry withheld: what a failed scan stores. */

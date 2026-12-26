@@ -1,6 +1,6 @@
 import { describe, expect, test } from "claude-code/testing"
 
-import { mark, redact, redactDeep, redactJsonLine, redactText } from "../patterns"
+import { mark, redact, redactBlocks, redactDeep, redactJsonLine, redactText } from "../patterns"
 import { measureLinear } from "./load/timing"
 
 // WHY this file exists: a password given to a command-line tool, in a netrc entry, to `config set` or in a URL query has no secret name beside it, so it stayed visible (TRDD-ZY42VOQ1, core issue 7).
@@ -77,10 +77,101 @@ describe("a password given to a command-line tool is hidden", () => {
       const [front, rest] = [j("Qz7", "Lm2"), j("Xc9R", "t4Wb")]
       const value = front + sign + rest
       for (const text of [`GET https://h.example/?token=${value}&b=1 then ${key}="${value}"`, `${key}="${value}" then https://h.example/?token=${value}`]) {
-        for (const out of [redact(text).text, redactText(text).text, redactJsonLine(JSON.stringify({ a: text })).text, JSON.stringify(redactDeep({ a: text }).value), JSON.stringify(redactDeep([text, `see https://h.example/?token=${value} end`]).value)]) {
+        for (const out of [redact(text).text, redactText(text).text, redactJsonLine(JSON.stringify({ a: text })).text, JSON.stringify(redactDeep({ a: text }).value), JSON.stringify(redactDeep([text, `see https://h.example/?token=${value} end`]).value), JSON.stringify(redactBlocks([{ type: "text", text: `see https://h.example/?token=${value} end` }, { type: "tool_result", content: text }]).content)]) {
           expect([sign, out.includes(rest), out.includes(front)]).toEqual([sign, false, false])
         }
       }
+    }
+  })
+  // The independent read of ff887e3e: a mark was written into the mark, and all text behind the first copy was lost.
+  test("the text around a password that is hidden already stays", () => {
+    const value = j("7c1e9a4f2b8d", "6035ae17")
+    const NAME = ["DB", "PASSWORD"].join("_")
+    for (const secret of [value, `${value.slice(0, 8)}:${value.slice(8)}`]) for (const flag of ["-u", "--user", "-s -u"]) for (const [open, close] of [["", ""], ['"\x1b[0m', '"'], ['"', "'\""]]) {
+      const text = `use ${secret} MIDDLE\ncurl ${flag} ${NAME}=${open}${secret}${close} h\x1b[0m\nlast`
+      for (const out of [redact(text).text, redactText(text).text, (redactDeep([text]).value as string[])[0]!, (JSON.parse(redactJsonLine(JSON.stringify([text])).text) as string[])[0]!]) {
+        expect([flag, close, out.includes(" MIDDLE\ncurl "), out.endsWith("\nlast")]).toEqual([flag, close, true, true])
+        // A value of hex digits and a stray quote is hunted for with the quote only, as in v0.4.0; with a colon in it it is hidden without it too.
+        if (close !== "'\"" || secret.includes(":")) expect([flag, close, out.includes(secret)]).toEqual([flag, close, false])
+      }
+    }
+    const once = redact(`curl -u ${NAME}=${value} h`).text
+    expect(redact(once).text).toBe(once)
+  })
+  test("a copy of a value with a terminal code behind it is hidden in another string", () => {
+    const value = j("7c1e9a4f2b8d", "6035ae17")
+    const key = ["API", "KEY"].join("_")
+    for (const code of ["\x1b[0m", "\x1b[K", "\x1b(B", "\x1b]8;;http://h\x1b\\", ""]) for (const set of [`${key}=${value}${code}`, `export ${key}=${value}${code} x`, `--${["pass", "word"].join("")} ${value}${code}`]) {
+      const line = JSON.stringify([set, `see ${value} end`, `"\\${value}"`])
+      for (const out of [redactJsonLine(line).text, redactText(line).text, JSON.stringify(redactDeep(JSON.parse(line)).value)]) expect([code, set.length, out.includes(value)]).toEqual([code, set.length, false])
+    }
+  })
+  test("a longer secret that holds the password of a tool is hidden whole in another string of a JSON line", () => {
+    const [value, rest] = [j("7c1e9a4f2b8d", "6035ae17"), j("k7w2q9z4b", "Xm3Vd")]
+    const [NAME, T] = [["DB", "PASSWORD"].join("_"), ["TOK", "EN"].join("")]
+    for (const command of [`sshpass -p ${NAME}=${value} h`, `sshpass -p ${NAME}=\\'${value}\\' h`, `curl -u me:"${value}" h`]) {
+      for (const second of [`run; ${T}="${value}${rest}"`, `x; ${T}="${rest}${value}"`, `config set password --password "${value}=${rest}" h`, `${T}="${value.slice(0, 6)}${rest}${value}"`]) {
+        const line = JSON.stringify({ a: command, b: second })
+        for (const out of [redactText(line).text, redactJsonLine(line).text, JSON.stringify(redactBlocks([{ type: "text", text: line }]).content)]) expect([command.length, second.length, out.includes(rest), out.includes(value)]).toEqual([command.length, second.length, false, false])
+        expect(redactText(redactText(line).text).text).toBe(redactText(line).text)
+      }
+    }
+  })
+  // Emasoft/secrets-shield-core#21, #7: a tool, a netrc entry, a URL parameter and a call end their value at a quote or a written escape, and v0.4.0, which had none of these rules, found the copy whole.
+  test("a copy of a longer secret with a quote or a written escape in it is hidden whole in the argument of a tool", () => {
+    const rest = j("q7Rt2mWz9", "KbX4c")
+    const P = ["pass", "word"].join("")
+    for (const first of ["nW4", j("nW4", "kT8zB2")]) for (const sign of ["\\n", "\\t", "\\r", "\\x", "\\\\", "\\u0041", '"', "'", "`", "&", ";"]) {
+      const value = first + sign + rest
+      // A URL ends at a quote, so the value with one stands in an assignment with the other kind of quotes.
+      const mark = sign === '"' ? "'" : '"'
+      const home = "\"'`".includes(sign) ? `${["DB", "PASSWORD"].join("_")}=${mark}${value}${mark}\n` : `https://u:${value}@h.io `
+      for (const use of [`sshpass -p ${value} h`, `mysql -p${value} h`, `curl -u me:${value} h`, `openssl -passin pass:${value} h`, `machine h login u ${P} ${value}`, `https://h/?token=${value}`, `npm config set ${P} ${value}`, `setenv("${["API", "KEY"].join("_")}", "${value}")`]) {
+        const line = JSON.stringify({ x: home, y: use })
+        for (const out of [redact(home + use).text, redact(`${use}\n${home}`).text, redactText(line).text, JSON.stringify(redactDeep({ x: home, y: use }).value), JSON.stringify(redactBlocks([{ type: "text", text: line }]).content)]) expect([sign, use.slice(0, 9), out.includes(rest)]).toEqual([sign, use.slice(0, 9), false])
+        expect(() => JSON.parse(redactText(line).text)).not.toThrow()
+      }
+    }
+  })
+  test("the password of an option inside a tool password that holds a second assignment is hunted for on its own", () => {
+    const [value, other] = [j("bV3/", "kT8yF6"), j("Qm5", "xW2nR")]
+    const P = ["pass", "word"].join("")
+    for (const tool of [`mysqldump --${P}=`, "docker login -p "]) for (const quote of ["'", '"', "`"]) for (const second of [`;token=${other}`, `,${P}:${other}`]) {
+      const out = redact(`see ${value} and ${tool}${quote}--${P}=${value}${second}${quote} end`).text
+      expect([tool, quote, out.includes(value), out.includes(other)]).toEqual([tool, quote, false, false])
+    }
+  })
+  test("a secret with a terminal code behind it: a copy in another string is hidden, and the document stays whole", () => {
+    const NAME = ["API", "KEY"].join("_")
+    const value = j("7c1e9a4f2b8d", "6035ae17")
+    for (const code of ["\x1b[0m", "\x1b[K", "\x1b(B", "\\x1b[0m"]) for (const behind of ["", "h", "h\\", "2", '"', "'"]) {
+      for (const line of [JSON.stringify({ a: `${NAME}=${value}${code}${behind}`, b: `see ${value} end` }), JSON.stringify([`${NAME}=${value}${code}${behind}`, `\\${value}\\`]), JSON.stringify({ a: JSON.stringify({ q: `${NAME}=${value}${code}${behind}` }), b: value })]) {
+        for (const read of [redactText, redactJsonLine]) {
+          const out = read(line).text
+          expect(() => JSON.parse(out)).not.toThrow()
+          // In a document inside a string the copy is not hunted for in every form, as in v0.4.0.
+          if (!line.includes('\\"q')) expect([read.name, code, behind, out.includes(value)]).toEqual([read.name, code, behind, false])
+        }
+      }
+    }
+    // A list of numbers behind a code is hidden, and the list of the document stays.
+    const list = j("4718,2093,", "6052,8841")
+    const line = `[[${list}],["--token \\\\x1b[0m\\"${list}\\""]]`
+    expect(JSON.parse(redactText(line).text)[0]).toEqual(JSON.parse(`[${list}]`))
+  })
+  test("a number given to a tool leaves the numbers of a line of JSON alone, so its other secrets are read", () => {
+    const [number, value] = [j("-0.77152", "03012345", "678"), j("7c1e9a4f2b8d", "6035ae17")]
+    for (const command of [`curl -u :${number}`, `mysql -p${number}`, `docker login -p ${number}`]) {
+      const out = redactText(`{"a":"${command}","n":${number},"b":"${["tok", "en"].join("")}=\\"${value}\\""}`).text
+      expect([command, (JSON.parse(out) as { n: number }).n, out.includes(value)]).toEqual([command, Number(number), false])
+    }
+  })
+  test("a password that is JSON itself leaves the names of another document alone", () => {
+    const value = j("7c1e9a4f2b8d", "6035ae17")
+    const NAME = ["DB", "PASSWORD"].join("_")
+    const doc = `{"id":"${value}","n":1}`
+    for (const secret of [`{"id":"${value}"}`, `k":"${value}`]) for (const out of [redact(`sshpass -p ${NAME}='${secret}' h\n${doc}`).text.split("\n")[1]!, (JSON.parse(redactText(JSON.stringify({ a: `sshpass -p ${NAME}='${secret}' h`, b: doc })).text) as { b: string }).b]) {
+      expect(Object.keys(JSON.parse(out) as object)).toEqual(["id", "n"])
     }
   })
   test("the copy of such a value is hunted for without the signs of the command beside it", () => {
