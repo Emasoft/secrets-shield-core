@@ -53,4 +53,10 @@ describe('mid-line shapes that are code or prose, not secrets (secrets-shield-co
       j('curl -H "X-Api-', 'Key: ', value, '" https://example.test'),
     ]) hidden(text)
   })
+  test('an assignment right behind an angle bracket is hidden, and markup without a secret stays', () => {
+    const name = ['pass', 'word'].join('')
+    for (const text of [j('<b>', name, '=', value, '</b>'), j('<', name, '=', value, '>'), j('a <', name, ': ', value, '>'), j('echo a>', tok, '="', value, '"')]) hidden(text)
+    const markup = ['<NAME>', '<b>NAME=</b>', '<Input NAME={NAME} />', 'Map<NAME:string>']
+    for (const text of markup) visible(text.replaceAll('NAME', name))
+  })
 })
