@@ -60,6 +60,12 @@ describe("a password given to a command-line tool is hidden", () => {
       const text = command.replaceAll("V", value)
       for (const out of [redact(text).text, redactText(JSON.stringify({ c: text })).text]) expect([command, out.includes(value)]).toEqual([command, false])
     }
+    // Numbers of a document: the marker is a string, and a copy that is a number stays.
+    const number = j("-12345678", ".12345678e5")
+    const list = JSON.stringify(["sshpass -p DB_PASSWORD=", "N", "y"]).replace("\"N\"", number)
+    const copy = JSON.stringify({ command: `sshpass -p DB_PASSWORD=${number}`, lat: "N" }).replace("\"N\"", number)
+    for (const text of [list, copy]) for (const out of [redact(text).text, redactText(text).text]) expect(() => JSON.parse(out)).not.toThrow()
+    expect(redact(list).text).not.toContain(number)
   })
   test("an assignment or a flag whose value holds a URL query or a tool password is hidden whole", { timeoutMs: 60000 }, () => {
     const [one, two] = [j("Qz7Lm2KdXc9", "Rt4WbHn"), j("Hq2Lw7Ec4Ju", "9Fx3Pa6Dv")]
