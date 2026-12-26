@@ -161,6 +161,23 @@ describe('release of a redacted value', () => {
     },
     SLOW,
   )
+
+  test(
+    'a release holds for the exact text that was redacted: after an edit that changes what the rule captures the value is hidden again',
+    async () => {
+      const name = ['PASS', 'WORD'].join('')
+      const value = ['Zq7Lm4', 'Rt9Wx2', 'kVb8'].join('')
+      writeFileSync(at('a.env'), `DB_${name}=${value}\n`)
+      await redact()
+      expect(await release({ id: idOf('a.env', value), roots: [root], dryRun: false })).toMatchObject({ filesRestored: 1, deleted: true })
+      expect((await redact()).summary).toMatchObject({ findings_released: 1, files_redacted: 0 })
+      expect(read('a.env')).toContain(value)
+      writeFileSync(at('a.env'), `DB_${name}=${value}-2\n`)
+      expect((await redact()).summary).toMatchObject({ files_redacted: 1 })
+      expect(read('a.env')).not.toContain(value)
+    },
+    SLOW,
+  )
 })
 
 // These cases need a redacted file and its row only, so they write both by hand instead of running a scan.
@@ -204,6 +221,33 @@ describe('what keeps the row', () => {
   })
 
   // Found by reading the code (TRDD-JUCQD6QL): the walk skips a binary file as one that no redact ever wrote to, and the origin can become one later.
+  test(
+    'a reader of the vault that is not done keeps the delete unconfirmed; vault.ts delete with the same id finishes it',
+    async () => {
+      writeFileSync(at('a.env'), `id=${FALSE_POSITIVE}\n`)
+      await redact()
+      const id = idOf('a.env', FALSE_POSITIVE)
+      // What a scan that is still running does: a read transaction, so the log of the database cannot be emptied.
+      const reader = new Database(join(process.env[VAULT_DIR_ENV]!, 'vault.db'), { readonly: true })
+      reader.run('BEGIN')
+      reader.query('SELECT count(*) FROM sqlite_master').get()
+      try {
+        expect(await release({ id, roots: [root], dryRun: false })).toMatchObject({ filesRestored: 1, releasedPaths: 1, deleted: false, rowKept: 'delete-unconfirmed' })
+      } finally {
+        reader.run('COMMIT')
+        reader.close()
+      }
+      expect(read('a.env')).toBe(`id=${FALSE_POSITIVE}\n`)
+      const again = await run(join(import.meta.dir, '..', 'vault.ts'), ['delete', id])
+      expect({ code: again.code, out: again.out, err: again.err }).toEqual({ code: 1, out: 'not found\n', err: '' })
+      // The row went with the first delete. The second one empties the log, which still held the page with the value.
+      expect(readFileSync(join(process.env[VAULT_DIR_ENV]!, 'vault.db')).includes(FALSE_POSITIVE)).toBe(false)
+      expect(existsSync(join(process.env[VAULT_DIR_ENV]!, 'vault.db-wal')) && readFileSync(join(process.env[VAULT_DIR_ENV]!, 'vault.db-wal')).includes(FALSE_POSITIVE)).toBe(false)
+      expect(hasRow(id)).toBe(false)
+    },
+    SLOW,
+  )
+
   test('an origin file that became binary after the redaction keeps the row while it holds the marker', async () => {
     const id = vaulted('a.env', FALSE_POSITIVE)
     writeFileSync(at('copy.txt'), marker(id))
