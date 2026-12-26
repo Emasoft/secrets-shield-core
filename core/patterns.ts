@@ -1599,7 +1599,7 @@ function knownForms(secret: string): Set<string> {
 }
 
 /** `found` prepared once for many texts: the values longest first with their forms, and the values with a copy in a piece of text, by their place in that order. */
-type Known = { values: Array<{ kind: string; quote: string; forms: string[] }>; present: (piece: string) => number[] }
+type Known = { values: Array<{ kind: string; behind: string; forms: string[] }>; present: (piece: string) => number[] }
 
 // WHY the values with a copy in a piece are picked before the piece is cut (TRDD-CAZIKQVH): cutting every piece by every form of every value grew with pieces times values; measured
 // 2026-11-18, 2,000 JSON lines carrying 4,000 values took 12 s in the JSON-line walks, over the 10 s a hook may take, and a hook that times out after next() leaves the raw result. A form that is
@@ -1612,8 +1612,8 @@ const KEY_MAX = 12
 function prepareKnown(found: Map<string, string>): Known {
   const values = [...found].sort((a, b) => b[0].length - a[0].length).map(([secret, kind]) => {
     // A kind with a quote at its end (redactAssignments): the value was recorded with the quote that closes its string, and that quote goes back behind the mark.
-    const quote = /["']$/.exec(kind)?.[0] ?? ""
-    return { kind: kind.slice(0, kind.length - quote.length), quote, forms: [...knownForms(secret)] }
+    const behind = /["']$/.exec(kind)?.[0] ?? ""
+    return { kind: kind.slice(0, kind.length - behind.length), behind, forms: [...knownForms(secret)] }
   })
   const forms = values.flatMap((value, i) => value.forms.map(form => [i, form] as const))
   if (forms.length <= INDEX_FROM) {
@@ -1686,10 +1686,10 @@ function hideKnownWith(text: string, known: Known): string {
 function hidePiece(piece: string, values: Known['values']): string {
   if (values.length === 0) return piece
   let pieces: Array<{ piece: string; hidden: boolean; copy?: string }> = [{ piece, hidden: false }]
-  for (const { kind, quote, forms } of values) {
+  for (const { kind, behind, forms } of values) {
     for (const variant of forms) {
       // The quote as this form writes it, with a backslash or as `%22`.
-      const kept = quote === "" ? "" : (/(?:\\?["']|%22)$/.exec(variant)?.[0] ?? "")
+      const kept = behind === "" ? "" : (/(?:\\?["']|%22)$/.exec(variant)?.[0] ?? "")
       const next: typeof pieces = []
       for (const part of pieces) {
         const bits = part.hidden ? [part.piece] : part.piece.split(variant)

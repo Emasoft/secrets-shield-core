@@ -79,7 +79,8 @@ describe("assignment lines (secrets-shield-core#28)", () => {
       expect(out.split(/["']/).length).toBe(text.split(/["']/).length)
       if (!text.includes("'")) expect(() => JSON.parse(out)).not.toThrow()
     }
-    for (const quote of ['"', "'"]) for (const comma of [",", ""]) for (const [command, flag] of [["curl ", " -b session="], ["curl ", " -u me:"], ["mysql", " -p"], [["open", "ssl enc"].join(""), " -k "]]) {
+    const cipher = ["openssl enc", " -k "]
+    for (const quote of ['"', "'"]) for (const comma of [",", ""]) for (const [command, flag] of [...["-b session=", "-u me:"].map(rest => ["curl ", ` ${rest}`]), ["mysql", " -p"], cipher]) {
       const out = redact(`${command} \\\n${quote}API_KEY=${strong}${quote}${comma}\n${quote}${flag}${hex}${quote}`).text
       expect(out).not.toContain(strong)
       expect([command, out.includes(hex)]).toEqual([command, false])
