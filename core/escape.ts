@@ -14,16 +14,7 @@ const WRITTEN_START = String.raw`\\{1,16}${WRITTEN_ESC}`
 const WRITTEN = String.raw`(?<!\\)${WRITTEN_START}`
 // The written ESC \ at the end of a link. WHY at most twice the backslashes of its ESC: a code written with n of them writes its own backslash with 2n, and the next one opens the escape behind the link (`\u001b\\\n`).
 // Taken too, it left a bare `n` that went with the secret, and the line was no JSON.
-// WHY three ends: a link that another written ESC breaks off (`\u001b]8;;h\u001b\u001b[0m`) has no backslash of its own, and with the one of the next escape taken half of that escape was left and the line was no JSON. It ends before a
-// code that follows, and takes a second ESC that starts none with it: left there, that ESC cut the secret around the link.
-// WHY the second ESC alone only as `\u001b`: in `\e]8;;h\e\ey...` the letter behind the last backslash is the first one of a JWT, and with it gone no rule knew the token. Any form of it is taken when the backslash of the end follows.
-const WRITTEN_END = Array.from({ length: 16 }, (_, i) => {
-  const n = 16 - i
-  const esc = String.raw`\\{${n}}${WRITTEN_ESC}`
-  const json = String.raw`\\{${n}}[uU]001[bB]`
-  // WHY the breaks first: of two backslashes before the next ESC the last form would take one.
-  return String.raw`${esc}(?=${esc}(?:\[[0-9;:]*[mK]|\(B|\]))|${esc}${esc}\\{${2 * n}}(?![uU]001[bB])|${json}${json}|${esc}\\{1,${2 * n}}(?![uU]001[bB])`
-}).join('|')
+const WRITTEN_END = Array.from({ length: 16 }, (_, i) => String.raw`\\{${16 - i}}${WRITTEN_ESC}\\{1,${2 * (16 - i)}}`).join('|')
 const COLOUR = String.raw`(?:\[[0-9;:]*m|\[[0-9]*K|\(B)`
 const WRITTEN_LINK = String.raw`\][^\\"\r\n\x07\x1b\x9c]*`
 const WRITTEN_BEL = String.raw`\\{1,16}(?:[uU]0007|x07|007|a)`
