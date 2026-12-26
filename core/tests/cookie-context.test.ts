@@ -172,10 +172,10 @@ describe('a number behind a string that ends in the name of a secret', () => {
   })
   // v0.4.0 hid it with the commas, and the line was broken.
   test('is hidden behind another name, and the line stays JSON', () => {
-    for (const name of ['password=', 'x token=', 'api_key=']) for (const [doc, done] of [[`["${name}",${number},"y"]`, [name, mark('assignment'), 'y']], [`["${name}",${number},-1.5e3,"y"]`, [name, mark('assignment'), mark('assignment'), 'y']]] as const) {
+    for (const name of ['password=', 'x token=', 'api_key=']) for (const [doc, done] of [[`["${name}",${number},"y"]`, [name, mark('assignment'), 'y']], [`["${name}",${number},-15.5e3,"y"]`, [name, mark('assignment'), mark('assignment'), 'y']]] as const) {
       for (const out of [redact(doc).text, redactJsonLine(doc).text]) expect(JSON.parse(out)).toEqual(done)
     }
-    for (const doc of ['["password=",true,null,"y"]', `["count=",${number},"y"]`]) expect(redact(doc).text).toBe(doc)
+    for (const doc of ['["password=",true,null,"y"]', '["password=",[null,1],404,"y"]', `["count=",${number},"y"]`]) expect(redact(doc).text).toBe(doc)
   })
 })
 

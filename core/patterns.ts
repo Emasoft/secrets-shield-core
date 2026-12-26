@@ -1069,9 +1069,10 @@ function hideInline(text: string, re: RegExp, hits: Hits, found: Map<string, str
       }
       re.lastIndex = last
     } else {
-      // WHY: in `["password=",123...,"y"]` the quote that closes the string reads as the opening one of a value, and withinString drops what stands between two strings. v0.4.0 hid it with its commas and broke the line.
+      // WHY: in `["password=",123...,"y"]` the quote that closes the string reads as the opening one of a value, and withinString drops what stands between two strings. v0.4.0 hid it with its commas and broke the line. WHY four characters: a PIN is the
+      // shortest secret of digits, and a count (`["password:",[null,1],""]`) is none.
       if (span === undefined && quote === '"' && hides(value)) {
-        for (const number of value.matchAll(/(?<=[:,[\s])-?\d[\d.eE+-]*(?=[,\]}\s]|$)/g)) {
+        for (const number of value.matchAll(/(?<=[:,[\s])-?\d[\d.eE+-]{3,}(?=[,\]}\s]|$)/g)) {
           const from = start + number.index
           assigned?.push({ name: m.index, start: from, end: from + number[0].length })
           hits.assignment = (hits.assignment ?? 0) + 1
@@ -1766,16 +1767,17 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
     // Its counts are not used, as those of the second reading.
     readFree(rest.clean, i => left.places[rest.at[i]!]!, false)
   }
-  // WHY parted in two ways: `AKIA<8>ESC[m<8>ESC[mdb_ESC[mpassword=` needs a space at the second code, where the name starts, and `AKIA<8>ESC[m<8>ESC[mpassword=` none at the first, where a name could start too.
+  // WHY parted in more than one way: `AKIA<8>ESC[m<8>ESC[mdb_ESC[mpassword=` needs a space at the second code, where the name starts, and `AKIA<8>ESC[m<8>ESC[mpassword=` none at the first, where a name could start too.
+  // WHY with a scheme of 31, of 91 and of no characters: the rest of a token in front of `://` reads as one. `npm_<6>ESC[m<36>://user:<v>@host` needs a space there, or the password stays visible, and a token or a cookie value that a code cuts
+  // needs none: with a space in every reading none had it whole.
   const parted: Hits[] = []
-  const apart = partAtCodes(clean, at, false)
-  if (apart !== undefined) parted.push(readFree(apart.clean, i => apart.at[i]!))
-  const late = partAtCodes(clean, at, true)
-  if (late !== undefined && late.clean !== apart?.clean) parted.push(readFree(late.clean, i => late.at[i]!))
-  // WHY a reading of its own for a long scheme: the rest of a token in front of `://` reads as one, `npm_<6>ESC[m<36>://user:<v>@host`, and the password stayed visible without a space before it. With a space in every reading the token itself
-  // was read by none when a word is glued to its other end.
-  const long = partAtCodes(clean, at, false, true)
-  if (long !== undefined && long.clean !== apart?.clean && long.clean !== late?.clean) parted.push(readFree(long.clean, i => long.at[i]!))
+  const done = new Set([clean])
+  for (const [isLate, scheme] of [[false, SCHEME], [true, SCHEME], [false, LONG_SCHEME], [false, NO_SCHEME], [true, NO_SCHEME]] as const) {
+    const some = partAtCodes(clean, at, isLate, scheme)
+    if (some === undefined || done.has(some.clean)) continue
+    done.add(some.clean)
+    parted.push(readFree(some.clean, i => some.at[i]!))
+  }
   const whole = readFree(clean, i => at[i]!)
   if (!hidden.includes(1)) return plain
   // WHY: a rule that ends a value at a `;` can end it inside `ESC[01;31m`, and the half of the code that is left would print as text. WHY not a link: its address can hold a hidden password, and the mark stands in it.
@@ -1793,13 +1795,15 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
 // The beginning of a secret that a rule knows by its form, of a URL, a cookie or a credential header, or of a command or an entry that takes a password (tool-contexts.ts, tool-commands.ts). A rule that comes before the token rules that take any letter, or a secret of nothing but letters and digits, needs none. WHY only the beginning: a wrong guess costs one more reading, in which a word has a space in it, and shows nothing.
 // WHY limits on the runs: the test is made at each code that stands inside a word, and the run behind it can be the whole text.
 const BEGINS =
-  /^(?:GOCSPX-|ya29\.|1\/\/0|AKIA|ASIA|gh[pousr]_|github_pat_|gl[a-z]{2,6}-|[sr]k[-_]|xapp-|xox[a-z][-.]|whsec_|AIza|eyJ|npm_|dckr_|pypi-|hf_|SG\.|Bearer[ \t]|(?:curl|sshpass|docker|openssl|mysql[a-z]*|mariadb[a-z-]*)(?:\.exe)?[ \t\x22\x27\x60\\]|config(?:ure)?[ \t]+set[ \t]|(?:machine|default)\s|(?:set-)?cookie["']?[ \t]{0,3}[=:]|(?:proxy-)?authorization["']?[ \t]{0,3}[=:]|[a-z][a-z0-9+.-]{0,30}:\/\/)/i
-const LONG_SCHEME = /^[a-z][a-z0-9+.-]{31,90}:\/\//i
+  /^(?:GOCSPX-|ya29\.|1\/\/0|AKIA|ASIA|gh[pousr]_|github_pat_|gl[a-z]{2,6}-|[sr]k[-_]|xapp-|xox[a-z][-.]|whsec_|AIza|eyJ|npm_|dckr_|pypi-|hf_|SG\.|Bearer[ \t]|(?:curl|sshpass|docker|openssl|mysql[a-z]*|mariadb[a-z-]*)(?:\.exe)?[ \t\x22\x27\x60\\]|config(?:ure)?[ \t]+set[ \t]|(?:machine|default)\s|(?:set-)?cookie["']?[ \t]{0,3}[=:]|(?:proxy-)?authorization["']?[ \t]{0,3}[=:])/i
+const SCHEME = /^[a-z][a-z0-9+.-]{0,30}:\/\//i
+const LONG_SCHEME = /^[a-z][a-z0-9+.-]{0,90}:\/\//i
+const NO_SCHEME = /^(?!)/
 const NAME_AND_SIGN = /^(-{0,2})([A-Za-z_][A-Za-z0-9_.-]{0,60})["']?[ \t]{0,3}[=:]/
-/** Whether a secret begins at `at` of `clean`; `isCut` tells whether a code stood right before a place. `isLate`: the name of a secret begins at the last code before which it is one, and it can start with dashes. `isLong`: a scheme of up to 91 characters is one too. */
-function startsBeginning(clean: string, at: number, isCut: (place: number) => boolean, isLate: boolean, isLong: boolean): boolean {
+/** Whether a secret begins at `at` of `clean`; `isCut` tells whether a code stood right before a place. `isLate`: the name of a secret begins at the last code before which it is one, and it can start with dashes. `scheme`: what begins a URL. */
+function startsBeginning(clean: string, at: number, isCut: (place: number) => boolean, isLate: boolean, scheme: RegExp): boolean {
   const text = clean.slice(at, at + 96)
-  if (BEGINS.test(text) || (isLong && LONG_SCHEME.test(text))) return true
+  if (BEGINS.test(text) || scheme.test(text)) return true
   // WHY only the name of a secret: a code can stand inside a name, and a space before the rest of it would break the name.
   const named = NAME_AND_SIGN.exec(text)
   if (named === null || !isSecretName(named[2]!)) return false
@@ -1811,9 +1815,9 @@ function startsBeginning(clean: string, at: number, isCut: (place: number) => bo
 }
 
 /**
- * `clean`, the text without codes, with a space before each beginning that a removed code glued to the word before it, and the places of its characters (ADDED_SPACE for the space); undefined when there is none. `isLate` and `isLong`: see startsBeginning.
+ * `clean`, the text without codes, with a space before each beginning that a removed code glued to the word before it, and the places of its characters (ADDED_SPACE for the space); undefined when there is none. `isLate` and `scheme`: see startsBeginning.
  */
-function partAtCodes(clean: string, at: readonly number[], isLate: boolean, isLong = false): { clean: string; at: number[] } | undefined {
+function partAtCodes(clean: string, at: readonly number[], isLate: boolean, scheme: RegExp): { clean: string; at: number[] } | undefined {
   const parts: string[] = []
   const places: number[] = []
   let done = 0
@@ -1823,7 +1827,7 @@ function partAtCodes(clean: string, at: readonly number[], isLate: boolean, isLo
     for (; done < end; done++) places.push(at[done]!)
   }
   for (let i = 1; i < clean.length; i++) {
-    if (!isCut(i) || !/[\w-]/.test(clean[i - 1]!) || !startsBeginning(clean, i, isCut, isLate, isLong)) continue
+    if (!isCut(i) || !/[\w-]/.test(clean[i - 1]!) || !startsBeginning(clean, i, isCut, isLate, scheme)) continue
     copy(i)
     parts.push(' ')
     places.push(ADDED_SPACE)

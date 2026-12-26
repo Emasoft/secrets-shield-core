@@ -47,6 +47,9 @@ describe('two secrets glued together by a terminal code, each cut by one', () =>
       expect(shown(redact(`x${ESC}[m${cut(short, at, `${ESC}[m`)}://`).text.split(`${ESC}[m`).join(''), short)).toBeLessThan(8)
       expect(shown(redact(`${cut(long, at, `${ESC}[m`)}${ESC}[mhttps://`).text.split(`${ESC}[m`).join(''), long)).toBeLessThan(8)
     }
+    // The same with a cookie value, whose rest is short enough for a scheme.
+    const session = ['Coo', 'kie: session='].join('')
+    expect(redact(`yon${COLOUR}${session}${cut(hex, 7, `${ESC}[m`)}://`).text).not.toContain(hex.slice(8))
   })
 
   // The end of a link is ESC and a backslash. The backslash of the next escape of the JSON was taken for it, and the line came back broken in 0.5.0-rc6 to rc8.
