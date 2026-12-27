@@ -912,7 +912,13 @@ describe("known miss: copies that v0.4.0 found by a sign beside them", () => {
     for (const each of [float, fake(j("4718", "2093,", "6052", "8841"))]) check("the copy of a number given to a tool stays", redact(`sshpass -p ${each} h\nsee ${each} end`).text.split(each).length === 2)
     check("with a name in front too", redact(`sshpass -p ${["DB", "PASSWORD"].join("_")}=${float} h\nsee ${float} end`).text.split(float).length === 2)
     const secret = fake(j("7c1e9a4f2b8d", "6035ae17"))
+    const [longer, end] = [fake(j("Hq2Lw7Ec", "4J")), fake(j("u9Fx", "3PzK"))]
+    const overlap = redact(`docker login -pDB_PASSWORD=${longer}\\n${end}://u:${longer.slice(-1)}\\n${end}@h`).text
+    check("of two secrets that overlap the end of one stays", overlap.includes(end) && !overlap.includes(longer))
     const weak = fake(j("Ab3dE5f", "G7"))
+    const short = fake(j("Rt5vN", "x8Q2"))
+    const pair = JSON.parse(redactText(JSON.stringify([short, `pass:"${short}`])).text) as string[]
+    check("a weak value at the end of a string: its copy stays, and the line stays JSON", pair[0] === short && !pair[1]!.includes(short))
     const quote = JSON.parse(redactText(JSON.stringify({ a: JSON.stringify({ x: `t ${weak}` }), b: `sshpass -p '${weak}"' h` })).text) as { a: string }
     check("a weak value with a quote is hidden in a document in a string, which stays whole", !quote.a.includes(weak) && typeof JSON.parse(quote.a).x === "string")
     const mixed = JSON.stringify(["", `${secret} mysqldump --${["pass", "word"].join("")}=\\"--${["pass", "word"].join("")}="${secret}`])
@@ -938,7 +944,7 @@ describe("known miss: the rest of an unquoted value", () => {
       if (sign !== "\\") check(`in quotes all of it is hidden with ${sign}`, !redact(`use ${name}="${first}${sign}${rest}" end`).text.includes(rest))
       check(`at the start of a line with ${sign}`, redact(`${name}=${first}${sign}${rest}`).text.includes(rest) === ")]{};,".includes(sign))
     }
-    check("a parenthesis reads as a call", redact(`use ${name}=${first}(${rest}`).text.includes(first))
+    for (const sign of ["(", "["]) check(`${sign} reads as a call or an index`, redact(`use ${name}=${first}${sign}${rest}`).text.includes(first))
   })
 })
 

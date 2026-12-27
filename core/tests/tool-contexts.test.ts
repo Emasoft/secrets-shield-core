@@ -151,6 +151,13 @@ describe("a password given to a command-line tool is hidden", () => {
         }
       }
     }
+    // A bracket inside a copy passed for the one that ends the line; at the end of a line with a code the first and last digit stayed.
+    const [secret, digits] = [j("Hn5bV3kT", "8yF6Q7"), j("48213377", "48213376")]
+    for (const line of [`["${P}=",${digits},"see\\nDB_PASSWORD=${secret}","sshpass -p nW4kT8z]${rest} h","${P}=","nW4kT8z]${rest}"]`, `["\\u001b[0mzebra","${P}=",${digits},"x\\nDB_PASSWORD=${secret}"]`, `["${P}=",${digits},"zebra\\u001b[0m"]`]) {
+      const out = redactText(line).text
+      expect((JSON.parse(out) as string[]).length).toBe((JSON.parse(line) as string[]).length)
+      expect([out.includes(secret), out.includes(rest), out.includes(digits.slice(0, 4))]).toEqual([false, false, false])
+    }
     const NAME = ["API", "KEY"].join("_")
     const value = j("7c1e9a4f2b8d", "6035ae17")
     const text = `${list}\n${NAME}=${value.slice(0, 5)}\x1b[0m${value.slice(5)} y`
