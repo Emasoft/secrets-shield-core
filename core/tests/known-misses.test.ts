@@ -958,3 +958,16 @@ describe("known miss: a value in front of an escaped quote", () => {
     }
   })
 })
+
+describe("known miss: a link that another code breaks off", () => {
+  test("KNOWN MISS password-behind-a-broken-off-link: a password that a link code cuts stays visible in a line of JSON when another code breaks the link off, with a whole link it is hidden", () => {
+    const [first, rest] = [fake(j("Qw7xKp", "2mZt")), fake(j("Rt9rLv", "4nHd"))]
+    const line = (code: string) => JSON.stringify({ t: `https://u:${first}${ESC}]8${code};;http://h${ESC}${BS}${rest}@h` })
+    for (const read of [(text: string) => redactText(text).text, (text: string) => JSON.stringify(redactJsonLine(text))]) {
+      const broken = read(line(`${ESC}[31m`))
+      check("both parts are visible behind a broken link", broken.includes(first) && broken.includes(rest))
+      const whole = read(line(""))
+      check("both parts are hidden with a whole link", !whole.includes(first) && !whole.includes(rest))
+    }
+  })
+})
