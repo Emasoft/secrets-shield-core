@@ -1570,25 +1570,52 @@ function hideGluedKeys(text: string, hits: Hits, found: Map<string, string>): st
 
 // The name of an assignment, and behind an operator in its expression a string in quotes (also written `\\"`): `password = env.PW || "<v>"`, `??`, `or`, `else`, and both strings of `c ? "<a>" : "<b>"` (secrets-shield-core#26).
 const ASSIGNED_NAME = /(?<![\w.$-])([A-Za-z_][\w.-]*)["']?[ \t]*(?:=(?![=>~])|:(?![:=]))/g
-const DEFAULT_VALUE = /(\|\||\?\?|\bor\b|\belse\b|\?|:)[ \t]*\\*(["'`])([^"'`\\\s]{6,200})\\*\2/g
-// How far the expression is read. It ends sooner at a line end, `;`, `,`, `{` or `}`.
+const DEFAULT_VALUE = /(\|\||\?\?|\bor\b|\belse\b|\?|:)[\s(]*\\*(["'`])([^"'`\\\s]{6,200})\\*\2/g
+// The string right behind the sign when an operator follows it: `password = "<a>" if ok else "<b>"`, `"<a>" or x`.
+const FIRST_VALUE = /^[\s(]*\\*(["'`])([^"'`\\\s]{6,200})\\*\1[\s)]*(?:if\b|or\b|\|\||\?\?)/
+// How far the expression is read. It ends sooner at `;`, `,`, `{`, `}` or a line end, but goes on over one behind the sign, an operator or a bracket, and before a line that starts with an operator: formatters wrap a long condition that way.
 const LONGEST_EXPRESSION = 300
+const OPEN_END = /(?:^|\|\||[?:(]|\bor|\belse)[ \t]*$/
+const NEXT_LINE = /^\r?\n[ \t]*/
+const OPERATOR_FIRST = /^(?:\|\||[?:]|(?:or|if|else)\b)/
+
+/** The expression that starts at `from`. */
+function expressionAt(text: string, from: number): string {
+  const part = text.slice(from, from + LONGEST_EXPRESSION)
+  for (let end = 0; ; ) {
+    const line = /^[^\r\n;,{}]*/.exec(part.slice(end))![0]
+    end += line.length
+    const gap = NEXT_LINE.exec(part.slice(end))?.[0].length ?? 0
+    if (gap === 0 || !(OPEN_END.test(line) || OPERATOR_FIRST.test(part.slice(end + gap)))) return part.slice(0, end)
+    end += gap
+  }
+}
+
+/** Whether a string of an expression has the shape of a password; see redactDefaults. */
+function hasPasswordShape(name: string, value: string): boolean {
+  return /\d/.test(value) && ((/[a-z]/.test(value) && /[A-Z]/.test(value)) || value.length >= 16) && !/^[A-Z][A-Z0-9_]*$/.test(value) && looksSecret(value, false) && !isPagePosition(name, value)
+}
 
 /**
- * Hides the strings of DEFAULT_VALUE behind the name of a secret.
+ * Hides the strings of DEFAULT_VALUE and FIRST_VALUE behind the name of a secret.
  * WHY only a value with a digit, and with letters of both cases or 16 characters, that is no name (`base64` and `sha256` have a digit too), though the same word right behind the `=` is hidden: of 160 strings right behind an operator in a sample of real source trees 3 had a digit; 6 were names of variables and 72 shorter than six letters. Of the 79 left 48 were placeholders (`change-me`) and results (`present`) by their words; of the other 31 (11 different ones) 10 stood under `password` and can be real defaults. The rule leaves those too.
  */
 function redactDefaults(text: string, hits: Hits, found: Map<string, string>): string {
-  if (!/\|\||\?|\bor\b|\belse\b/.test(text)) return text
+  if (!/\|\||\?|\b(?:or|if|else)\b/.test(text)) return text
   const spans: Array<[number, number]> = []
   for (const name of text.matchAll(ASSIGNED_NAME)) {
     if (!isSecretName(name[1]!) || isStrongName(name[1]!)) continue
     const from = name.index + name[0].length
-    const expression = /^[^\r\n;,{}]*/.exec(text.slice(from, from + LONGEST_EXPRESSION))![0]
+    const expression = expressionAt(text, from)
+    const firstString = FIRST_VALUE.exec(expression)
+    if (firstString && hasPasswordShape(name[1]!, firstString[2]!)) {
+      const start = from + firstString[0].indexOf(firstString[2]!)
+      spans.push([start, start + firstString[2]!.length])
+    }
     for (const m of expression.matchAll(DEFAULT_VALUE)) {
       const value = m[3]!
       if (m[1] === ":" && !expression.slice(0, m.index).includes("?")) continue
-      if (!/\d/.test(value) || !((/[a-z]/.test(value) && /[A-Z]/.test(value)) || value.length >= 16) || /^[A-Z][A-Z0-9_]*$/.test(value) || !looksSecret(value, false) || isPagePosition(name[1]!, value)) continue
+      if (!hasPasswordShape(name[1]!, value)) continue
       const start = from + m.index + m[0].indexOf(value, m[1]!.length)
       spans.push([start, start + value.length])
     }

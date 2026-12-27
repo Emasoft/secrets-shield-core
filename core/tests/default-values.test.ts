@@ -22,21 +22,42 @@ describe("a password behind an operator of an assignment", () => {
       expect((JSON.parse(redactText(JSON.stringify({ c: text })).text) as { c: string }).c).toBe(hidden)
     }
   })
+  test("is hidden when the expression goes over line ends, stands in brackets or has the string first", () => {
+    for (const nl of ["\n", "\r\n"]) {
+      for (const form of [
+        ["password = ok", "  ? A", "  : B"], ["password = ok ?", "  A :", "  B"], ["const password =", "  ok ? A : B;"], ["  password: ok", "    ? A", "    : B,"], ["password = ok ? A", "  : B"],
+        ["password = env.PW ||", "  A"], ["password = env.PW", "  ?? A"], ["password = (", "    A", "    if ok", "    else B", ")"], ["password = (ok) ? (A) : (B)"], ["password = A if ok else B"], ["password = A or read()"], ["password = A || read()"],
+      ]) {
+        const text = form.join(nl).replace("A", `"${V}"`).replace("B", `"${W}"`)
+        const hidden = form.join(nl).replace("A", `"${M}"`).replace("B", `"${M}"`)
+        expect(redact(text).text).toBe(hidden)
+        expect(redactText(text).text).toBe(hidden)
+        expect((JSON.parse(redactJsonLine(JSON.stringify({ c: text })).text) as { c: string }).c).toBe(hidden)
+      }
+    }
+  })
+  test("the next line is read only when the expression goes on", () => {
+    for (const text of [
+      `password = read()\nurl = a || "${V}"`, `password = a ||\n  b\nurl = c || "${V}"`, `password: a ? b : c,\n  id: d || "${V}"`, `password = ok\n\n  ? "${V}"`, `password:\n  name: "${V}"`, `password = "auto" if ok else "manual"`, `password = ok\n  ? "present"\n  : "missing"`,
+    ]) expect(redact(text)).toEqual({ text, hits: {} })
+  })
   test("names, words, results and other members are left", () => {
     for (const text of [
       'token = os.environ.get("HF_TOKEN") or os.environ.get("HF_TOKEN_2")', 'api_key = key or "FMP_API_KEY2"', 'token = opts.token || "auto"', 'password = ok ? "present" : "missing"',
       `c ? "${"PASS"}" : "${"FAIL"}"`, 'token = a ? "utf-8" : "base64"', `x = env.X || "${V}"`, `if (token == a || "${V}") y()`, `password = read(); url = a || "${V}"`, `const t = { token: a, id: b || "${V}" }`, 'secretName = a || "my-secret-2"',
     ]) expect(redact(text)).toEqual({ text, hits: {} })
   })
-  test("many names on one line take linear time", { timeoutMs: 120000 }, () => {
-    const cpu = (n: number): number => {
-      const text = "token=a||b?c:d ".repeat(n)
+  test("many names take linear time, on one line and over many", { timeoutMs: 120000 }, () => {
+    const cpu = (n: number, unit: string): number => {
+      const text = unit.repeat(n)
       const from = process.cpuUsage()
       redact(text)
       const { user, system } = process.cpuUsage(from)
       return (user + system) / 1000
     }
-    cpu(1000)
-    expect(cpu(16000) / cpu(4000)).toBeLessThan(10)
+    for (const unit of ["token=a||b?c:d ", "token=\n?\n(\n:\n", 'token="a" if (\n']) {
+      cpu(1000, unit)
+      expect(cpu(16000, unit) / cpu(4000, unit)).toBeLessThan(10)
+    }
   })
 })
