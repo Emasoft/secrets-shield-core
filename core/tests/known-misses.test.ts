@@ -942,6 +942,11 @@ describe("known miss: copies that v0.4.0 found by a sign beside them", () => {
       check("a number is hidden in both places", !out.includes(float))
       expect(() => JSON.parse(out)).toThrow()
     }
+    const items = fake(j("5829", "3104,", "7163", "9952"))
+    const docker = JSON.stringify("docker login -p`NAME=\"LIST\"".replace("NAME", ["pass", "word"].join("")).replace("LIST", items))
+    const broken = redact(`{"a":[${items}],"b":${docker}}`).text
+    check("a list of numbers is hidden in both places", !broken.includes(items))
+    expect(() => JSON.parse(broken)).toThrow()
   })
 })
 

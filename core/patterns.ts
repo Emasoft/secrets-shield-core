@@ -22,6 +22,9 @@ const MARK = new RegExp('^' + MARK_BODY + '$')
 const MARKS = new RegExp(MARK_BODY, 'g')
 // Cuts a text at its markers; the capture group keeps each marker as an odd entry. Not global: String.split ignores lastIndex.
 const MARK_SPLIT = new RegExp('(' + MARK_BODY + ')')
+// With the quotes around a mark: a hidden number of a JSON document is a mark in quotes that the text did not have.
+const QUOTED_MARK_SPLIT = new RegExp('("' + MARK_BODY + '"|' + MARK_BODY + ')')
+const withoutQuotes = (each: string): string => (each.startsWith('"') ? each.slice(1, -1) : each)
 // Built from MARK_BODY so the marker grammar has one source.
 // WHY URL-password redaction reads the text by hand and no regex repeats a group over it (TRDD-AGV84UGC; the measurements are TRDD-HF7GNHNF and TRDD-AGOEWF2E): measured under claude plugin test, a greedy loop over a GROUP
 // (a group that repeats a character run and a colon or a marker, as the user part, the password and the port-skip query once did) has two iteration-count ceilings in that engine: the loop
@@ -1938,7 +1941,7 @@ function readPastCodes(text: string, hits: Hits, found: Map<string, string>, rea
     if (!code[0].includes(']') && hidden.subarray(from, to).includes(1)) hidden.fill(1, from, to)
   }
   // The readings of the whole text find mostly the same secrets, so a kind counts as its larger number, as in redactAnsi. A kind that only pieces had is not counted.
-  const kinds = new Set([...marks.values()].flat())
+  const kinds = new Set([...marks.values()].flat().map(withoutQuotes))
   for (const some of [counts, earlier, ...parted]) for (const [kind, n] of Object.entries(some)) if (whole[kind] !== undefined || kinds.has(mark(kind))) whole[kind] = Math.max(whole[kind] ?? 0, n)
   addHits(hits, whole)
   return render().text
@@ -2017,7 +2020,13 @@ function placesOf(before: string, spans: readonly Span[]): number[] {
  * when a piece of text that stayed also occurs inside a secret, the place of a stretch can be off, the result cannot.
  */
 function newSpans(before: string, after: string): Span[] {
-  const parts = after.split(MARK_SPLIT)
+  // WHY a second try with the quotes around the marks: a hidden number of a JSON document is a mark in quotes that `before` did not have. No piece behind it was found, the rest of the text was one stretch, and no reading without codes could hide a secret in it.
+  return spansBetween(before, after, MARK_SPLIT) ?? spansBetween(before, after, QUOTED_MARK_SPLIT) ?? spansBetween(before, after, MARK_SPLIT, true)!
+}
+
+/** One try of newSpans: `after` cut at its marks by `split`; undefined when a piece that stayed has no place in `before`, or with `isLast` one stretch from there to the end. */
+function spansBetween(before: string, after: string, split: RegExp, isLast = false): Span[] | undefined {
+  const parts = after.split(split)
   // WHY the marks of `before` are covered: a short piece between two secrets (a colon, a hyphen) also occurs inside the text of a mark.
   const cover = unusedCharacter(before)
   const open = before.replace(MARKS, old => cover.repeat(old.length))
@@ -2035,7 +2044,7 @@ function newSpans(before: string, after: string): Span[] {
     let start = at
     let end = i < parts.length ? open.indexOf(piece, at + 1) : before.length - piece.length
     // WHY a way out for a case that cannot come up (each piece stands in `before`, in this order): redact must never throw, and never show what a rule hid.
-    if (end <= at) return [...spans, { start, end: before.length, marks: [...marks, piece, ...parts.slice(i)] }]
+    if (end <= at) return isLast ? [...spans, { start, end: before.length, marks: [...marks, piece, ...parts.slice(i)] }] : undefined
     at = end + piece.length
     while (marks.length > 1 && before.startsWith(marks[0]!, start)) start += marks.shift()!.length
     while (marks.length > 1 && before.slice(start, end).endsWith(marks[marks.length - 1]!)) end -= marks.pop()!.length
@@ -2082,13 +2091,14 @@ function wholeLength(text: string, length: number): number {
  * The stretches of `text` that are hidden in `shown`, a redaction of it, each with the marks that stand for it, or undefined when `shown` is no redaction of it: its characters without the marks do not stand in `text` in this order.
  * `text` without them is what `shown` shows, always.
  * WHY not newSpans: readPastCodes writes one mark for a secret that codes cut, and leaves the codes. The rest of such a secret is a stretch of its own here, with no marks.
+ * `split` cuts `shown` at its marks.
  */
-function stretchesOf(text: string, shown: string): Span[] | undefined {
+function stretchesOf(text: string, shown: string, split: RegExp = MARK_SPLIT): Span[] | undefined {
   const spans: Span[] = []
   let marks: string[] = []
   let at = 0
   let budget = SEARCHES_IN_VAIN * text.length
-  const parts = shown.split(MARK_SPLIT).flatMap((part, i) => (i % 2 === 1 ? [{ part, isMark: true }] : part.split(CODE_SPLIT).filter(piece => piece !== "").map(piece => ({ part: piece, isMark: false }))))
+  const parts = shown.split(split).flatMap((part, i) => (i % 2 === 1 ? [{ part, isMark: true }] : part.split(CODE_SPLIT).filter(piece => piece !== "").map(piece => ({ part: piece, isMark: false }))))
   // WHY the latest places: a piece whose own place lost a character was found whole further on (`;;BEL ` of the next link), the pieces between had no place left, and all secrets of the string showed. No place behind the latest one is
   // taken, so the characters that follow always find theirs.
   const latest = latestPlaces(text, parts.map(({ part, isMark }) => (isMark ? "" : part)).join(""))
@@ -2166,7 +2176,9 @@ function hideBoth(before: string, first: string, second: string, hits: Hits): st
     less += each.length - 1
     return cover
   })
-  const [own, other] = [stretchesOf(text, first), stretchesOf(text, second)]
+  // WHY a second try with the quotes around the marks: beside a number that a rule had hidden no place was found, and what only `second` hides was dropped (Emasoft/secrets-shield-core#21).
+  const own = stretchesOf(text, first) ?? stretchesOf(text, first, QUOTED_MARK_SPLIT)
+  const other = stretchesOf(text, second)
   if (own === undefined || other === undefined) return first
   const groups: Array<{ start: number; end: number; own: string[]; other: string[] }> = []
   const spans = [...own.map(span => ({ ...span, isOwn: true })), ...other.map(span => ({ ...span, isOwn: false }))].sort((a, b) => a.start - b.start)
@@ -2182,20 +2194,49 @@ function hideBoth(before: string, first: string, second: string, hits: Hits): st
   let done = 0
   for (const group of groups) {
     const isMore = group.other.length > group.own.length
+    // The quotes that stand around a hidden number stay.
+    const quote = isMore && group.own[0]?.startsWith('"') === true ? '"' : ''
     if (isMore) {
       // WHY the marks that the text had in this stretch too: they are no new finds.
-      const kept = [...group.own]
-      for (const { mark: each, at } of old) if (at >= group.start && at < group.end && count(group.other, each) > count(group.own, each)) kept.push(each)
+      const kept = group.own.map(withoutQuotes)
+      for (const { mark: each, at } of old) if (at >= group.start && at < group.end && count(group.other, each) > count(kept, each)) kept.push(each)
       for (const each of group.other) {
         const same = kept.indexOf(each)
         if (same >= 0) kept.splice(same, 1)
         else addHits(hits, { [each.slice(mark("").length - 1, -1)]: 1 })
       }
     }
-    parts.push(text.slice(done, group.start), (isMore ? group.other : group.own).join(""))
+    parts.push(text.slice(done, group.start), quote + (isMore ? group.other : group.own).join("") + quote)
     done = beforeCutLink(text, group.start, group.end)
   }
   return parts.join("") + text.slice(done)
+}
+
+/** The string tokens of a JSON document and what stands between them but blanks and signs (numbers, true, false, null), as [start, end), in order. */
+function valueTokens(doc: string): Array<[number, number]> {
+  const tokens: Array<[number, number]> = []
+  let last = 0
+  const between = (end: number): void => {
+    for (const each of doc.slice(last, end).matchAll(/[^\s{}[\],:]+/g)) tokens.push([last + each.index, last + each.index + each[0].length])
+  }
+  for (const span of stringSpans(doc)) {
+    between(span[0])
+    tokens.push(span)
+    last = span[1]
+  }
+  between(doc.length)
+  return tokens
+}
+
+/**
+ * For each string token of the JSON `doc` its token in `done`, a redaction of it; undefined when the two do not have as many values.
+ * WHY not the string tokens of `done`: a number that was hidden is a string there, and for one more string the whole document was left as it was.
+ */
+function stringsIn(doc: string, done: string): Array<[number, number]> | undefined {
+  const [own, now] = [stringSpans(doc), stringSpans(done)]
+  if (own.length === now.length) return now
+  const [values, shown] = [valueTokens(doc), valueTokens(done)]
+  return values.length === shown.length ? shown.filter((_, i) => doc.charCodeAt(values[i]![0]) === 34) : undefined
 }
 
 /**
@@ -2204,8 +2245,8 @@ function hideBoth(before: string, first: string, second: string, hits: Hits): st
  */
 function hideBothStrings(doc: string, first: string, second: string, hits: Hits, depth = 0): string {
   if (second === doc || second === first || !isJsonDocument(second)) return first
-  const [own, one, other] = [stringSpans(doc), stringSpans(first), stringSpans(second)]
-  if (one.length !== own.length || other.length !== own.length) return first
+  const [own, one, other] = [stringSpans(doc), stringsIn(doc, first), stringsIn(doc, second)]
+  if (one === undefined || other === undefined) return first
   const decode = (text: string, [start, end]: [number, number]): string => JSON.parse(text.slice(start, end)) as string
   let out = ""
   let last = 0
@@ -2395,8 +2436,8 @@ function redactString(decoded: string, key: string | undefined, hits: Hits, foun
  * behind the code, and v0.4.0, which took no such first piece, hid it whole. Documents that no longer have the same strings stay as they are.
  */
 function hideOriginals(doc: string, done: string, depth: number, hits: Hits, found: Map<string, string>): string {
-  const spans = stringSpans(done)
-  if (stringSpans(doc).length !== spans.length) return done
+  const spans = stringsIn(doc, done)
+  if (spans === undefined) return done
   const decode = (token: string): string => (token.includes("\\") ? JSON.parse(token) : token.slice(1, -1))
   const left = spans.map(([start, end]) => decode(done.slice(start, end)))
   let i = 0
