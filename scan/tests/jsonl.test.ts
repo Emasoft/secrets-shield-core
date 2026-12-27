@@ -173,3 +173,22 @@ describe('JSONL planner', () => {
     expect(brokenLines(escaped, finalTextAligned(sweptEscaped, ids))).toBe(1)
   })
 })
+
+describe('a line that the core writes whole again', () => {
+  const cookie = ['Coo', 'kie: session='].join('')
+  test('signs of a document inside a string are no hit, and the other lines of the file get a plan', () => {
+    const line = JSON.stringify([JSON.stringify([cookie, true])])
+    const text = `${line}\n${JSON.stringify([['API', '_KEY='].join('') + ghToken('Ab3x')])}\n`
+    expect(jsonlHits(`${line}\n`, HOMES, SECRETS).hits).toEqual({})
+    const planned = planJsonl(text, HOMES, SECRETS, newNonce(text))
+    const { final, restored } = writeOut(planned.plan!, text, (index) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`)
+    expect([restored, final.split('\n')[0], jsonlHits(final, HOMES, SECRETS).hits]).toEqual([true, line, {}])
+  })
+  test('the counter says of a hidden number what the planner says', () => {
+    for (const line of [`["${cookie}",7]`, `["${['pass', 'word='].join('')}",123456789,"y"]`]) {
+      const planned = planJsonl(`${line}\n`, HOMES, SECRETS, 'nonce1')
+      expect(jsonlHits(`${line}\n`, HOMES, SECRETS).hits).toEqual(planned.hits)
+      expect(planned.plan).toBe(null)
+    }
+  })
+})

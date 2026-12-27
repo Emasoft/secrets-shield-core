@@ -165,6 +165,20 @@ function locateRun(run: LineRun, homes: readonly string[], passes: ReadonlySet<P
   })
 }
 
+/** Whether two JSON texts have the same number of strings and the same text outside them. */
+function hasSameSigns(one: string, own: ReadonlyArray<[number, number]>, other: string, theirs: ReadonlyArray<[number, number]>): boolean {
+  if (own.length !== theirs.length) return false
+  let a = 0
+  let b = 0
+  for (const [k, [start, end]] of own.entries()) {
+    const [from, to] = theirs[k]
+    if (one.slice(a, start) !== other.slice(b, from)) return false
+    a = end
+    b = to
+  }
+  return one.slice(a) === other.slice(b)
+}
+
 /** The hits of one line that parses as JSON: redactJsonLine (with the secrets pass) plus the other passes on each decoded string. A line redactJsonLine throws on adds JSON_UNREDACTABLE and nothing else, as in planJsonLine. */
 function jsonLineHits(line: string, homes: readonly string[], passes: ReadonlySet<Pass>, others: ReadonlySet<Pass> | null, wantHome: boolean, nonceMarker: string): Hits {
   const hits: Hits = {}
@@ -173,7 +187,9 @@ function jsonLineHits(line: string, homes: readonly string[], passes: ReadonlySe
   let doc = sentinelled
   if (passes.has('secrets')) {
     try {
-      const result = redactJsonLine(sentinelled)
+      let result = redactJsonLine(sentinelled)
+      // WHY a second run: planJsonLine cannot line up a hidden number, which is a marker in quotes here, and planJsonl reads the line again without the repair. The counter has to say what a redact run then says.
+      if (!Object.is(result.text, sentinelled) && !hasSameSigns(sentinelled, stringSpans(sentinelled), result.text, stringSpans(result.text))) result = redactJsonLineAsText(sentinelled)
       doc = result.text
       addHits(hits, result.hits)
     } catch {
@@ -348,21 +364,7 @@ function planJsonLine(line: string, c: Context, hits: Hits, parts: Part[], stret
   const outSpans = stringSpans(out)
   const dOuts = decodedAfterPasses(out, outSpans, c.homes, c.others, c.wantHome, hits, keepsDocuments)
   // Step 3: the same tokens and identical bytes between them. WHY: the plan is over the raw line, so the structure outside the strings must be the original's own text.
-  let same = origSpans.length === outSpans.length
-  if (same) {
-    let a = 0
-    let b = 0
-    for (let k = 0; same && k <= origSpans.length; k++) {
-      const endA = k < origSpans.length ? origSpans[k][0] : sentinelled.length
-      const endB = k < origSpans.length ? outSpans[k][0] : out.length
-      same = sentinelled.slice(a, endA) === out.slice(b, endB)
-      if (k < origSpans.length) {
-        a = origSpans[k][1]
-        b = outSpans[k][1]
-      }
-    }
-  }
-  if (!same) {
+  if (!hasSameSigns(sentinelled, origSpans, out, outSpans)) {
     causes.add('token-structure')
     return
   }

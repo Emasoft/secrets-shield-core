@@ -2298,7 +2298,9 @@ function hideBoth(before: string, first: string, second: string, hits: Hits): st
     less += each.length - 1
     return cover
   })
-  const [own, other] = [stretchesOf(text, first), stretchesOf(text, second)]
+  // WHY a second try: a hidden number of a JSON document is a mark in quotes that the text did not have (hideInDocument). Read with its quotes no place was found, and what only `second` hides was dropped. The caller puts the quotes back (keepDocuments).
+  const own = stretchesOf(text, first) ?? stretchesOf(text, first, QUOTED_MARK_SPLIT)?.map(span => ({ ...span, marks: span.marks.map(each => (each.startsWith('"') ? each.slice(1, -1) : each)) }))
+  const other = stretchesOf(text, second)
   if (own === undefined || other === undefined) return first
   const groups: Array<{ start: number; end: number; own: string[]; other: string[] }> = []
   const spans = [...own.map(span => ({ ...span, isOwn: true })), ...other.map(span => ({ ...span, isOwn: false }))].sort((a, b) => a.start - b.start)
@@ -2641,9 +2643,20 @@ function judgeMembers(value: unknown, originals: readonly string[], hits: Hits):
   const judged = mapStrings(value, (node, key, isItem) => {
     const original = originals[at++]!
     if (key === undefined || isItem === true || !JUDGED_NAME.test(key) || CODE_FILE.test(key) || isForeignText(node)) return node
-    const own: Hits = {}
-    const values = new Map<string, string>()
-    const next = redactMemberValue(key, node, own, values)
+    let own: Hits = {}
+    let values = new Map<string, string>()
+    let next = redactMemberValue(key, node, own, values)
+    // WHY the value as it was too: with a mark in it `<mark>$<rest>` reads as a reference, and `<rest>` showed.
+    if (!Object.is(node, original) && !isOnlyMarks(next)) {
+      const [more, seen] = [{}, new Map<string, string>()]
+      const whole = redactMemberValue(key, original, more, seen)
+      if (isOnlyMarks(whole)) [next, own, values] = [whole, more, seen]
+    }
+    // Another walk hid the member whole. WHY its value is hunted for all the same: that walk knew it from another place, and in a string where a shorter value was hidden first its copy was not found whole.
+    if (next === node && !Object.is(node, original) && isOnlyMarks(node) && propagates(original)) {
+      isChanged = true
+      found.set(original, 'assignment')
+    }
     // WHY nothing is counted then: a rule can find a secret in the name, which is not rewritten here.
     if (next === node) return node
     isChanged = true
@@ -2656,7 +2669,7 @@ function judgeMembers(value: unknown, originals: readonly string[], hits: Hits):
       } catch {}
     }
     // Hidden whole: its copies are hunted for as the value stood, also when another walk had put a mark into it.
-    if (next.replace(MARKS, '') === '' && propagates(original)) found.set(original, 'assignment')
+    if (isOnlyMarks(next) && propagates(original)) found.set(original, 'assignment')
     return next
   })
   if (!isChanged) return value
@@ -2671,6 +2684,9 @@ function judgeMembers(value: unknown, originals: readonly string[], hits: Hits):
     return Object.is(whole, original) ? out : keepDocuments(original, hideBoth(original, out, whole, {}))
   })
 }
+
+/** Whether `value` was hidden whole: marks and nothing else. */
+const isOnlyMarks = (value: string): boolean => value !== '' && value.replace(MARKS, '') === ''
 
 // A name of a source or data file (`token.ts` in a list of changed files): the value tells about the file.
 const CODE_FILE = /\.(?:sh|[cm]?[jt]sx?|json[lc5]?|md|py|rb|rs|go|java|kt|swift|cs?|cpp|h|css|html?|xml|ya?ml|toml|lock|txt|log|svg|png)$/i
@@ -2762,11 +2778,25 @@ function redactMemberValue(key: string, value: string, hits: Hits, found: Map<st
 function redactTokens(doc: string, depth: number, hits: Hits, found: Map<string, string>, keep: typeof keepDocuments = keepDocuments): string {
   return mapStringTokens(doc, (decoded, key) => {
     if (depth < JSON_NESTING_DEPTH && isJsonDocument(decoded)) {
-      const read = redactTokens(decoded, depth + 1, hits, found, keep)
-      return keep(read, redactInto(read, hits, found, true))
+      return redactDocument(redactTokens(decoded, depth + 1, hits, found, keep), hits, found, keep)
     }
     return redactString(decoded, key, hits, found)
   })
+}
+
+/**
+ * The raw text of a JSON document whose strings were read, through the rules once more.
+ * WHY nothing is counted or recorded when the document is as it was after the repair: a rule had taken nothing but signs of it (`["Cookie: session=",true]`), and a caller that reads until no hit is left never ended.
+ */
+function redactDocument(read: string, hits: Hits, found: Map<string, string>, keep: typeof keepDocuments): string {
+  const own: Hits = {}
+  const values = new Map<string, string>()
+  const out = redactInto(read, own, values, true)
+  const kept = keep(read, out)
+  if (Object.is(kept, read) && !Object.is(out, read)) return read
+  addHits(hits, own)
+  for (const [value, kind] of values) found.set(value, kind)
+  return kept
 }
 
 /** One decoded string of a JSON document through the rules, a member value then with its key. */
@@ -2886,8 +2916,7 @@ function readJsonLine(line: string, keep: typeof keepDocuments): { text: string;
   }
   const hits: Hits = {}
   const found = new Map<string, string>()
-  const read = parseable(redactTokens(line, 0, hits, found, keep))
-  let out = keep(read, redactInto(read, hits, found, true))
+  let out = redactDocument(parseable(redactTokens(line, 0, hits, found, keep)), hits, found, keep)
   // WHY past the terminal codes (TRDD-Z5T7IXAW): a code in a JSON line is written as a backslash-u escape, so only the decoded string holds the real ESC that cuts a copy.
   out = mapJsonStrings(parseable(out), 0, s => hideRestPastCodes(s, hits, found))
   // The copies that the line held whole: see hideCopies.

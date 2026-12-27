@@ -103,6 +103,17 @@ describe('what the repair must not do', () => {
     }
   })
 
+  // The file scanner reads a file again until no hit is left, and with a hit in such a line it never ended.
+  test('a document inside a string of which only signs were hidden is no hit, and nothing of it is hunted for', () => {
+    const inner = JSON.stringify(['Cookie: session=', true])
+    for (const doc of [[inner], [JSON.stringify([inner])], { a: inner, b: inner }]) {
+      const line = JSON.stringify(doc)
+      expect(redactJsonLine(line)).toEqual({ text: line, hits: {} })
+    }
+    const mixed = JSON.stringify([inner, `API_KEY=${value}`])
+    expect(redactJsonLine(mixed)).toEqual({ text: JSON.stringify([inner, `API_KEY=${M}`]), hits: { assignment: 1 } })
+  })
+
   test('a key that runs over the lines of a document stays hidden, and the lines around it are repaired', () => {
     const [begin, end] = [['-----BEGIN RSA PRIV', 'ATE KEY-----'].join(''), ['-----END RSA PRIV', 'ATE KEY-----'].join('')]
     const text = `${lines([`API_KEY=${value}`, 'x'])}\n${begin}\n${value}${other}\n${end}\n${lines([`API_KEY=${other}`, 'y'])}`

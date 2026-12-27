@@ -61,6 +61,23 @@ describe('redactDeep judges a member value by its name', () => {
     }
   })
 
+  test('the rest of a longer member value does not show beside a hidden number, behind a dollar sign, or when another string names the value too', () => {
+    const [short, rest] = [['Qz7Lm2', 'KdX4'].join(''), ['k9Zr', 'TbXw'].join('')]
+    const PASS = ['pass', 'word'].join('')
+    const log = `API_KEY=${short}`
+    const objects = [
+      { log, x: `["${PASS}=",48213377,"y","${short}${rest}"]`, [PASS]: short + rest },
+      { log, x: `use ${short}$${rest}`, [PASS]: `${short}$${rest}` },
+      { [PASS]: short + rest, q: log, x: `${short}${rest}\x1b[0m Bearer ${hex}`, log: `${PASS}=${short}${rest}` },
+    ]
+    for (const [i, each] of objects.entries()) {
+      const out = redactDeep(each).value as Record<string, string>
+      expect([i, JSON.stringify(out).includes(rest), JSON.stringify(out).includes(short)]).toEqual([i, false, false])
+      if (i === 0) expect(() => JSON.parse(out.x!)).not.toThrow()
+      expect(redactDeep(out).value).toEqual(out)
+    }
+  })
+
   test('a secret in a name is no hit, because names are not rewritten', () => {
     for (const value of [{ [`https://auth:${plain}@h.example/x`]: 'up' }, { [`export TOKEN=${plain} x`]: 'hello' }, { [`mysql --${['pass', 'word'].join('')}=${plain}`]: 'ok' }]) {
       const done = redactDeep(value)
