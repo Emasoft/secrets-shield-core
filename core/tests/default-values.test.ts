@@ -56,6 +56,19 @@ describe("a password behind an operator of an assignment", () => {
       }
     }
   })
+  test("blanks at the ends of the string stay, the value between them is hidden (secrets-shield-core#29)", () => {
+    for (const [before, after] of [["db_password=' ", "'"], ["db_password='", " '"], ['password: "\t', '" y'], ['x token = "  ', '\t" foo'], ['{"a":1,"password":" ', '","b":2}'], [`say "password=' `, `'"`]] as const) {
+      const text = `${before}${V}${after}`
+      for (const out of [redact(text).text, redactText(text).text, (JSON.parse(redactJsonLine(JSON.stringify({ c: text })).text) as { c: string }).c]) expect(out).toBe(`${before}${M}${after}`)
+    }
+  })
+  test("the text between two strings is no value between blanks, and the secret behind it stays hidden", () => {
+    for (const between of [" Db2_Password=", " --client2-Secret=", " Abc123xyz "]) for (const lead of ["", "\n", "x".repeat(1999), "x".repeat(2100)]) {
+      const out = redact(`${lead}"token: "${between}"${V}"`).text
+      expect([between, out.startsWith(`${lead}"token: "${between}"`)]).toEqual([between, true])
+      if (between.endsWith("=")) expect(out).not.toContain(V)
+    }
+  })
   test("a value that holds a marker is left with its marker", () => {
     for (const text of [`password = "xyzAbc12-${M}" ok`, `password = ok ? "xyzAbc12-${M}" : "auto"`]) expect(redact(text)).toEqual({ text, hits: {} })
   })

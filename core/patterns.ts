@@ -1575,6 +1575,8 @@ const DEFAULT_VALUE = /(\|\||\?\?|\bor\b|\belse\b|\?|:)[\s(]*\\*(["'`])([^"'`\\\
 // WHY not a value that starts with one of these signs: in `"&token="+user1Id+"&x="` the quote behind the sign closes a string, and what follows is code.
 // WHY no `\"` here: in JSON that is not decoded a value in escaped double quotes stays (json-string-not-decoded); with an operator behind it, FIRST_BEFORE_OPERATOR reads it.
 const FIRST_VALUE = /^[\s(]*(["'`])((?![+,;:.)\]}&|?])[^"'`\\\s]{6,200})\1/
+// The same with blanks at the ends of the string (secrets-shield-core#29): `password=' <v>'`. Group 2 is the value without them.
+const FIRST_BETWEEN_BLANKS = /^[\s(]*(["'`])[ \t]*((?![+,;:.)\]}&|?])[^"'`\\\s]{6,200})[ \t]*\1/
 const FIRST_BEFORE_OPERATOR = /^[\s(]*\\*(["'`])([^"'`\\\s]{6,200})\\*\1[\s)]*(?:if\b|or\b|\|\||\?\?)/
 // How far the expression is read. It ends sooner at `;`, `,`, `{`, `}` or a line end, but goes on over a line end where the syntax makes it (goesOn): formatters wrap a long condition that way.
 const LONGEST_EXPRESSION = 300
@@ -1614,6 +1616,22 @@ function isWholeKey(text: string, match: RegExpExecArray): boolean {
   return (closing !== '"' && closing !== "'") || Object.is(text[match.index - 1], closing)
 }
 
+// How far back opensString looks for the start of the line.
+const LONGEST_LINE_START = 2000
+
+/**
+ * Whether the quote behind the sign of `match` opens a string: the key stands in quotes itself, or an even number of such quotes stands before it on the line.
+ * WHY only asked for a value with blanks at its ends: in `"token: " DB_PASSWORD="<v>"` the quote behind the sign closes a string, and what stands before the next quote is a name between blanks.
+ */
+function opensString(text: string, match: RegExpExecArray, quote: string): boolean {
+  const closing = match[0][match[1]!.length]
+  if (closing === '"' || closing === "'") return true
+  const start = Math.max(text.lastIndexOf("\n", match.index), match.index - LONGEST_LINE_START)
+  // The line starts further back: nothing says which quote opens.
+  if (start >= 0 && text[start] !== "\n") return false
+  return text.slice(start + 1, match.index).split(quote).length % 2 === 1
+}
+
 /** Whether a string of an expression has the shape of a password; see redactDefaults. A value that holds a marker has not: another rule hid and counted what stood there. */
 function hasPasswordShape(name: string, value: string): boolean {
   if (!Object.is(value.replace(MARKS, ""), value)) return false
@@ -1634,7 +1652,8 @@ function redactDefaults(text: string, hits: Hits, found: Map<string, string>): s
     if (!hasOperator && !/^[\s(]*["'`]/.test(text.slice(from, from + LONGEST_EXPRESSION))) continue
     if (!isSecretName(name[1]!) || isStrongName(name[1]!)) continue
     const expression = expressionAt(text, from)
-    const firstString = isWholeKey(text, name) ? (FIRST_VALUE.exec(expression) ?? FIRST_BEFORE_OPERATOR.exec(expression)) : null
+    const padded = FIRST_BETWEEN_BLANKS.exec(expression)
+    const firstString = isWholeKey(text, name) ? (FIRST_VALUE.exec(expression) ?? FIRST_BEFORE_OPERATOR.exec(expression) ?? (padded && opensString(text, name, padded[1]!) ? padded : null)) : null
     if (firstString && !firstString[2]!.includes("://") && hasPasswordShape(name[1]!, firstString[2]!)) {
       const start = from + firstString[0].indexOf(firstString[2]!)
       spans.push([start, start + firstString[2]!.length])

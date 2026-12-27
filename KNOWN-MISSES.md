@@ -732,8 +732,8 @@ Test: KNOWN MISS word-not-alone-behind-the-sign: a password without a digit stay
 
 ## quoted-value-with-a-space
 
-Reason: (d) an open gap: looksSecret in core/patterns.ts takes a quoted value that holds any whitespace for prose. A rule for whitespace only at an end was built and taken out again: it read the text between two strings (`"token: " DB_PASSWORD="<v>"`) as such a value and showed the secret behind it. For whitespace inside, prose under a secret name is common, and the false hits have to be measured first (secrets-shield-core#29).
-Shape: Through every entry point: a password in quotes with a space or a tab at its start or end, and a passphrase of several words, under a secret name in an assignment, a JSON pair, an option or a call, and behind sshpass -p. v0.4.0 shows them too.
-Hidden instead: The same value without the whitespace.
+Reason: (d) an open gap: looksSecret in core/patterns.ts takes a quoted value that holds any whitespace for prose. For whitespace inside, no rule was built: in a sample of 18,030 source files about 50 different texts with a blank inside stood under a secret name, nearly all of them prose or code (secrets-shield-core#29). For whitespace at an end only, redactDefaults judges the value between the blanks by its shape when the quote is known to open a string, because in `"token: " DB_PASSWORD="<v>"` the text between two strings has blanks at its ends too.
+Shape: Through every entry point: a passphrase of several words in quotes under a secret name. A password with a space or a tab at its start or end: in an option, a call, behind an operator and behind sshpass -p; in an assignment or a JSON pair only when it has no digit, or fewer than 16 characters and letters of one case, or when an odd number of the same quotes stands before it on its line (`it's password=' <v>'`) or the line starts more than 2,000 characters before it. v0.4.0 and 0.5.0 show all of them, also in an assignment and a JSON pair.
+Hidden instead: The same value without the whitespace; a value with a digit and letters of both cases, or with a digit and 16 characters, between blanks in an assignment or a JSON pair.
 Card: TRDD-4W9L14BF
-Test: KNOWN DEFECT TRDD-4W9L14BF quoted-value-with-a-space: a quoted value with a space at an end or inside stays visible, without it it is hidden
+Test: KNOWN DEFECT TRDD-4W9L14BF quoted-value-with-a-space: a quoted value with a space inside stays visible, with one at an end only in an option, a call or a tool password, in an assignment it is hidden

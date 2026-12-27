@@ -750,9 +750,10 @@ describe('known misses: session names and cookies', () => {
     check('the pair after a semicolon is hidden', hiddenAs(`Set-Cookie: theme=dark; session=${value}`, value, 'assignment'))
   })
 
-  test('KNOWN DEFECT TRDD-4W9L14BF quoted-value-with-a-space: a quoted value with a space at an end or inside stays visible, without it it is hidden', () => {
+  test('KNOWN DEFECT TRDD-4W9L14BF quoted-value-with-a-space: a quoted value with a space inside stays visible, with one at an end only in an option, a call or a tool password, in an assignment it is hidden', () => {
     const value = fake(j('Zq7Lm4Rt9', 'Wx2kVb8Hd5'))
-    for (const text of [`db_password=' ${value}'`, `db_password='${value} '`, `password: "\t${value}"`, JSON.stringify({ password: ` ${value}` }), `sshpass -p ' ${value}' ssh h`]) expect([text, shown(text, value)]).toEqual([text, true])
+    for (const text of [`db_password=' ${value}'`, `db_password='${value} '`, `password: "\t${value}"`, JSON.stringify({ password: ` ${value}` })]) expect([text, shown(text, value)]).toEqual([text, false])
+    for (const text of [`sshpass -p ' ${value}' ssh h`, `--password ' ${value}'`, `f("password", " ${value}")`, `password = ok ? " ${value}" : ""`, `it's password=' ${value}'`, `${"x".repeat(2100)} password=' ${value}'`]) expect([text, shown(text, value)]).toEqual([text, true])
     expect(shown(`password="orange 17 ${value} lamp"`, value)).toBe(true)
     check('without the whitespace it is hidden', hiddenAs(`db_password='${value}'`, value, 'assignment'))
     // The text between two strings has blanks at its ends too. A rule that hid it took the name of the secret behind it.
