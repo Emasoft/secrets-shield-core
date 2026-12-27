@@ -8,7 +8,7 @@ import { isQuote, joinedValueAt, readWord, skipBlanks, startsWord, type Span, ty
 // The name can close a quoted path: `"/usr/bin/curl" -u a:<v>`.
 const TOOL = /(?:curl|sshpass|docker|openssl|mysql|mysqldump|mysqladmin|mysqlcheck|mysqlimport|mysqlshow|mariadb|mariadb-dump|mariadb-admin)(?:\.exe)?(?=[ \t]|\\\r?\n|\\*[\x22\x27\x60][ \t])/g
 // A name can also follow a separator inside a word (`x;docker login`), because shell-words.ts goes on over it.
-const TOOL_WORD = /(?:^|[\/\x5c;|&(=\x22\x27\x60])(sshpass|docker|curl|openssl|mysql|mysqldump|mysqladmin|mysqlcheck|mysqlimport|mysqlshow|mariadb|mariadb-dump|mariadb-admin)(?:\.exe)?\\*[\x22\x27\x60]?$/
+const TOOL_WORD = /(?:^|[/\x5c;|&(=\x22\x27\x60])(sshpass|docker|curl|openssl|mysql|mysqldump|mysqladmin|mysqlcheck|mysqlimport|mysqlshow|mariadb|mariadb-dump|mariadb-admin)(?:\.exe)?\\*[\x22\x27\x60]?$/
 // Every name TOOL accepts holds one of these.
 const TOOL_LITERALS = ["sshpass", "docker", "curl", "openssl", "mysql", "mariadb"]
 // Quotes nested deeper than this are not opened: each level reads its text again.
@@ -17,11 +17,11 @@ const MAX_DEPTH = 8
 /** Reads the password from the argument that starts at `at` inside `word`; `open` holds the quotes of the strings the command stands in. */
 type Read = (text: string, word: Word, at: number, open: ReadonlySet<string>) => Span | undefined
 
-const MARK_START = /^[\x5c\x22\x27\x60]*\[JANITOR-REDACTED:[A-Za-z0-9_-]+\]/
-/** The part after the colon of `user:password`. The user can be a marker, which holds a colon itself, and can hold a quote (`"o\x27brien:<v>"`), but not the one that ends the string around the command. */
+const MARK = /\[JANITOR-REDACTED:[A-Za-z0-9_-]+\]/g
+/** The part after the colon of `user:password`. The user can be a marker or hold one (`svc-<token>:<v>`), which has a colon itself, and can hold a quote (`"o\x27brien:<v>"`), but not the one that ends the string around the command. */
 const passwordOf: Read = (text, word, at, open) => {
   const raw = text.slice(at, word.end)
-  const colon = raw.indexOf(":", MARK_START.exec(raw)?.[0].length ?? 0)
+  const colon = raw.replace(MARK, each => "-".repeat(each.length)).indexOf(":")
   if (colon === -1) return undefined
   for (const quote of raw.slice(0, colon).matchAll(/(?<!\\)\\*[\x22\x27\x60]/g)) if (quote.index > 0 && open.has(quote[0])) return undefined
   return joinedValueAt(text, word, at + colon + 1, open)
@@ -48,7 +48,7 @@ const MYSQL_NOT_PASSWORD = /^-p(?:ort|rotocol|rompt|ager|ipe|lugin|(?:rint|rint0
 // `docker run -p8080:80`, read by mysql when its name stands earlier in the command.
 const PORT_MAPPING = /^-p[\d.:]+:\d+(?:\/(?:tcp|udp))?$/
 // `docker exec mysql ssh -p2222 host`: after one of these commands a glued -p with up to 5 digits is a port.
-const PORT_TOOL = /(?:^|[\/\x5c;|&(=\x22\x27\x60])(?:ssh|scp|sftp|autossh|mosh|ssh-copy-id|ssh-keyscan|nmap)$/
+const PORT_TOOL = /(?:^|[/\x5c;|&(=\x22\x27\x60])(?:ssh|scp|sftp|autossh|mosh|ssh-copy-id|ssh-keyscan|nmap)$/
 const PORT = /^-p\d{1,5}$/
 const LONG_OPTION = /^--[a-z][a-z-]*$/
 /** `raw` without the quotes and brackets that close the text around the command. WHY: the last word of a command in serialized JSON is `-print"}`, and an option or a port was not recognised there. */

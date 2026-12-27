@@ -645,10 +645,10 @@ Test: KNOWN MISS quoted-value-behind-a-glued-name: Bearer <w>-token="<v>" leaves
 ## copies-hunted-with-their-signs
 
 Reason: (c) a bound kept for a reason named in the entry: a copy is hunted for only when the value alone is strong enough (prop-refused-shapes). v0.4.0 sometimes took a sign beside a value for a part of it, which made a weak value strong by chance, and it broke the JSON of the copy.
-Shape: Three forms that v0.4.0 hid, but for the copy of a bare number. (1) A number of 14 digits or more behind a string that ends in the name of a secret (["password=",<n>,"y"]) is hidden, and a second <n> elsewhere stays visible; v0.4.0 hunted for it with its commas. The same holds for a number behind an unfinished tool password when it also stands behind such a name: in ["curl -u me:",<n>,"token=",<n>,"y"] only the second one is hidden. A number in a tool password behind a name (sshpass -p DB_PASSWORD=) is hidden there and nowhere else in the text, and a number behind the string that ends in that name stays visible, as in v0.5.0-rc8. Numbers under four characters in such a list stay. A password of a tool that is nothing but a number with a point or an exponent, or a list of numbers, is hidden in the command, and a copy of it stays visible (sshpass -p <n>, then <n>), as in v0.4.0; hunted for, a copy that is a number of a JSON document broke its line, and the other secrets of the line showed. With a name in front (sshpass -p DB_PASSWORD=<n>) v0.4.0 hid the copy of a single number. (2) Through redactText on a line of JSON, a value of letters only with a stray quote behind it, in a tool password on a continued line (docker login -p, a backslash and a line end, API_KEY=<v>'), is hidden, and a second <v>' stays visible. (3) Through redactText on a line of JSON, a password in three nested pairs of quotes in a tool argument of a document that a string holds is hidden there, and a copy in another string stays visible; the same with an option inside an option whose quotes do not match (--password=\"--password="<v>).
-Hidden instead: The first one in all forms, and the copies of a value with a letter and a digit and 10 characters or more. redact hides the copy of the second form in plain text.
+Shape: One form that v0.4.0 did better, and two that it did not. (1) A number of 14 digits or more behind a string that ends in the name of a secret (["password=",<n>,"y"]) is hidden, and a second <n> elsewhere stays visible; v0.4.0 hunted for it with its commas. The same holds for a number behind an unfinished tool password when it also stands behind such a name: in ["curl -u me:",<n>,"token=",<n>,"y"] only the second one is hidden. A number in a tool password behind a name (sshpass -p DB_PASSWORD=) is hidden there and nowhere else in the text, and a number behind the string that ends in that name stays visible, as in v0.5.0-rc8. Numbers under four characters in such a list stay. (2) Not better in v0.4.0, which hid neither place: a number with a point or an exponent as the password of a tool, a netrc entry, a config set or a URL parameter, and a list of numbers in the first two, is hidden there, and its copy stays visible (sshpass -p <n>, then <n>): hunted for, a copy that is a number of a JSON document broke its line. With a name in front (sshpass -p DB_PASSWORD=<n>) v0.4.0 hid the copy of a single number. (3) Through redactText on a line of JSON, a password in an option inside an option whose quotes do not match (--password=\"--password="<v>) is hidden there, and its copy in front of the command stays visible.
+Hidden instead: The first one in all forms, and the copies of a value with a letter and a digit and 10 characters or more.
 Card: TRDD-4W9L14BF
-Test: KNOWN MISS copies-hunted-with-their-signs: the copy of a long number and of a letters-only value beside a stray quote stays visible, the first one is hidden
+Test: KNOWN MISS copies-hunted-with-their-signs: the copy of a long number stays visible, the first one is hidden
 
 ## value-in-front-of-an-escaped-quote
 
@@ -689,6 +689,14 @@ Shape: An unquoted value of 5 characters or fewer under a secret name, such as a
 Hidden instead: The same value quoted, when it has 3 characters or more.
 Card: TRDD-26TXTWB0
 Test: KNOWN MISS unquoted-value-under-6-characters: an unquoted value under 6 characters under a secret name is left, the same value quoted is hidden
+
+## rest-of-an-unquoted-value-behind-a-sign
+
+Reason: (c) a bound kept for a reason named in the entry: nothing tells the rest of a password from the text that follows it (the next parameter of a URL, a comment, a closing bracket, the next command), so an unquoted value ends at such a sign. Reading on is a new hiding rule, and its false hits are not measured (Emasoft/secrets-shield-core#38).
+Shape: An unquoted value under a secret name in the middle of a line, with one of & | < > # ; , a bracket, a backtick or a backslash in it (use password=<a>&<b>): <a> is hidden and <b> stays visible right behind the marker. At the start of a line only a bracket, a semicolon and a comma end the value. An opening parenthesis reads as a call, and the whole value stays visible (password=<a>(<b>). v0.4.0 did the same, but for a parameter of a URL, which it did not hide at all.
+Hidden instead: The same value in quotes. In double quotes a backslash in it leaves the value visible (password="<a>\<b>") in the middle of a line.
+Card: TRDD-4W9L14BF
+Test: KNOWN MISS rest-of-an-unquoted-value-behind-a-sign: an unquoted value is hidden up to a sign and the rest stays visible, in quotes it is hidden whole
 
 ## result-word-under-a-secret-name
 

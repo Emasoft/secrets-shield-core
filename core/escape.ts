@@ -54,6 +54,7 @@ export function stripTerminalCodes(text: string, codes: RegExp = TERMINAL_CODE):
 }
 // One code that is not a link (colour, cursor, mode, character set, two bytes), or its start where the text was cut, with the escape byte real, the one-byte CSI, or written with up to sixteen backslashes or as ^[.
 // A link needs its end, or it stops right behind its number, where a shell word ends at the `;`: without one it would run over the password behind it, and be read again from each `^[]` of a long line.
+// oxlint-disable-next-line no-control-regex -- the escape byte is what this pattern looks for
 const ANY_CODE = /(?:\x1b|\\{1,16}(?:[uU]001[bB]|U0000001[bB]|x1[bB]|033|e)|\^\[)(?:\[[0-9;:?<=>!]*[@-~]?|[()*+#%][0-9A-Za-z]?|[0-9=>cDEHMZ]|\][0-9]{0,4}$)?|\x9b[0-9;:?<=>!]*[@-~]?/y
 const LINK_CODE = new RegExp(String.raw`(?:${TERMINAL_CODE.source})|\^\[\][^\r\n^\\]*\^(?:G|\[\\)`, 'y')
 /** Where the codes that stand at `at` end: `at` itself when there is none. */

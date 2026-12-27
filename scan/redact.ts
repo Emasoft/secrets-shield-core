@@ -4,6 +4,7 @@
 
 import { redactAll, type Pass } from '../core/pipeline.ts'
 import { addHits, propagates, type Hits } from '../core/patterns.ts'
+import { endOfCodes } from '../core/escape.ts'
 import { SHIELD_MARKER, shieldMarker } from '../core/marker.ts'
 import type { VaultEntry } from './vault.ts'
 
@@ -34,9 +35,17 @@ const CORE_MARKER_ALL = new RegExp(CORE_MARKER, 'g')
  * Walk: the first literal piece must be a prefix of the original and the last a suffix; each middle piece is found by indexOf after the previous value, and the stretch between two pieces is what the marker replaced.
  * WHY a run of touching markers (an empty literal between them) is ONE stretch: the text alone cannot say where the first value ends and the second begins, and a guessed boundary would write an empty or wrong vault row. The run is vaulted as one value under the kind of its first marker and written as one marker; the restore is still byte for byte.
  * WHY an early indexOf hit (a short piece such as a newline found inside a multi-line key) is harmless: the new text is the literal pieces joined by markers, and it does not depend on where the boundaries fall, so it never shows more than the core output; only the split of the vault values moves, and the restore check still holds.
+ * WHY a second walk (Emasoft/secrets-shield-core#21): a secret that a terminal code cuts, or a word glued to its other side, is hidden on both sides of the code, and the output has one marker and then the code (`<marker>ESC[0m`). The text
+ * behind the code has no marker, so the first walk finds no place for what follows, and one such secret left the whole file as it was, with every other secret in it. The second walk takes the code and what stood behind it into the stretch:
+ * the vault holds both, the restore is byte for byte, and the new text shows less than the core output, never more.
  * Returns null when the output cannot be explained as the original with stretches replaced by markers (never throws).
  */
 export function alignStretches(original: string, redacted: string): Piece[] | null {
+  return walkStretches(original, redacted, false) ?? walkStretches(original, redacted, true)
+}
+
+/** One walk of alignStretches. `takesCodes`: terminal codes right behind a marker go with the stretch when hidden text stood behind them. */
+function walkStretches(original: string, redacted: string, takesCodes: boolean): Piece[] | null {
   const found = [...redacted.matchAll(CORE_MARKER_ALL)]
   if (found.length === 0) return redacted === original ? [{ lit: original }] : null
   const lits: string[] = []
@@ -54,7 +63,9 @@ export function alignStretches(original: string, redacted: string): Piece[] | nu
   let pos = lits[0].length
   let first = 0
   for (let i = 0; i < kinds.length; i++) {
-    const next = lits[i + 1]
+    const whole = lits[i + 1]
+    const codes = takesCodes ? whole.slice(0, endOfCodes(whole, 0)) : ''
+    let next = whole.slice(codes.length)
     const last = i === kinds.length - 1
     // A touching marker follows: it joins this run.
     if (!last && next === '') continue
@@ -66,6 +77,11 @@ export function alignStretches(original: string, redacted: string): Piece[] | nu
       // From pos + 1: a replaced stretch is never empty.
       end = original.indexOf(next, pos + 1)
       if (end < 0) return null
+    }
+    // Nothing stood between the codes and what follows them: they stay.
+    if (codes !== '' && end - codes.length > pos && original.startsWith(codes, end - codes.length)) {
+      end -= codes.length
+      next = whole
     }
     pieces.push({ value: original.slice(pos, end), kind: kinds[first] })
     if (next !== '') pieces.push({ lit: next })
