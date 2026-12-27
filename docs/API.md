@@ -392,7 +392,7 @@ The readers behind the tool passwords of `redact` (from v0.5.0). They say where 
 - `RedactReply`: The type of the worker reply to a redaction job: written (with the number of released values that were left, when there are any), released (every value of the file is released, nothing was written), skipped with a reason, or a vault error.
 - `HOME_KIND`: The hit kind home-path, under which a home-directory rewrite is counted.
 - `HOME_ONLY`: The pass set that holds only the home pass.
-- `alignStretches`: Aligns an original text with its marker version and returns the kept text and the stretches the markers replaced, or null when they cannot be aligned.
+- `alignStretches`: Aligns an original text with its marker version and returns the kept text and the stretches the markers replaced, or null when they cannot be aligned. When hidden text stands behind a terminal code that follows a marker (a secret that the code cuts), the code goes with the stretch, so restore puts it back; a link code whose first byte went with the value still cannot be aligned, and the file is skipped as align-error.
 - `cutMarkers`: Splits a text at every shield or core marker and returns the plain segments and the markers as separate items.
 - `finalText`: Writes the final text of a plan, with each new stretch replaced by a shield marker that holds its kind and vault uuid.
 - `finalTextAligned`: Works like finalText but adds newlines after each marker so that the line count of the text stays the same.
