@@ -17,11 +17,11 @@ const MAX_DEPTH = 8
 /** Reads the password from the argument that starts at `at` inside `word`; `open` holds the quotes of the strings the command stands in. */
 type Read = (text: string, word: Word, at: number, open: ReadonlySet<string>) => Span | undefined
 
-const MARK_START = /^[\x5c\x22\x27\x60]*\[JANITOR-REDACTED:[A-Za-z0-9_-]+\]/
-/** The part after the colon of `user:password`. The user can be a marker, which holds a colon itself, and can hold a quote (`"o\x27brien:<v>"`), but not the one that ends the string around the command. */
+const MARK = /\[JANITOR-REDACTED:[A-Za-z0-9_-]+\]/g
+/** The part after the colon of `user:password`. The user can be a marker or hold one (`svc-<token>:<v>`), which has a colon itself, and can hold a quote (`"o\x27brien:<v>"`), but not the one that ends the string around the command. */
 const passwordOf: Read = (text, word, at, open) => {
   const raw = text.slice(at, word.end)
-  const colon = raw.indexOf(":", MARK_START.exec(raw)?.[0].length ?? 0)
+  const colon = raw.replace(MARK, each => "-".repeat(each.length)).indexOf(":")
   if (colon === -1) return undefined
   for (const quote of raw.slice(0, colon).matchAll(/(?<!\\)\\*[\x22\x27\x60]/g)) if (quote.index > 0 && open.has(quote[0])) return undefined
   return joinedValueAt(text, word, at + colon + 1, open)

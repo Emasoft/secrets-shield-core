@@ -914,7 +914,7 @@ describe("known miss: a long token with no name", () => {
 })
 
 describe("known miss: copies that v0.4.0 found by a sign beside them", () => {
-  test("KNOWN MISS copies-hunted-with-their-signs: the copy of a long number and of a letters-only value beside a stray quote stays visible, the first one is hidden", () => {
+  test("KNOWN MISS copies-hunted-with-their-signs: the copy of a long number stays visible, the first one is hidden", () => {
     const number = fake(j("8261937", "4052664", "183"))
     const list = redact('[["NAME=",NUMBER,"y"],[1,NUMBER,2]]'.replace("NAME", ["pass", "word"].join("")).replaceAll("NUMBER", number)).text
     check("the number is hidden once", list.split(number).length === 2)
@@ -924,17 +924,14 @@ describe("known miss: copies that v0.4.0 found by a sign beside them", () => {
     check("a number behind a tool password stays", tool.includes(number))
     const small = '["NAME=",404,"y"]'.replace("NAME", ["pass", "word"].join(""))
     check("a small number stays", redact(small).text === small)
-    const letters = fake(j("GhTrWqPl", "MzNbVkXsJd"))
-    const command = ["docker login -p\\", `${["API", "KEY"].join("_")}=LETTERS'`, "LETTERS'"].join("\n").replaceAll("LETTERS", letters)
-    const line = JSON.parse(redactText(JSON.stringify({ a: command })).text) as { a: string }
-    check("the letters are hidden once", line.a.split(letters).length === 2)
-    check("plain text hides both", !redact(command).text.includes(letters))
     const float = fake(j("-0.77152", "03012345", "678"))
     for (const each of [float, fake(j("4718", "2093,", "6052", "8841"))]) check("the copy of a number given to a tool stays", redact(`sshpass -p ${each} h\nsee ${each} end`).text.split(each).length === 2)
     check("with a name in front too", redact(`sshpass -p ${["DB", "PASSWORD"].join("_")}=${float} h\nsee ${float} end`).text.split(float).length === 2)
     const secret = fake(j("7c1e9a4f2b8d", "6035ae17"))
-    const nested = JSON.stringify([secret, JSON.stringify([{ a: `openssl -passin pass:\\"${["API", "KEY"].join("")}="${secret}\"\"\"\\"` }])])
-    check("three pairs of quotes: the copy stays, the password is hidden", redactText(nested).text.split(secret).length === 2)
+    const weak = fake(j("Ab3dE5f", "G7"))
+    const quote = JSON.parse(redactText(JSON.stringify({ a: JSON.stringify({ x: `t ${weak}` }), b: `sshpass -p '${weak}"' h` })).text) as { a: string }
+    check("a weak value with a quote takes the quote of a document in a string", !quote.a.includes(weak))
+    expect(() => JSON.parse(quote.a)).toThrow()
     const mixed = JSON.stringify(["", `${secret} mysqldump --${["pass", "word"].join("")}=\\"--${["pass", "word"].join("")}="${secret}`])
     check("quotes that do not match: the copy stays, the password is hidden", redactText(mixed).text.split(secret).length === 2)
     for (const code of ["", "\\u001b[31m", "\\u001b(B"]) {
@@ -947,6 +944,20 @@ describe("known miss: copies that v0.4.0 found by a sign beside them", () => {
     const broken = redact(`{"a":[${items}],"b":${docker}}`).text
     check("a list of numbers is hidden in both places", !broken.includes(items))
     expect(() => JSON.parse(broken)).toThrow()
+  })
+})
+
+describe("known miss: the rest of an unquoted value", () => {
+  test("KNOWN MISS rest-of-an-unquoted-value-behind-a-sign: an unquoted value is hidden up to a sign and the rest stays visible, in quotes it is hidden whole", () => {
+    const [first, rest] = [fake(j("Kd9mZq", "2x")), fake(j("uz9SSk", "2M"))]
+    const name = ["pass", "word"].join("")
+    for (const sign of ["&", "|", "<", ">", "#", ";", ",", ")", "]", "{", "}", "`", "\\"]) {
+      const out = redact(`use ${name}=${first}${sign}${rest} end`).text
+      check(`only the first part is hidden before ${sign}`, !out.includes(first) && out.includes(`]${sign}${rest}`))
+      if (sign !== "\\") check(`in quotes all of it is hidden with ${sign}`, !redact(`use ${name}="${first}${sign}${rest}" end`).text.includes(rest))
+      check(`at the start of a line with ${sign}`, redact(`${name}=${first}${sign}${rest}`).text.includes(rest) === ")]{};,".includes(sign))
+    }
+    check("a parenthesis reads as a call", redact(`use ${name}=${first}(${rest}`).text.includes(first))
   })
 })
 

@@ -158,6 +158,49 @@ describe("a password given to a command-line tool is hidden", () => {
     expect(redact(text).text).toBe(`["${P}=","${mark}","y"]\n${NAME}=${mark}\x1b[0m y`)
     expect(redact(text).hits).toEqual({ assignment: 2 })
   })
+  // Emasoft/secrets-shield-core#21, found by an independent read of 3370bcfe.
+  test("a known secret with a colon is hidden whole as user and password of curl", () => {
+    const [a, b] = [j("Kd9mZq2x", "Lt4Q"), j("Wn8vBr5c", "Ys7Q")]
+    const NAME = ["API", "KEY"].join("_")
+    for (const [home, use] of [[`${NAME}=${a}:${b}`, `curl -u ${a}:${b} h`], [`export ${NAME}="${a}:${b}:"`, `curl --user "${a}:${b}:" h`]]) {
+      const line = JSON.stringify({ a: home, b: use })
+      for (const out of [redact(`${home}\n${use}`).text, redactText(line).text, redactJsonLine(line).text, JSON.stringify(redactDeep({ a: home, b: use }).value)]) expect([use!.slice(0, 9), out.includes(a), out.includes(b)]).toEqual([use!.slice(0, 9), false, false])
+    }
+  })
+  test("the password of curl is hidden behind a user that holds a token or a mark", () => {
+    const token = j("gh", "p_", "Ab3dEf5hIj7k", "Lm9nOpQr2tUv", "4xYz6bCd8FgH")
+    const value = j("Hn5bV3kT", "8yF6Q7")
+    for (const user of [`svc-${token}`, `ci-${token}.x`, `svc-${mark("github-token")}`, `NAME=${mark("assignment")}`]) for (const read of [redact, redactText]) {
+      const out = read(`curl -u ${user}:${value} h`).text
+      expect([user.slice(0, 5), out.includes(value), out.includes(token)]).toEqual([user.slice(0, 5), false, false])
+      expect(read(out).text).toBe(out)
+    }
+  })
+  test("on a line of JSON the copy of a tool password is hidden when the string is written with escapes", () => {
+    const [value, a, b] = [j("Hn5bV3kT", "8yF6Q7"), j("Kd9mZq2x", "Lt4Q"), j("Wn8vBr5c", "Ys7Q")]
+    const P = ["pass", "word"].join("")
+    const NAME = ["DB", "PASSWORD"].join("_")
+    const forms: Array<[unknown, string[]]> = [
+      [{ a: `docker login -p \\\n${NAME}=${value}`, b: value }, [value]],
+      [{ a: `sshpass -p \\\n${P}: ${value}`, b: value }, [value]],
+      [{ a: value, b: `sshpass -p"${P}":"${value}` }, [value]],
+      [{ a: `${NAME}="${a}&\\"${b}"`, b: `machine h login u ${P} ${a}&"${b}` }, [a, b]],
+      [{ a: `${NAME}='${a}&"${b}'`, b: `machine h login u ${P} ${a}&"${b}` }, [a, b]],
+      [{ a: JSON.stringify({ [P]: `${a}&token=${b}` }), b: `see ${a}&token=${b} end` }, [a, b]],
+    ]
+    // redactJsonLine reads the decoded strings only, where the value of the fourth form has a backslash that its copy has not; v0.4.0 shows it too.
+    for (const [i, [doc, secrets]] of forms.entries()) for (const read of i === 3 ? [redactText] : [redactText, redactJsonLine]) {
+      const out = read(JSON.stringify(doc)).text
+      expect(() => JSON.parse(out)).not.toThrow()
+      expect([i, read.name, secrets.map(each => out.includes(each))]).toEqual([i, read.name, secrets.map(() => false)])
+    }
+  })
+  test("a value that repeats itself is hunted for in linear time", { timeoutMs: 120000 }, () => {
+    const period = j("Kd9", "m")
+    const make = (size: number): string => `${["API", "KEY"].join("_")}=${period.repeat(size / 12)}\nsee ${period.repeat(size / 6)} end`
+    expect(redact(make(120)).text.includes(period)).toBe(false)
+    expect(measureLinear(text => redact(text).text.length, make, 12 * 1024, 96 * 1024).verdict).toBe("linear")
+  })
   test("the password of an option inside a tool password that holds a second assignment is hunted for on its own", () => {
     const [value, other] = [j("bV3/", "kT8yF6"), j("Qm5", "xW2nR")]
     const P = ["pass", "word"].join("")
