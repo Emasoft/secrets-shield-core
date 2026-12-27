@@ -1754,10 +1754,7 @@ function splitValues(found: Map<string, string>): Map<string, string> {
  * `sshpass -p <v>` with a written line end or a quote in <v>.
  */
 function hideCopies(text: string, out: string, found: Map<string, string>, before?: Map<string, string>): string {
-  const shown = hideKnown(out, found, before)
-  if (Object.is(out, text)) return shown
-  const whole = hideKnown(text, splitValues(found), before === undefined ? undefined : splitValues(before))
-  return Object.is(whole, text) ? shown : hideBoth(text, shown, whole, {})
+  return hideCutCopies(hideKnown(out, found, before), text, found, before)
 }
 
 const isEmpty = (known: readonly Known[]): boolean => known.every(({ count }) => count === 0)
@@ -2030,6 +2027,8 @@ function newSpans(before: string, after: string): Span[] {
 /** One try of newSpans: `after` cut at its marks by `split`; undefined when a piece that stayed has no place in `before`, or with `isLast` one stretch from there to the end. */
 function spansBetween(before: string, after: string, split: RegExp, isLast = false): Span[] | undefined {
   const parts = after.split(split)
+  // WHY the ends are looked at: the search below puts the last piece at the end of the text without a look, and `4<mark>6` was left of a hidden number.
+  if (!isLast && !(before.startsWith(parts[0]!) && before.endsWith(parts[parts.length - 1]!))) return undefined
   // WHY the marks of `before` are covered: a short piece between two secrets (a colon, a hyphen) also occurs inside the text of a mark.
   const cover = unusedCharacter(before)
   const open = before.replace(MARKS, old => cover.repeat(old.length))
@@ -2437,7 +2436,7 @@ function redactString(decoded: string, key: string | undefined, hits: Hits, foun
   if (key === undefined) return hidden
   const out = redactMemberValue(key, hidden, hits, found)
   // WHY the value as it stood: of a member whose value is <a>&token=<b> the string rules hide <b> first, and the value with a mark in it is not hunted for. Its copy elsewhere showed <a>.
-  if (!Object.is(hidden, decoded) && out !== '' && out.replace(MARKS, '') === '') passOn(new Map([[decoded, 'assignment']]), found)
+  if (!Object.is(hidden, decoded) && out !== '' && out.replace(MARKS, '') === '' && propagates(decoded)) passOn(new Map([[decoded, 'assignment']]), found)
   return out
 }
 
@@ -2606,18 +2605,23 @@ function hideKnownText(text: string, known: readonly Known[]): string {
  * `text`, what the walks left of `original`, with every copy hidden whole that `original` holds whole (see hideCopies), in the decoded strings of a JSON line too. WHY after the last walk: the value of an assignment behind a written line end
  * is known only when the strings of its JSON line were read, and by then a tool's mark stands in its copy.
  */
-function hideCutCopies(text: string, original: string, found: Map<string, string>): string {
+function hideCutCopies(text: string, original: string, found: Map<string, string>, before?: Map<string, string>): string {
+  if (Object.is(text, original)) return text
   const split = splitValues(found)
-  if (split.size === 0 || Object.is(text, original)) return text
-  const [lines, before] = [text.split("\n"), original.split("\n")]
-  if (lines.length !== before.length) return hideBoth(original, text, hideKnown(original, split), {})
+  const older = before === undefined ? undefined : splitValues(before)
+  if (split.size === 0 && (older === undefined || older.size === 0)) return text
+  const hide = (each: string): string => hideKnown(each, split, older)
+  const [lines, own] = [text.split("\n"), original.split("\n")]
+  const isOverLines = [...split.keys(), ...(older?.keys() ?? [])].some(value => value.includes("\n"))
+  if (lines.length !== own.length || isOverLines) return hideBoth(original, text, hide(original), {})
   return lines
     .map((line, i) => {
-      const old = before[i]!
+      const old = own[i]!
       if (Object.is(line, old)) return line
+      // WHY each string of a JSON line on its own: joined as one text a bracket inside a secret could pass for the one that ends the line. The line lost its end, and its other secrets were not read.
       // WHY the line as it is written too: a value that was read in a document inside a string has the backslashes that the written line has. WHY apart from the decoded strings: there a shorter value can be hidden first, and the whole one no longer stands in the line.
-      if (isJsonDocument(line) && isJsonDocument(old)) return hideBothStrings(old, hideBothStrings(old, line, hideKnown(old, split), {}), mapJsonStrings(old, 0, each => hideKnown(each, split)), {})
-      return hideBoth(old, line, hideKnown(old, split), {})
+      if (isJsonDocument(line) && isJsonDocument(old)) return hideBothStrings(old, hideBothStrings(old, line, hide(old), {}), mapJsonStrings(old, 0, hide), {})
+      return hideBoth(old, line, hide(old), {})
     })
     .join("\n")
 }
