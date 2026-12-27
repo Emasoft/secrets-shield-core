@@ -1,4 +1,5 @@
 import { describe, expect, test } from "claude-code/testing"
+import { redactAnsi } from "../ansi"
 import { redact, redactJsonLine, redactText } from "../patterns"
 
 // secrets-shield-core#26. Every value is put together at run time.
@@ -35,6 +36,20 @@ describe("a password behind an operator of an assignment", () => {
         expect((JSON.parse(redactJsonLine(JSON.stringify({ c: text })).text) as { c: string }).c).toBe(hidden)
       }
     }
+  })
+  test("is hidden right behind the sign, whatever follows it (secrets-shield-core#39)", () => {
+    for (const form of [
+      "password = (A)", "password =\n  A;", "const password: string =\n  A;", "password = (\n    A\n)", "password = A + x", "password = A foo", 'connect(host="h", password = A, x=1)', "password = A.strip()", "x = 1; password = A; y()", "password := A", `password = A 'b'`,
+    ]) {
+      const text = form.replace("A", `"${V}"`)
+      const hidden = form.replace("A", `"${M}"`)
+      for (const out of [redact(text).text, redactText(text).text, (JSON.parse(redactJsonLine(JSON.stringify({ c: text })).text) as { c: string }).c, (JSON.parse(redactText(JSON.stringify({ c: text })).text) as { c: string }).c]) expect(out).toBe(hidden)
+      expect(redactAnsi(text).text).not.toContain(V)
+    }
+  })
+  test("code between two strings, the end of a longer key and a URL are no such value", () => {
+    for (const text of [`u = "&token="+user1IdAb+"&x="`, `"scripts/token.py": "sha256:${"0a1b2c3d".repeat(8)}", "b": 1`, `token = "https://a.example/${V}" foo`, `token = "auto" foo`, `password === "${V}"`])
+      expect(redact(text)).toEqual({ text, hits: {} })
   })
   test("the next line is read only when the expression goes on", () => {
     for (const text of [

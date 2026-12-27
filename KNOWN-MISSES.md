@@ -629,7 +629,7 @@ Test: KNOWN MISS value-before-a-glued-secret: password=<v> with a URL password o
 ## name-behind-a-colon
 
 Reason: (c) a bound kept for a reason named in the entry: a secret name is read at the start of the text and behind a blank, a quote or one of ; | ( { [ , but not behind a colon, where most names are parts of a path, a scope or a URL (INLINE_NAME_VALUE in core/patterns.ts).
-Shape: <word>:password: <v> or <word>:password: "<v>" in the middle of a line, also behind another secret (machine h login u password <w>:password: <v>): <v> stays visible, in v0.4.0 too.
+Shape: <word>:password: <v> or <word>:password: "<v>" in the middle of a line, also behind another secret (machine h login u password <w>:password: <v>): <v> stays visible, in v0.4.0 too. In quotes this holds only for a <v> without a digit, or with fewer than 16 characters and letters of one case (secrets-shield-core#39); up to 0.5.0 for any.
 Hidden instead: The same with a semicolon, a comma or a blank in place of the colon.
 Card: TRDD-3NELS1QH
 Test: KNOWN MISS name-behind-a-colon: <word>:password: <v> leaves <v> visible, with a semicolon, a comma or a blank before the name it is hidden
@@ -637,7 +637,7 @@ Test: KNOWN MISS name-behind-a-colon: <word>:password: <v> leaves <v> visible, w
 ## quoted-value-behind-a-glued-name
 
 Reason: (c) a bound kept for a reason named in the entry: a token reads on over a name glued to it, and the rules for Bearer and Basic values, cookies and URL queries do not judge what stands behind that name; the pass for assignments does (token=<w>-token="<v>").
-Shape: Bearer <w>-token="<v>", Cookie: session=<w>-token="<v>", Authorization: Basic <w>_authToken="<v>" and ?token=<w>-token="<v>" with nothing but - or _ between: <v> stays visible, in v0.4.0 too. Through redactText on a line of JSON v0.4.0 hid <v> by chance when ESC ( B or ESC [K stands before the name, because it took the bracket of the code for the start of the name.
+Shape: Bearer <w>-token="<v>", Cookie: session=<w>-token="<v>", Authorization: Basic <w>_authToken="<v>" and ?token=<w>-token="<v>" with nothing but - or _ between: <v> stays visible, in v0.4.0 too. In a cookie and a URL query this holds from 0.6.0 only for a <v> without a digit, or with fewer than 16 characters and letters of one case (secrets-shield-core#39). Through redactText on a line of JSON v0.4.0 hid <v> by chance when ESC ( B or ESC [K stands before the name, because it took the bracket of the code for the start of the name.
 Hidden instead: The same with a space before the name.
 Card: TRDD-3NELS1QH
 Test: KNOWN MISS quoted-value-behind-a-glued-name: Bearer <w>-token="<v>" leaves <v> visible, with a space before the name it is hidden
@@ -721,6 +721,14 @@ Shape: Through every entry point: a password in quotes behind an operator (`pass
 Hidden instead: The same string with a digit and letters of both cases; the same string right behind the sign; a provider token in any of these places.
 Card: TRDD-4W9L14BF
 Test: KNOWN MISS word-behind-an-expression: a password without a digit behind an operator or a condition is visible, with a digit it is hidden
+
+## word-not-alone-behind-the-sign
+
+Reason: (c) a bound kept for a reason named in the entry: a string right behind the sign of a secret name with something else around it is judged by its shape (redactDefaults in core/patterns.ts, secrets-shield-core#39). In a sample of 19,074 source files a rule for words too would have hidden about 20 places outside tests, many of them names such as `TokenValue`.
+Shape: Through every entry point, with blanks around the sign: a quoted password without a digit, or with fewer than 16 characters and letters of one case, in brackets (`password = ("<v>")`), on the next line, or with text behind it (`password = "<v>" + x`). With a digit too: one that starts with one of `+ , ; : . ) ] } & | ?`, one with `://` in it, one behind the end of a longer quoted key (`"x/password.py": "<v>"`), on the line below `password:`, in a call or a list (`str("<v>")`, `["<v>"]`), and one with a prefix (`b"<v>" + x`). v0.4.0 and 0.5.0 show all of these, and those that the rule hides.
+Hidden instead: The same string alone behind the sign, a comma, a semicolon or a comment allowed; `password="<v>" foo` without blanks around the sign; a string with a digit and letters of both cases, or with a digit and 16 characters, in brackets, on the next line or with text behind it.
+Card: TRDD-4W9L14BF
+Test: KNOWN MISS word-not-alone-behind-the-sign: a password without a digit stays visible in brackets, on the next line or with text behind it, alone behind the sign it is hidden
 
 ## quoted-value-with-a-space
 

@@ -1568,11 +1568,14 @@ function hideGluedKeys(text: string, hits: Hits, found: Map<string, string>): st
   })
 }
 
-// The name of an assignment, and behind an operator in its expression a string in quotes (also written `\\"`): `password = env.PW || "<v>"`, `??`, `or`, `else`, and both strings of `c ? "<a>" : "<b>"` (secrets-shield-core#26).
-const ASSIGNED_NAME = /(?<![\w.$-])([A-Za-z_][\w.-]*)["']?[ \t]*(?:=(?![=>~])|:(?![:=]))/g
+// The name of an assignment with its sign (`=`, `:`, `:=` of Go, `: string =`), and behind an operator in its expression a string in quotes (also written `\\"`): `password = env.PW || "<v>"`, `??`, `or`, `else`, and both strings of `c ? "<a>" : "<b>"` (secrets-shield-core#26).
+const ASSIGNED_NAME = /(?<![\w.$-])([A-Za-z_][\w.-]*)["']?[ \t]*(?::[ \t]*[A-Za-z<>[\]|]+[ \t]*(?==))?(?::?=(?![=>~])|:(?![:=]))/g
 const DEFAULT_VALUE = /(\|\||\?\?|\bor\b|\belse\b|\?|:)[\s(]*\\*(["'`])([^"'`\\\s]{6,200})\\*\2/g
-// The string right behind the sign when an operator follows it: `password = "<a>" if ok else "<b>"`, `"<a>" or x`.
-const FIRST_VALUE = /^[\s(]*\\*(["'`])([^"'`\\\s]{6,200})\\*\1[\s)]*(?:if\b|or\b|\|\||\?\?)/
+// The string right behind the sign, whatever follows it (secrets-shield-core#39): `password = "<a>" if ok else "<b>"`, `("<a>")`, `"<a>" + x`, or on the next line. The rules for whole lines read it only when nothing but a comma, a semicolon or a comment follows.
+// WHY not a value that starts with one of these signs: in `"&token="+user1Id+"&x="` the quote behind the sign closes a string, and what follows is code.
+// WHY no `\"` here: in JSON that is not decoded a value in escaped quotes stays (json-string-not-decoded); with an operator behind it, FIRST_BEFORE_OPERATOR reads it.
+const FIRST_VALUE = /^[\s(]*(["'`])((?![+,;:.)\]}&|?])[^"'`\\\s]{6,200})\1/
+const FIRST_BEFORE_OPERATOR = /^[\s(]*\\*(["'`])([^"'`\\\s]{6,200})\\*\1[\s)]*(?:if\b|or\b|\|\||\?\?)/
 // How far the expression is read. It ends sooner at `;`, `,`, `{`, `}` or a line end, but goes on over a line end where the syntax makes it (goesOn): formatters wrap a long condition that way.
 const LONGEST_EXPRESSION = 300
 const NEXT_LINE = /^\r?\n[ \t]*/
@@ -1601,6 +1604,12 @@ function expressionAt(text: string, from: number): string {
   }
 }
 
+/** Whether the name of `match` is not the end of a longer key in quotes. WHY: a list of checksums has keys such as `"scripts/token.py": "sha256:<64 hex>"`. */
+function isWholeKey(text: string, match: RegExpExecArray): boolean {
+  const closing = match[0][match[1]!.length]
+  return (closing !== '"' && closing !== "'") || Object.is(text[match.index - 1], closing)
+}
+
 /** Whether a string of an expression has the shape of a password; see redactDefaults. */
 function hasPasswordShape(name: string, value: string): boolean {
   return /\d/.test(value) && ((/[a-z]/.test(value) && /[A-Z]/.test(value)) || value.length >= 16) && !/^[A-Z][A-Z0-9_]*$/.test(value) && looksSecret(value, false) && !isPagePosition(name, value)
@@ -1611,14 +1620,17 @@ function hasPasswordShape(name: string, value: string): boolean {
  * WHY only a value with a digit, and with letters of both cases or 16 characters, that is no name (`base64` and `sha256` have a digit too), though the same word right behind the `=` is hidden: of 160 strings right behind an operator in a sample of real source trees 3 had a digit; 6 were names of variables and 72 shorter than six letters. Of the 79 left 48 were placeholders (`change-me`) and results (`present`) by their words; of the other 31 (11 different ones) 10 stood under `password` and can be real defaults. The rule leaves those too.
  */
 function redactDefaults(text: string, hits: Hits, found: Map<string, string>): string {
-  if (!/\|\||\?|\b(?:or|if|else)\b/.test(text)) return text
+  if (!/["'`]/.test(text)) return text
+  const hasOperator = /\|\||\?|\b(?:or|if|else)\b/.test(text)
   const spans: Array<[number, number]> = []
   for (const name of text.matchAll(ASSIGNED_NAME)) {
-    if (!isSecretName(name[1]!) || isStrongName(name[1]!)) continue
     const from = name.index + name[0].length
+    // Asked before the name, because most assignments of a text have no string behind the sign.
+    if (!hasOperator && !/^[\s(]*["'`]/.test(text.slice(from, from + LONGEST_EXPRESSION))) continue
+    if (!isSecretName(name[1]!) || isStrongName(name[1]!)) continue
     const expression = expressionAt(text, from)
-    const firstString = FIRST_VALUE.exec(expression)
-    if (firstString && hasPasswordShape(name[1]!, firstString[2]!)) {
+    const firstString = isWholeKey(text, name) ? (FIRST_VALUE.exec(expression) ?? FIRST_BEFORE_OPERATOR.exec(expression)) : null
+    if (firstString && !firstString[2]!.includes("://") && hasPasswordShape(name[1]!, firstString[2]!)) {
       const start = from + firstString[0].indexOf(firstString[2]!)
       spans.push([start, start + firstString[2]!.length])
     }

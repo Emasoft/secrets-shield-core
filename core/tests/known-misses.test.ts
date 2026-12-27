@@ -484,6 +484,18 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     }
     check("hidden behind the sign", !redact(`password = "${value}"`).text.includes(value))
   })
+  test("KNOWN MISS word-not-alone-behind-the-sign: a password without a digit stays visible in brackets, on the next line or with text behind it, alone behind the sign it is hidden", () => {
+    const word = fake(j("Vgmwn", "tzkRb"))
+    const strong = fake(j("Jd8nQ", "w3zHc5"))
+    const name = ["pass", "word"].join("")
+    for (const form of ["(A)", "\n  A;", "A + x", "A foo"]) {
+      check(`a word stays: ${form}`, redact(`${name} = ${form.replace("A", `"${word}"`)}`).text.includes(word))
+      check(`with a digit it is hidden: ${form}`, !redact(`${name} = ${form.replace("A", `"${strong}"`)}`).text.includes(strong))
+    }
+    for (const text of [`${name} = "+${strong}" foo`, `${name} = "x://${strong}" foo`, `"x/${name}.py": "${strong}"`, `${name}:\n  "${strong}"`, `${name} = str("${strong}")`, `${name} = ["${strong}"]`, `${name} = b"${strong}" + x`]) check(`stays: ${text.replace(strong, "<v>")}`, redact(text).text.includes(strong))
+    check("alone behind the sign it is hidden", !redact(`${name} = "${word}"`).text.includes(word))
+    check("without blanks it is hidden", !redact(`${name}="${word}" foo`).text.includes(word))
+  })
   test("KNOWN MISS value-before-a-glued-secret: password=<v> with a URL password or another assignment glued to it leaves <v> visible, with a space between them it is hidden", () => {
     const value = fake(j("Tb5", "yN8cX3", "rL7gKf", "2W"))
     const inner = fake(j("Vd9", "pZ4sJ6", "mQ1hBt", "7R"))
@@ -500,7 +512,7 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     const first = fake(j("Kb3", "tG7wM4", "zU9rNa", "6C"))
     for (const before of ["see note", "machine h login ann password " + first]) for (const quote of ["", "\""]) {
       const shows = (between: string): boolean => redact(before + between + "password: " + quote + value + quote + " end").text.includes(value)
-      check("shown behind a colon", shows(":"))
+      check("behind a colon only a quoted value with a digit is hidden", shows(":") === (quote === ""))
       for (const between of [";", ",", " "]) check("hidden behind " + JSON.stringify(between), !shows(between))
     }
   })
@@ -508,10 +520,12 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
   test("KNOWN MISS quoted-value-behind-a-glued-name: Bearer <w>-token=\"<v>\" leaves <v> visible, with a space before the name it is hidden", () => {
     const value = fake(j("Yc4", "kM7dR2", "nF9sLx", "5T"))
     const first = fake(j("Gp8", "vB3hW6", "qJ2zCe", "9U"))
+    const word = fake(j("Ycq", "kMwdRr", "nFtsLx"))
     for (const before of ["Bearer ", "Cookie: session=", "Authorization: Basic ", "https://h.example/?token="]) {
-      const shows = (between: string): boolean => redact(before + first + between + "token=\"" + value + "\" end").text.includes(value)
-      check("shown behind a glued name", shows("-"))
-      check("hidden behind a space", !shows(" "))
+      const shows = (between: string, shown = value): boolean => redact(before + first + between + "token=\"" + shown + "\" end").text.includes(shown)
+      check("a word is shown behind a glued name", shows("-", word))
+      check("with a digit it is shown only behind Bearer and Basic", shows("-") === /^(?:Bearer|Auth)/.test(before))
+      check("hidden behind a space", !shows(" ") && !shows(" ", word))
     }
   })
 
