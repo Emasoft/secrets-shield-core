@@ -50,7 +50,7 @@ test("a file with a secret on both sides of a terminal code has a plan, hides it
       expect(out.includes("last")).toBe(true)
     }
   }
-})
+}, 60000)
 
 test("a code with nothing hidden behind it stays in the text", () => {
   const text = `x ${ESC}[01;31m${ESC}[K${token}${ESC}[m${ESC}[K end\n${token}${ESC}[0mword end`

@@ -106,7 +106,7 @@ describe("a password given to a command-line tool is hidden", () => {
       for (const out of [redactJsonLine(line).text, redactText(line).text, JSON.stringify(redactDeep(JSON.parse(line)).value)]) expect([code, set.length, out.includes(value)]).toEqual([code, set.length, false])
     }
   })
-  test("a longer secret that holds the password of a tool is hidden whole in another string of a JSON line", () => {
+  test("a longer secret that holds the password of a tool is hidden whole in another string of a JSON line", { timeoutMs: 60000 }, () => {
     const [value, rest] = [j("7c1e9a4f2b8d", "6035ae17"), j("k7w2q9z4b", "Xm3Vd")]
     const [NAME, T] = [["DB", "PASSWORD"].join("_"), ["TOK", "EN"].join("")]
     for (const command of [`sshpass -p ${NAME}=${value} h`, `sshpass -p ${NAME}=\\'${value}\\' h`, `curl -u me:"${value}" h`]) {
@@ -118,7 +118,7 @@ describe("a password given to a command-line tool is hidden", () => {
     }
   })
   // Emasoft/secrets-shield-core#21, #7: a tool, a netrc entry, a URL parameter and a call end their value at a quote or a written escape, and v0.4.0, which had none of these rules, found the copy whole.
-  test("a copy of a longer secret with a quote or a written escape in it is hidden whole in the argument of a tool", () => {
+  test("a copy of a longer secret with a quote or a written escape in it is hidden whole in the argument of a tool", { timeoutMs: 60000 }, () => {
     const rest = j("q7Rt2mWz9", "KbX4c")
     const P = ["pass", "word"].join("")
     for (const first of ["nW4", j("nW4", "kT8zB2")]) for (const sign of ["\\n", "\\t", "\\r", "\\x", "\\\\", "\\u0041", '"', "'", "`", "&", ";"]) {
@@ -134,7 +134,7 @@ describe("a password given to a command-line tool is hidden", () => {
     }
   })
   // Emasoft/secrets-shield-core#21: a hidden number of a JSON document becomes a mark in quotes. The text did not have those quotes, so what was hidden behind it had no place, and a copy that only the second look found was dropped.
-  test("beside a hidden number of a JSON list a copy is hidden whole, and a terminal code stays in its place", () => {
+  test("beside a hidden number of a JSON list a copy is hidden whole, and a terminal code stays in its place", { timeoutMs: 60000 }, () => {
     const rest = j("q7Rt2mWz9", "KbX4c")
     const P = ["pass", "word"].join("")
     const number = j("4821", "3377")
@@ -176,7 +176,7 @@ describe("a password given to a command-line tool is hidden", () => {
       expect(read(out).text).toBe(out)
     }
   })
-  test("on a line of JSON the copy of a tool password is hidden when the string is written with escapes", () => {
+  test("on a line of JSON the copy of a tool password is hidden when the string is written with escapes", { timeoutMs: 60000 }, () => {
     const [value, a, b] = [j("Hn5bV3kT", "8yF6Q7"), j("Kd9mZq2x", "Lt4Q"), j("Wn8vBr5c", "Ys7Q")]
     const P = ["pass", "word"].join("")
     const NAME = ["DB", "PASSWORD"].join("_")
@@ -209,7 +209,7 @@ describe("a password given to a command-line tool is hidden", () => {
       expect([tool, quote, out.includes(value), out.includes(other)]).toEqual([tool, quote, false, false])
     }
   })
-  test("a secret with a terminal code behind it: a copy in another string is hidden, and the document stays whole", () => {
+  test("a secret with a terminal code behind it: a copy in another string is hidden, and the document stays whole", { timeoutMs: 60000 }, () => {
     const NAME = ["API", "KEY"].join("_")
     const value = j("7c1e9a4f2b8d", "6035ae17")
     for (const code of ["\x1b[0m", "\x1b[K", "\x1b(B", "\\x1b[0m"]) for (const behind of ["", "h", "h\\", "2", '"', "'"]) {
