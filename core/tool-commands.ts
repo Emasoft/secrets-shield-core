@@ -43,7 +43,7 @@ const maybeProse: Read = (text, word, at, open) => {
 const CURL_USER = /^-[0-46aBfgGiIjJklLMnNOpqRsSvVZ#]*[uU]/
 const CURL_USER_LONG = /^--(?:proxy-)?user(?:=|$)/
 const OPENSSL_CIPHER = /^(?:enc|aes|des|bf|blowfish|camellia|rc[245]|cast|seed|idea|aria|sm4|chacha)/
-// Long options written with one dash by mistake, and the options of find (`find /var/lib/mysql -print`); `-p` glued to the rest would read as a password.
+// Long options written with one dash by mistake, and the options of find (`find data/mysql -print`); `-p` glued to the rest would read as a password.
 const MYSQL_NOT_PASSWORD = /^-p(?:ort|rotocol|rompt|ager|ipe|lugin|(?:rint|rint0|rintf|erm|ath|rune|id)$)/
 // `docker run -p8080:80`, read by mysql when its name stands earlier in the command.
 const PORT_MAPPING = /^-p[\d.:]+:\d+(?:\/(?:tcp|udp))?$/
