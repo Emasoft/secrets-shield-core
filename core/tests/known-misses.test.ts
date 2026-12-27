@@ -932,6 +932,9 @@ describe("known miss: copies that v0.4.0 found by a sign beside them", () => {
     const overlap = redact(`docker login -pDB_PASSWORD=${longer}\\n${end}://u:${longer.slice(-1)}\\n${end}@h`).text
     check("of two secrets that overlap the end of one stays", overlap.includes(end) && !overlap.includes(longer))
     const weak = fake(j("Ab3dE5f", "G7"))
+    const short = fake(j("Rt5vN", "x8Q2"))
+    const pair = JSON.parse(redactText(JSON.stringify([short, `pass:"${short}`])).text) as string[]
+    check("a weak value at the end of a string: its copy stays, and the line stays JSON", pair[0] === short && !pair[1]!.includes(short))
     const quote = JSON.parse(redactText(JSON.stringify({ a: JSON.stringify({ x: `t ${weak}` }), b: `sshpass -p '${weak}"' h` })).text) as { a: string }
     check("a weak value with a quote takes the quote of a document in a string", !quote.a.includes(weak))
     expect(() => JSON.parse(quote.a)).toThrow()
