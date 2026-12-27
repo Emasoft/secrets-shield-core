@@ -1573,7 +1573,7 @@ const ASSIGNED_NAME = /(?<![\w.$-])([A-Za-z_][\w.-]*)["']?[ \t]*(?::[ \t]*[A-Za-
 const DEFAULT_VALUE = /(\|\||\?\?|\bor\b|\belse\b|\?|:)[\s(]*\\*(["'`])([^"'`\\\s]{6,200})\\*\2/g
 // The string right behind the sign, whatever follows it (secrets-shield-core#39): `password = "<a>" if ok else "<b>"`, `("<a>")`, `"<a>" + x`, or on the next line. The rules for whole lines read it only when nothing but a comma, a semicolon or a comment follows.
 // WHY not a value that starts with one of these signs: in `"&token="+user1Id+"&x="` the quote behind the sign closes a string, and what follows is code.
-// WHY no `\"` here: in JSON that is not decoded a value in escaped quotes stays (json-string-not-decoded); with an operator behind it, FIRST_BEFORE_OPERATOR reads it.
+// WHY no `\"` here: in JSON that is not decoded a value in escaped double quotes stays (json-string-not-decoded); with an operator behind it, FIRST_BEFORE_OPERATOR reads it.
 const FIRST_VALUE = /^[\s(]*(["'`])((?![+,;:.)\]}&|?])[^"'`\\\s]{6,200})\1/
 const FIRST_BEFORE_OPERATOR = /^[\s(]*\\*(["'`])([^"'`\\\s]{6,200})\\*\1[\s)]*(?:if\b|or\b|\|\||\?\?)/
 // How far the expression is read. It ends sooner at `;`, `,`, `{`, `}` or a line end, but goes on over a line end where the syntax makes it (goesOn): formatters wrap a long condition that way.
@@ -1604,8 +1604,12 @@ function expressionAt(text: string, from: number): string {
   }
 }
 
-/** Whether the name of `match` is not the end of a longer key in quotes. WHY: a list of checksums has keys such as `"scripts/token.py": "sha256:<64 hex>"`. */
+/**
+ * Whether the name of `match` is not the end of a longer key in quotes and does not start with the letter of a written line end.
+ * WHY: a list of checksums has keys such as `"scripts/token.py": "sha256:<64 hex>"`, and `\\npassword='<v>'` in JSON that is not decoded stays (json-string-not-decoded).
+ */
 function isWholeKey(text: string, match: RegExpExecArray): boolean {
+  if (Object.is(text[match.index - 1], "\\")) return false
   const closing = match[0][match[1]!.length]
   return (closing !== '"' && closing !== "'") || Object.is(text[match.index - 1], closing)
 }
@@ -1656,7 +1660,7 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>, isWalk
   out = redactAssignments(out, hits, found)
   out = redactConnectionStrings(out, hits, found)
   // After the line, JSON and connection-string passes, so what they hid stays theirs and their context checks read the text as before (janitor#443).
-  if (hasTools) out = redactDefaults(redactCallValues(out, hits, found), hits, found)
+  if (hasTools) out = redactCallValues(out, hits, found)
   // WHY before the mid-line pass: that pass ends an unquoted value at `&`, `,` or `#`, and a value that then holds a marker is not read again, so the rest of a cookie value stayed visible.
   out = redactCookieHeaders(out, hits, found)
   out = redactCurlCookies(out, hits, found)
@@ -1676,7 +1680,9 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>, isWalk
   // The escape run below (applyAfterEscapes) keeps jwtWide as its last rule and changes only text that no pass above has hidden.
   out = applyRule(out, jwtWide, hits, found)
   out = applyAfterEscapes(out, hits, found)
-  return applyBesideMasks(out, hits, found)
+  out = applyBesideMasks(out, hits, found)
+  // WHY behind every other pass: its strings can stand inside a longer secret (`token='<a>&token="<b>"'`). Hidden first, `<b>` left a marker there, the pass for the longer one does not read such a value again, and `<a>` stayed visible. Here it can only add.
+  return hasTools ? redactDefaults(out, hits, found) : out
 }
 
 // WHY: a written escape (backslash-n, %22) ends in a word character, so a rule that starts with a word boundary or a lookbehind does not match right after it. This run reads a copy with a private-use character behind each escape and takes only the matches that start there. It runs after every other pass, so it can only hide more.

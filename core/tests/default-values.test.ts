@@ -47,8 +47,17 @@ describe("a password behind an operator of an assignment", () => {
       expect(redactAnsi(text).text).not.toContain(V)
     }
   })
+  test("a string inside a longer secret does not uncover the rest of it", () => {
+    for (const [open, close] of [["token='", "' end"], ['password: "', '" end'], ["--password '", "' end"], ["sshpass -p '", "' h"], ["curl -u 'a:", "' h"]] as const) {
+      const inner = open.includes("'") ? '"' : "'"
+      for (const between of ["&token=", "x||", "&password=c?", ",token=("]) {
+        const text = `${open}${W}${between}${inner}${V}${inner}${close}`
+        for (const out of [redact(text).text, redactText(JSON.stringify({ c: text })).text, redactJsonLine(JSON.stringify({ c: text })).text, redactAnsi(text).text]) expect([text, out.includes(W), out.includes(V)]).toEqual([text, false, false])
+      }
+    }
+  })
   test("code between two strings, the end of a longer key and a URL are no such value", () => {
-    for (const text of [`u = "&token="+user1IdAb+"&x="`, `"scripts/token.py": "sha256:${"0a1b2c3d".repeat(8)}", "b": 1`, `token = "https://a.example/${V}" foo`, `token = "auto" foo`, `password === "${V}"`])
+    for (const text of [`u = "&token="+user1IdAb+"&x="`, `"scripts/token.py": "sha256:${"0a1b2c3d".repeat(8)}", "b": 1`, `token = "https://a.example/${V}" foo`, `token = "auto" foo`, `password === "${V}"`, `{"a":"x\\npassword='${V}' y`])
       expect(redact(text)).toEqual({ text, hits: {} })
   })
   test("the next line is read only when the expression goes on", () => {

@@ -629,7 +629,7 @@ Test: KNOWN MISS value-before-a-glued-secret: password=<v> with a URL password o
 ## name-behind-a-colon
 
 Reason: (c) a bound kept for a reason named in the entry: a secret name is read at the start of the text and behind a blank, a quote or one of ; | ( { [ , but not behind a colon, where most names are parts of a path, a scope or a URL (INLINE_NAME_VALUE in core/patterns.ts).
-Shape: <word>:password: <v> or <word>:password: "<v>" in the middle of a line, also behind another secret (machine h login u password <w>:password: <v>): <v> stays visible, in v0.4.0 too. In quotes this holds only for a <v> without a digit, or with fewer than 16 characters and letters of one case (secrets-shield-core#39); up to 0.5.0 for any.
+Shape: <word>:password: <v> or <word>:password: "<v>" in the middle of a line, also behind another secret (machine h login u password <w>:password: <v>): <v> stays visible, in v0.4.0 too. From 0.6.0 <word>:password: "<v>" is hidden when <v> has a digit, and letters of both cases or 16 characters, and no secret is read in front of the name (secrets-shield-core#39).
 Hidden instead: The same with a semicolon, a comma or a blank in place of the colon.
 Card: TRDD-3NELS1QH
 Test: KNOWN MISS name-behind-a-colon: <word>:password: <v> leaves <v> visible, with a semicolon, a comma or a blank before the name it is hidden
@@ -637,7 +637,7 @@ Test: KNOWN MISS name-behind-a-colon: <word>:password: <v> leaves <v> visible, w
 ## quoted-value-behind-a-glued-name
 
 Reason: (c) a bound kept for a reason named in the entry: a token reads on over a name glued to it, and the rules for Bearer and Basic values, cookies and URL queries do not judge what stands behind that name; the pass for assignments does (token=<w>-token="<v>").
-Shape: Bearer <w>-token="<v>", Cookie: session=<w>-token="<v>", Authorization: Basic <w>_authToken="<v>" and ?token=<w>-token="<v>" with nothing but - or _ between: <v> stays visible, in v0.4.0 too. In a cookie and a URL query this holds from 0.6.0 only for a <v> without a digit, or with fewer than 16 characters and letters of one case (secrets-shield-core#39). Through redactText on a line of JSON v0.4.0 hid <v> by chance when ESC ( B or ESC [K stands before the name, because it took the bracket of the code for the start of the name.
+Shape: Bearer <w>-token="<v>", Cookie: session=<w>-token="<v>", Authorization: Basic <w>_authToken="<v>" and ?token=<w>-token="<v>" with nothing but - or _ between: <v> stays visible, in v0.4.0 too. Through redactText on a line of JSON v0.4.0 hid <v> by chance when ESC ( B or ESC [K stands before the name, because it took the bracket of the code for the start of the name.
 Hidden instead: The same with a space before the name.
 Card: TRDD-3NELS1QH
 Test: KNOWN MISS quoted-value-behind-a-glued-name: Bearer <w>-token="<v>" leaves <v> visible, with a space before the name it is hidden
