@@ -38,7 +38,8 @@ describe("a password behind an operator of an assignment", () => {
   })
   test("the next line is read only when the expression goes on", () => {
     for (const text of [
-      `password = read()\nurl = a || "${V}"`, `password = a ||\n  b\nurl = c || "${V}"`, `password: a ? b : c,\n  id: d || "${V}"`, `password = ok\n\n  ? "${V}"`, `password:\n  name: "${V}"`, `password = "auto" if ok else "manual"`, `password = ok\n  ? "present"\n  : "missing"`,
+      `password = read()\nurl = a || "${V}"`, `password = a ||\n  b\nurl = c || "${V}"`, `password: a ? b : c,\n  id: d || "${V}"`, `password = ok\n\n  ? "${V}"`, `password = ok ?\n\n  "${V}"`, `password:\n\n\nIs it ok? "${V}"`, `def get(token: str):\n    return cached or "${V}"`, `token:\n  id: a || "${V}"`, `token = read()\nif a or "${V}":\n  pass`,
+      `TOKEN=\nURL=a || "${V}"`, `token: str\n: "${V}"`, `password:\n  name: "${V}"`, `password = "auto" if ok else "manual"`, `password = ok\n  ? "present"\n  : "missing"`,
     ]) expect(redact(text)).toEqual({ text, hits: {} })
   })
   test("names, words, results and other members are left", () => {

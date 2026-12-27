@@ -1573,20 +1573,30 @@ const ASSIGNED_NAME = /(?<![\w.$-])([A-Za-z_][\w.-]*)["']?[ \t]*(?:=(?![=>~])|:(
 const DEFAULT_VALUE = /(\|\||\?\?|\bor\b|\belse\b|\?|:)[\s(]*\\*(["'`])([^"'`\\\s]{6,200})\\*\2/g
 // The string right behind the sign when an operator follows it: `password = "<a>" if ok else "<b>"`, `"<a>" or x`.
 const FIRST_VALUE = /^[\s(]*\\*(["'`])([^"'`\\\s]{6,200})\\*\1[\s)]*(?:if\b|or\b|\|\||\?\?)/
-// How far the expression is read. It ends sooner at `;`, `,`, `{`, `}` or a line end, but goes on over one behind the sign, an operator or a bracket, and before a line that starts with an operator: formatters wrap a long condition that way.
+// How far the expression is read. It ends sooner at `;`, `,`, `{`, `}` or a line end, but goes on over a line end where the syntax makes it (goesOn): formatters wrap a long condition that way.
 const LONGEST_EXPRESSION = 300
-const OPEN_END = /(?:^|\|\||[?:(]|\bor|\belse)[ \t]*$/
 const NEXT_LINE = /^\r?\n[ \t]*/
-const OPERATOR_FIRST = /^(?:\|\||[?:]|(?:or|if|else)\b)/
+const OPEN_END = /(?:\|\||\?\?|[?(]|\bor|\belse)[ \t]*$/
 
-/** The expression that starts at `from`. */
+/**
+ * Whether the expression `read`, which stands behind a sign that is `=` or not, goes on with `next`, the text behind a line end.
+ * WHY so narrow: `def get(token: str):` ends in a colon, `token = read()` can stand above a line that starts with `if`, and `TOKEN=` above another setting; the strings there belong to other names. So `:` counts only behind a `?`, a word only inside an open bracket, and an empty line ends the expression.
+ */
+function goesOn(read: string, next: string, isEquals: boolean): boolean {
+  if (/^\r?\n/.test(next)) return false
+  if (read.trim() === "") return isEquals && !/^[\w.$-]+["']?[ \t]*(?::|=(?!=))/.test(next)
+  if (OPEN_END.test(read) || /^(?:\|\||\?)/.test(next)) return true
+  if (read.includes("?") && (/:[ \t]*$/.test(read) || next.startsWith(":"))) return true
+  return read.split("(").length > read.split(")").length && /^(?:["'`)]|(?:or|if|else)\b)/.test(next)
+}
+
+/** The expression that starts at `from`, behind its sign. */
 function expressionAt(text: string, from: number): string {
   const part = text.slice(from, from + LONGEST_EXPRESSION)
   for (let end = 0; ; ) {
-    const line = /^[^\r\n;,{}]*/.exec(part.slice(end))![0]
-    end += line.length
+    end += /^[^\r\n;,{}]*/.exec(part.slice(end))![0].length
     const gap = NEXT_LINE.exec(part.slice(end))?.[0].length ?? 0
-    if (gap === 0 || !(OPEN_END.test(line) || OPERATOR_FIRST.test(part.slice(end + gap)))) return part.slice(0, end)
+    if (gap === 0 || !goesOn(part.slice(0, end), part.slice(end + gap), Object.is(text[from - 1], "="))) return part.slice(0, end)
     end += gap
   }
 }
