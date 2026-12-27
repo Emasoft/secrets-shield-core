@@ -1,6 +1,6 @@
 import { describe, expect, test } from "claude-code/testing"
 import { redactAnsi } from "../ansi"
-import { redact, redactJsonLine, redactText } from "../patterns"
+import { redact, redactDeep, redactJsonLine, redactText } from "../patterns"
 
 // secrets-shield-core#26. Every value is put together at run time.
 const V = ["Kq7", "vTz", "2mX", "w9R", "bPf"].join("")
@@ -61,6 +61,20 @@ describe("a password behind an operator of an assignment", () => {
       const text = `${before}${V}${after}`
       for (const out of [redact(text).text, redactText(text).text, (JSON.parse(redactJsonLine(JSON.stringify({ c: text })).text) as { c: string }).c]) expect(out).toBe(`${before}${M}${after}`)
     }
+  })
+  test("a passphrase of three or more lower-case words is hidden under the name of a password (secrets-shield-core#29)", () => {
+    for (const phrase of ["orange lantern seven", "orange lantern seven marbles", "blue-whale 42 kettle drum", "amber fox river stone kite lamp"]) {
+      for (const [before, after] of [['db_password="', '"'], ["password = '", "' foo"], ['const passphrase = "', '";'], ['{"a":1,"password":"', '","b":2}'], ['x passwd: " ', ' " y'], ['password = ("', '")']] as const) {
+        const text = `${before}${phrase}${after}`
+        for (const out of [redact(text).text, redactText(text).text, (JSON.parse(redactJsonLine(JSON.stringify({ c: text })).text) as { c: string }).c]) expect(out).toBe(`${before}${M}${after}`)
+        expect(redactAnsi(text).text).not.toContain(phrase)
+      }
+      expect(redactDeep({ password: phrase }).value).toEqual({ password: M })
+    }
+  })
+  test("messages about a password, two words and text between strings are left", () => {
+    for (const text of ['password: "is too short"', 'password: "should be at least eight long"', 'password: "please enter one"', 'errors.password = "does not match confirmation"', 'password: "two words"', 'secret = "three plain words"', '"token: " some plain words here "x"', '"password: " some plain words "x"', 'passwordHint = "three plain words"', '"x/password": "three plain words"', 'password = "--- --- ---"', 'password = "12 34 56 78"'])
+      expect(redact(text)).toEqual({ text, hits: {} })
   })
   test("the text between two strings is no value between blanks, and the secret behind it stays hidden", () => {
     for (const lead of ["it's ", "x ' y "]) for (const between of [" Db2_Password=", " --client2-Secret="]) {

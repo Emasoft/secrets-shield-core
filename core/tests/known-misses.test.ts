@@ -755,6 +755,9 @@ describe('known misses: session names and cookies', () => {
     for (const text of [`db_password=' ${value}'`, `db_password='${value} '`, `password: "\t${value}"`, JSON.stringify({ password: ` ${value}` })]) expect([text, shown(text, value)]).toEqual([text, false])
     for (const text of [`sshpass -p ' ${value}' ssh h`, `--password ' ${value}'`, `f("password", " ${value}")`, `password = ok ? " ${value}" : ""`, `it's password=' ${value}'`, `${"x".repeat(2100)} password=' ${value}'`]) expect([text, shown(text, value)]).toEqual([text, true])
     expect(shown(`password="orange 17 ${value} lamp"`, value)).toBe(true)
+    for (const text of [`password="amber lantern"`, `password="Amber lantern seven"`, `password="amber lantern, seven"`, `password="amber the lantern"`, `password="amber new lantern"`, `secret="amber lantern seven"`, `token="amber lantern seven"`, `pass="amber lantern seven"`, `--password "amber lantern seven"`, `f("password", "amber lantern seven")`, `password = x || "amber lantern seven"`, `password = ok ? "amber lantern seven" : ""`, `password=amber lantern seven`]) expect([text, /amber lantern|lantern seven|the lantern|new lantern/i.test(redact(text).text)]).toEqual([text, true])
+    expect(redact("sshpass -p 'amber lantern seven' h").text).toBe("sshpass -p '[JANITOR-REDACTED:assignment]' h")
+    for (const name of ["password", "db_password", "passphrase", "PASSWD"]) expect(redact(`${name}="amber lantern seven"`).text).toBe(`${name}="[JANITOR-REDACTED:assignment]"`)
     check('without the whitespace it is hidden', hiddenAs(`db_password='${value}'`, value, 'assignment'))
     // The text between two strings has blanks at its ends too. A rule that hid it took the name of the secret behind it.
     for (const between of [' DB2_PASSWORD=', ' --client-secret=', ' client_secret_key: ']) expect([between, shown(`echo "token: "${between}"${value}"`, value)]).toEqual([between, false])

@@ -1577,6 +1577,11 @@ const DEFAULT_VALUE = /(\|\||\?\?|\bor\b|\belse\b|\?|:)[\s(]*\\*(["'`])([^"'`\\\
 const FIRST_VALUE = /^[\s(]*(["'`])((?![+,;:.)\]}&|?])[^"'`\\\s]{6,200})\1/
 // The same with blanks at the ends of the string (secrets-shield-core#29): `password=' <v>'`. Group 2 is the value without them.
 const FIRST_BETWEEN_BLANKS = /^[\s(]*(["'`])[ \t]*((?![+,;:.)\]}&|?])[^"'`\\\s]{6,200})[ \t]*\1/
+// A string of lower-case letters, digits, hyphens and blanks; isPassphrase judges it.
+const FIRST_WORDS = /^[\s(]*(["'`])([a-z0-9 -]{9,120})\1/
+const PASSWORD_NAME = /pass(?:word|phrase|wd)$/i
+// Words of a message about a password (`password: "is too short"`, `"please enter your password"`), which stands under the same names.
+const MESSAGE_WORDS = new Set("a am are at be been can cannot characters confirm contain do does empty enter for forgot has have incorrect invalid is least length long match min minimum missing must need needs new no not of old only or password passwords please required reset same should short than that the this to too type use was weak will with wrong you your".split(" "))
 const FIRST_BEFORE_OPERATOR = /^[\s(]*\\*(["'`])([^"'`\\\s]{6,200})\\*\1[\s)]*(?:if\b|or\b|\|\||\?\?)/
 // How far the expression is read. It ends sooner at `;`, `,`, `{`, `}` or a line end, but goes on over a line end where the syntax makes it (goesOn): formatters wrap a long condition that way.
 const LONGEST_EXPRESSION = 300
@@ -1634,6 +1639,16 @@ function opensString(text: string, match: RegExpExecArray, quote: string, value:
   return text.slice(start + 1, match.index).split(quote).length % 2 === 1
 }
 
+/**
+ * Whether `value` is a passphrase: three or more words of lower-case letters, digits and hyphens under a name that ends in password, passphrase or passwd, none of them a word of MESSAGE_WORDS.
+ * WHY so narrow: 237 different texts with a blank stood under a secret name in 32,531 source files, and nearly all were sentences, code and labels. In 194,745 files read for this rule it hides one text, the well-known example of four words, which other redactors of the same owner hide too (secrets-shield-core#29).
+ */
+function isPassphrase(name: string, value: string): boolean {
+  if (!PASSWORD_NAME.test(name)) return false
+  const words = value.trim().split(/ +/)
+  return words.length >= 3 && words.every(word => /[a-z0-9]/.test(word) && !MESSAGE_WORDS.has(word)) && words.some(word => /[a-z]/.test(word))
+}
+
 /** Whether a string of an expression has the shape of a password; see redactDefaults. A value that holds a marker has not: another rule hid and counted what stood there. */
 function hasPasswordShape(name: string, value: string): boolean {
   if (!Object.is(value.replace(MARKS, ""), value)) return false
@@ -1659,6 +1674,12 @@ function redactDefaults(text: string, hits: Hits, found: Map<string, string>): s
     if (firstString && !firstString[2]!.includes("://") && hasPasswordShape(name[1]!, firstString[2]!)) {
       const start = from + firstString[0].indexOf(firstString[2]!)
       spans.push([start, start + firstString[2]!.length])
+    }
+    const phrase = firstString ? null : FIRST_WORDS.exec(expression)
+    if (phrase && isPassphrase(name[1]!, phrase[2]!) && isWholeKey(text, name) && opensString(text, name, phrase[1]!, phrase[2]!)) {
+      const value = phrase[2]!.trim()
+      const start = from + phrase[0].indexOf(value)
+      spans.push([start, start + value.length])
     }
     for (const m of expression.matchAll(DEFAULT_VALUE)) {
       const value = m[3]!
