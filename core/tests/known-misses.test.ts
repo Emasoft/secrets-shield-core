@@ -493,6 +493,7 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
       check(`with a digit it is hidden: ${form}`, !redact(`${name} = ${form.replace("A", `"${strong}"`)}`).text.includes(strong))
     }
     for (const text of [...[..."+,;:.)]}&|?"].map((sign) => `${name} = "${sign}${strong}" foo`), `${name} = "x://${strong}" foo`, `"x/${name}.py": "${strong}"`, `${name}:\n  "${strong}"`, `${name} = str("${strong}")`, `${name} = ["${strong}"]`, `${name} = b"${strong}" + x`]) check(`stays: ${text.replace(strong, "<v>")}`, redact(text).text.includes(strong))
+    check("in brackets a word stays without blanks too", redact(`${name}=("${word}")`).text.includes(word) && !redact(`${name}=("${strong}")`).text.includes(strong))
     check("alone behind the sign it is hidden", !redact(`${name} = "${word}"`).text.includes(word))
     check("without blanks it is hidden", !redact(`${name}="${word}" foo`).text.includes(word))
   })

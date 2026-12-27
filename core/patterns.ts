@@ -1614,8 +1614,9 @@ function isWholeKey(text: string, match: RegExpExecArray): boolean {
   return (closing !== '"' && closing !== "'") || Object.is(text[match.index - 1], closing)
 }
 
-/** Whether a string of an expression has the shape of a password; see redactDefaults. */
+/** Whether a string of an expression has the shape of a password; see redactDefaults. A value that holds a marker has not: another rule hid and counted what stood there. */
 function hasPasswordShape(name: string, value: string): boolean {
+  if (!Object.is(value.replace(MARKS, ""), value)) return false
   return /\d/.test(value) && ((/[a-z]/.test(value) && /[A-Z]/.test(value)) || value.length >= 16) && !/^[A-Z][A-Z0-9_]*$/.test(value) && looksSecret(value, false) && !isPagePosition(name, value)
 }
 

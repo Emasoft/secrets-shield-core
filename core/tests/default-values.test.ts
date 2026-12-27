@@ -56,6 +56,9 @@ describe("a password behind an operator of an assignment", () => {
       }
     }
   })
+  test("a value that holds a marker is left with its marker", () => {
+    for (const text of [`password = "xyzAbc12-${M}" ok`, `password = ok ? "xyzAbc12-${M}" : "auto"`]) expect(redact(text)).toEqual({ text, hits: {} })
+  })
   test("code between two strings, the end of a longer key and a URL are no such value", () => {
     for (const text of [`u = "&token="+user1IdAb+"&x="`, `"scripts/token.py": "sha256:${"0a1b2c3d".repeat(8)}", "b": 1`, `token = "https://a.example/${V}" foo`, `token = "auto" foo`, `password === "${V}"`, `{"a":"x\\npassword='${V}' y`])
       expect(redact(text)).toEqual({ text, hits: {} })
