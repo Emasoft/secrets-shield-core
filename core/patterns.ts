@@ -1622,8 +1622,10 @@ const LONGEST_LINE_START = 2000
 /**
  * Whether the quote behind the sign of `match` opens a string: the key stands in quotes itself, or an even number of such quotes stands before it on the line.
  * WHY only asked for a value with blanks at its ends: in `"token: " DB_PASSWORD="<v>"` the quote behind the sign closes a string, and what stands before the next quote is a name between blanks.
+ * WHY such a name is refused too: an apostrophe before the strings (`it's 'token: ' DB2_Password='<v>'`) makes the count wrong.
  */
-function opensString(text: string, match: RegExpExecArray, quote: string): boolean {
+function opensString(text: string, match: RegExpExecArray, quote: string, value: string): boolean {
+  if (/[=:]$/.test(value) && isSecretName(value.slice(0, -1).replace(/^-+/, ""))) return false
   const closing = match[0][match[1]!.length]
   if (closing === '"' || closing === "'") return true
   const start = Math.max(text.lastIndexOf("\n", match.index), match.index - LONGEST_LINE_START)
@@ -1653,7 +1655,7 @@ function redactDefaults(text: string, hits: Hits, found: Map<string, string>): s
     if (!isSecretName(name[1]!) || isStrongName(name[1]!)) continue
     const expression = expressionAt(text, from)
     const padded = FIRST_BETWEEN_BLANKS.exec(expression)
-    const firstString = isWholeKey(text, name) ? (FIRST_VALUE.exec(expression) ?? FIRST_BEFORE_OPERATOR.exec(expression) ?? (padded && opensString(text, name, padded[1]!) ? padded : null)) : null
+    const firstString = isWholeKey(text, name) ? (FIRST_VALUE.exec(expression) ?? FIRST_BEFORE_OPERATOR.exec(expression) ?? (padded && opensString(text, name, padded[1]!, padded[2]!) ? padded : null)) : null
     if (firstString && !firstString[2]!.includes("://") && hasPasswordShape(name[1]!, firstString[2]!)) {
       const start = from + firstString[0].indexOf(firstString[2]!)
       spans.push([start, start + firstString[2]!.length])

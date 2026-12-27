@@ -63,6 +63,9 @@ describe("a password behind an operator of an assignment", () => {
     }
   })
   test("the text between two strings is no value between blanks, and the secret behind it stays hidden", () => {
+    for (const lead of ["it's ", "x ' y "]) for (const between of [" Db2_Password=", " --client2-Secret="]) {
+      expect(redact(`${lead}'token: '${between}'${V}'`).text).toBe(`${lead}'token: '${between}'${M}'`)
+    }
     for (const between of [" Db2_Password=", " --client2-Secret=", " Abc123xyz "]) for (const lead of ["", "\n", "x".repeat(1999), "x".repeat(2100)]) {
       const out = redact(`${lead}"token: "${between}"${V}"`).text
       expect([between, out.startsWith(`${lead}"token: "${between}"`)]).toEqual([between, true])
