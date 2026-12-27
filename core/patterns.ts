@@ -845,13 +845,13 @@ function redactConnectionStrings(text: string, hits: Hits, found: Map<string, st
 // quantified group holds a quantifier (the skillaudit REGEX_DOS rule blocks the release of every plugin that vendors this core). \x22 is a double quote, \x27 a single quote, \x60 a backtick, \x5c a backslash.
 // The boundary before a name is a negative lookbehind: start of text, a line break, whitespace, or one of ; | ( { [ , and the three quotes; NOT after & ? / . - $ : = @ # (the URL query forms are increment 2).
 // Group 1 is everything before the value, group 2 the name, groups 3 to 5 a double-, single- or backtick-quoted value, group 6 an unquoted value. An unquoted value ends at whitespace, a quote, a backslash or one of ; & | < > ( ) { } [ ] , #.
-const INLINE_NAME_VALUE = /(?<![^\s;|({\[,\x22\x27\x60])(([A-Za-z_][A-Za-z0-9_.-]*)(?:=|:[ \t]*))(?:\x22([^\x22\x5c\r\n]+)\x22|\x27([^\x27\x5c\r\n]+)\x27|\x60([^\x60\x5c\r\n]+)\x60|([^\s\x22\x27\x60\x5c;&|<>(){}\[\],#]+))/g
+const INLINE_NAME_VALUE = /(?<![^\s;|({[,\x22\x27\x60])(([A-Za-z_][A-Za-z0-9_.-]*)(?:=|:[ \t]*))(?:\x22([^\x22\x5c\r\n]+)\x22|\x27([^\x27\x5c\r\n]+)\x27|\x60([^\x60\x5c\r\n]+)\x60|([^\s\x22\x27\x60\x5c;&|<>(){}[\],#]+))/g
 // Long CLI flags: `--password=<v>` and `--password <v>` (the space form never takes a value that starts with `-`, so `--password -v` is a flag followed by a flag). The `--` sits at the start, after whitespace or after a quote.
-const INLINE_LONG_FLAG = /(?<![^\s\x22\x27\x60])(--([A-Za-z][A-Za-z0-9_-]*)(?:=|[ \t]+(?!-)))(?:\x22([^\x22\x5c\r\n]+)\x22|\x27([^\x27\x5c\r\n]+)\x27|\x60([^\x60\x5c\r\n]+)\x60|([^\s\x22\x27\x60\x5c;&|<>(){}\[\],#]+))/g
+const INLINE_LONG_FLAG = /(?<![^\s\x22\x27\x60])(--([A-Za-z][A-Za-z0-9_-]*)(?:=|[ \t]+(?!-)))(?:\x22([^\x22\x5c\r\n]+)\x22|\x27([^\x27\x5c\r\n]+)\x27|\x60([^\x60\x5c\r\n]+)\x60|([^\s\x22\x27\x60\x5c;&|<>(){}[\],#]+))/g
 // `name=\"<v>\"` and `--password \"<v>\"`, as the raw text of a JSON string holds them, and a value in other quotes that holds such a quote. Read by redactToolContexts only. WHY: redactText runs over the raw line first, and
 // a marker set there keeps the later read of the decoded strings, where the two patterns above match, from hiding the rest of the value. redact() alone does not read this form anywhere else.
 // WHY a value in single quotes or backticks ends at a written quote of its own kind: stepping over it would make each `a=\'` of a long line read to the end of that line.
-const INLINE_WRITTEN_QUOTE = /(?<![^\s;|({\[,\x22\x27\x60])(([A-Za-z_][A-Za-z0-9_.-]*)(?:=|:[ \t]*)\x5c*)(?:\x22([^\x22\x5c\r\n]+)\x5c+\x22|\x27((?:[^\x27\x5c\r\n]|\x5c[^\x27\r\n])+)\x27|\x60((?:[^\x60\x5c\r\n]|\x5c[^\x60\r\n])+)\x60)/g
+const INLINE_WRITTEN_QUOTE = /(?<![^\s;|({[,\x22\x27\x60])(([A-Za-z_][A-Za-z0-9_.-]*)(?:=|:[ \t]*)\x5c*)(?:\x22([^\x22\x5c\r\n]+)\x5c+\x22|\x27((?:[^\x27\x5c\r\n]|\x5c[^\x27\r\n])+)\x27|\x60((?:[^\x60\x5c\r\n]|\x5c[^\x60\r\n])+)\x60)/g
 const INLINE_FLAG_WRITTEN_QUOTE = /(?<![^\s\x22\x27\x60])(--([A-Za-z][A-Za-z0-9_-]*)(?:=|[ \t]+)\x5c*)(?:\x22([^\x22\x5c\r\n]+)\x5c+\x22|\x27((?:[^\x27\x5c\r\n]|\x5c[^\x27\r\n])+)\x27|\x60((?:[^\x60\x5c\r\n]|\x5c[^\x60\r\n])+)\x60)/g
 // A bearer value in quotes (`Authorization: Bearer "<token>"`): the bearerToken and bearerBare rules take no quote, so a quoted token stayed visible (core issue 7). Group 2 is the token; a marker already there is skipped by applyRule.
 // WHY the quotes can be written with backslashes, and why the word can stand right behind a written escape (`\u0007Bearer`, `\nBearer`): redactText runs over the raw line of JSON first. An assignment glued to the word
@@ -889,7 +889,7 @@ function inlineHides(name: string, value: string, quoted: boolean, next: string,
     if (next === '(' || next === '[') return false
     if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(value) && !/\d/.test(value)) return false
   }
-  if (/^[\/~.]/.test(value) || (value.includes('/') && /\.[A-Za-z0-9]{1,8}$/.test(value))) return false
+  if (/^[/~.]/.test(value) || (value.includes('/') && /\.[A-Za-z0-9]{1,8}$/.test(value))) return false
   if (!looksSecret(value, quoted) || isPagePosition(name, value)) return false
   return !(isStrongName(name) && !strongValue(value))
 }
@@ -1020,6 +1020,7 @@ const CODE_AT = new RegExp(TERMINAL_CODE.source, "y")
  */
 function opensCode(text: string, at: number): boolean {
   const isWritten = text.startsWith("^[", at)
+  // oxlint-disable-next-line no-control-regex -- the escape byte is what this pattern looks for
   if (!isWritten && !/^\x1b[[(]/.test(text.slice(at, at + 2))) return false
   CODE_AT.lastIndex = at
   if (CODE_AT.test(text)) return false
@@ -1372,6 +1373,7 @@ function redactToolContexts(text: string, hits: Hits, found: Map<string, string>
       // WHY not with a quote in it: of a password that is JSON itself (`{"id":"<v>"}`) the text `id":"<v>` was left, and its copy took the name and the quotes of another document. As it stands it is hunted for whole.
       const isPart = !Object.is(bare, raw) && /["'`]/.test(bare)
       if (isHunted(bare) && !isNumbers && !isPart) found.set(bare, 'assignment')
+      // oxlint-disable-next-line no-control-regex -- the escape byte is what this pattern looks for
       else if (!isCut && isHunted(raw) && !/\\(?!")|\x1b/.test(raw)) found.set(raw, 'assignment')
     }
     // WHY an argument with a terminal code is read without it as well: with the code its value is not judged to be a secret, and the reading of the whole text without codes records nothing.
@@ -1578,10 +1580,10 @@ function hideBesideRuns(text: string, hits: Hits, found: Map<string, string>): s
 }
 
 // Every character a key of a provider rule can hold.
-const KEY_CHARACTER = /[A-Za-z0-9_.+\/=~-]/
+const KEY_CHARACTER = /[A-Za-z0-9_.+/=~-]/
 // The name of an AWS secret stands before its value.
 const NAME_REACH = 64
-const SECRET_VALUE = /^["\x27]?\s*[=:]\s*["\x27]?(?:(?:Bearer|Basic|token|Token)\s+)?[A-Za-z0-9\/+=._~-]+/
+const SECRET_VALUE = /^["\x27]?\s*[=:]\s*["\x27]?(?:(?:Bearer|Basic|token|Token)\s+)?[A-Za-z0-9/+=._~-]+/
 // No provider key with a run of 3 beside it is shorter.
 const SHORTEST_BESIDE = 16
 
@@ -1734,6 +1736,7 @@ function hideKnown(text: string, found: Map<string, string>, before?: Map<string
 const CAN_BE_CUT = /[^A-Za-z0-9]/
 const splitFor = new WeakMap<Map<string, string>, { size: number; values: Map<string, string> }>()
 // The first byte of a terminal code, real or written, or a lone backslash, that a value took with it.
+// oxlint-disable-next-line no-control-regex -- the escape byte is what this pattern looks for
 const ENDS_IN_CODE = /(?:\x1b|\x9b|\\(?:[uU]00[19][bB]|x[19][bB]|033|e)?)\[?$/
 /**
  * The values of `found` that the passes added after v0.4.0 (URL parameters, tools, netrc, calls) hide only up to one of their characters. WHY none that ends in the start of a terminal code: the
@@ -2146,6 +2149,7 @@ function stretchesOf(text: string, shown: string, split: RegExp = MARK_SPLIT): S
 }
 
 // The start of a link code: its escape byte, real or written, the bracket and the number.
+// oxlint-disable-next-line no-control-regex -- the escape byte is what this pattern looks for
 const LINK_START = /(?:\x1b|\\{1,16}(?:[uU]001[bB]|x1[bB]|033|e))(?:\][0-9]{0,4})?$/
 /**
  * Where the stretch from `start` to `end` ends when it took the start of a link code with it: before that code. WHY: a value without quotes ends at the `;` of the code. Its escape byte went with the value, and a terminal printed
@@ -2399,9 +2403,8 @@ const JSON_NESTING_DEPTH = 3
 // A mark with a character of a secret right beside it: a copy that stood inside a longer secret (`TOKEN="<v><rest>"` with <v> found elsewhere). WHY no `=` and no colon in front: they stand behind a name.
 const GLUED_MARK = new RegExp(`${MARK_BODY}[A-Za-z0-9+/=_.~$!@#%^&*-]|[A-Za-z0-9+/_.~$!@#%^&*-]${MARK_BODY}`)
 // What JSON writes with an escape. WHY: the raw line and the decoded string are two texts then, and a value ends in the raw one at the backslash, or its name has the letter of the escape in front.
+// oxlint-disable-next-line no-control-regex -- control characters are what JSON writes with an escape
 const WRITTEN_OTHERWISE = /["\\\x00-\x1f\x9b]/
-// An escape byte, or the start of a code written with a backslash.
-const ESCAPE_CODE = /\x1b|\x9b|\\(?:[uU]00[19][bB]|x[19][bB]|033|e)/
 
 /** A member value judged with its key, `"key":"value"` as the rules read a plain JSON pair (the raw line shows the pair only with its escapes); the value, hidden or as it was. */
 function redactMemberValue(key: string, value: string, hits: Hits, found: Map<string, string>): string {

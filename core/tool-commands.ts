@@ -8,7 +8,7 @@ import { isQuote, joinedValueAt, readWord, skipBlanks, startsWord, type Span, ty
 // The name can close a quoted path: `"/usr/bin/curl" -u a:<v>`.
 const TOOL = /(?:curl|sshpass|docker|openssl|mysql|mysqldump|mysqladmin|mysqlcheck|mysqlimport|mysqlshow|mariadb|mariadb-dump|mariadb-admin)(?:\.exe)?(?=[ \t]|\\\r?\n|\\*[\x22\x27\x60][ \t])/g
 // A name can also follow a separator inside a word (`x;docker login`), because shell-words.ts goes on over it.
-const TOOL_WORD = /(?:^|[\/\x5c;|&(=\x22\x27\x60])(sshpass|docker|curl|openssl|mysql|mysqldump|mysqladmin|mysqlcheck|mysqlimport|mysqlshow|mariadb|mariadb-dump|mariadb-admin)(?:\.exe)?\\*[\x22\x27\x60]?$/
+const TOOL_WORD = /(?:^|[/\x5c;|&(=\x22\x27\x60])(sshpass|docker|curl|openssl|mysql|mysqldump|mysqladmin|mysqlcheck|mysqlimport|mysqlshow|mariadb|mariadb-dump|mariadb-admin)(?:\.exe)?\\*[\x22\x27\x60]?$/
 // Every name TOOL accepts holds one of these.
 const TOOL_LITERALS = ["sshpass", "docker", "curl", "openssl", "mysql", "mariadb"]
 // Quotes nested deeper than this are not opened: each level reads its text again.
@@ -48,7 +48,7 @@ const MYSQL_NOT_PASSWORD = /^-p(?:ort|rotocol|rompt|ager|ipe|lugin|(?:rint|rint0
 // `docker run -p8080:80`, read by mysql when its name stands earlier in the command.
 const PORT_MAPPING = /^-p[\d.:]+:\d+(?:\/(?:tcp|udp))?$/
 // `docker exec mysql ssh -p2222 host`: after one of these commands a glued -p with up to 5 digits is a port.
-const PORT_TOOL = /(?:^|[\/\x5c;|&(=\x22\x27\x60])(?:ssh|scp|sftp|autossh|mosh|ssh-copy-id|ssh-keyscan|nmap)$/
+const PORT_TOOL = /(?:^|[/\x5c;|&(=\x22\x27\x60])(?:ssh|scp|sftp|autossh|mosh|ssh-copy-id|ssh-keyscan|nmap)$/
 const PORT = /^-p\d{1,5}$/
 const LONG_OPTION = /^--[a-z][a-z-]*$/
 /** `raw` without the quotes and brackets that close the text around the command. WHY: the last word of a command in serialized JSON is `-print"}`, and an option or a port was not recognised there. */

@@ -187,6 +187,7 @@ function placesHidden(before: string, after: string): Array<[number, number]> | 
 
 // Line breaks, tabs and box lines hold a layout together and are no part of a secret, so they are never masked.
 const LAYOUT = /^[\n\r\t─-▟]$/
+// oxlint-disable-next-line no-misleading-character-class -- the zero-width joiner is listed on its own, as a character without a column
 const NO_COLUMN = /^[\p{Mn}\p{Me}\u200b-\u200f\u2060\ufe00-\ufe0f]$/u
 const TWO_COLUMNS = /^[ᄀ-ᅟ⺀-〾ぁ-㏿㐀-䶿一-鿿ꀀ-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦\u{20000}-\u{3fffd}\p{Emoji_Presentation}]$/u
 
@@ -296,7 +297,8 @@ export function redactAnsi(text: string): { text: string; hits: Hits } {
 }
 
 // ESC, ESC [ or the 8-bit CSI with no parameters; m, K, H and J after a CSI are everyday controls and are left as controls, and so are the character set switches `ESC ( x` and `ESC ) x`.
-const SWALLOWS = /^(?:(?:\x1b\[|\x9b)(?![mKHJ])[A-Za-z]|\x1b(?![\[()])[ -/]*[0-~])$/
+// oxlint-disable-next-line no-control-regex -- the escape byte is what this pattern looks for
+const SWALLOWS = /^(?:(?:\x1b\[|\x9b)(?![mKHJ])[A-Za-z]|\x1b(?![[()])[ -/]*[0-~])$/
 
 /** The text with every escape removed but what a sequence matching SWALLOWS took kept (place -1); undefined when the text holds none. */
 function swallowedReading(text: string): { reading: string; at: number[] } | undefined {
