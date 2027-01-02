@@ -1,7 +1,13 @@
-// Lists of URL beginnings (secrets-shield-core#59): OLD=<folder of the older version> bun tools/checks/0.6.0/scheme-list.ts rnd <seed>, or files <folder>, 45 seconds. secret must be 0.
+// Lists of URL beginnings (secrets-shield-core#59): OLD=<folder of the older version> bun tools/checks/0.6.0/scheme-list.ts rnd <seed>, or files <folder>, 45 seconds. aim <seed> builds texts that reach the check; aim <seed> control takes a version that hides nothing, and secret must rise then. Else secret must be 0.
 import {readdirSync,readFileSync,statSync} from "node:fs"
 const N=await import("../../../core/patterns.ts"),O=await import(process.env.OLD+"/core/patterns.ts")
-const mode=process.argv[2]; const end=Date.now()+45000
+const mode=process.argv[2];
+if(mode==="aim"){let s=Number(process.argv[3])*7919+17;const r=(k:number)=>{s^=s<<13;s^=s>>>17;s^=s<<5;s>>>=0;return s%k},stop=Date.now()+30000,leaky=process.argv[4]==="control"
+ const S=["http","https","git","ssh","ftp","file","HTTPS"],G=["*","|",".","*|","|","?","\\.",")|(","^"],at="@";let runs=0,reached=0,secret=0
+ while(Date.now()<stop){const v=Array.from({length:5+r(9)},()=>"abcdefghkmnpqrstuvwxyzABCDEFG23456789"[r(37)]).join("")+"7Q",g=()=>G[r(G.length)]!,n=1+r(4),k=r(3);let t="";for(let i=0;i<n;i++)t+=S[r(S.length)]+"://"+g()+(r(2)?g():"")+"|";t+=S[r(S.length)]+":"+"//"+g()+(k===0?v:"")+"|"+(r(2)?"git":g())+(k===1?v:"")+at+(r(2)?"h":"*")+(k===2?` https://joe:${v}${at}h`:"")
+  for(const f of ["redact","redactText","redactJsonLine"]as const){const x=f==="redactJsonLine"?JSON.stringify({a:t}):t,a=O[f](x).text,b=leaky?x:N[f](x).text;runs++;if(a!==b)reached++;if(b.split(v).length>a.split(v).length)secret++}}
+ console.log(JSON.stringify({mode:leaky?"control":"aim",runs,reached,secret}));process.exit()}
+ const end=Date.now()+45000
 if(mode==="rnd"){let s=Number(process.argv[3]);const r=(k:number)=>{s^=s<<13;s^=s>>>17;s^=s<<5;s>>>=0;return s%k};const P=["http","https","git","ssh","ftp","file","://",":","@","@","|","|","*","(",")","^","?","\\",".","/","//","joe","a"," ","\"","x1","HTTP"]
  let runs=0,diff=0,secret=0;while(Date.now()<end){const v=Array.from({length:6+r(8)},()=>"abcdefghkmnpqrstuvwxyzABCDEFG23456789"[r(37)]).join("")+"7Q";const t=Array.from({length:4+r(14)},()=>r(7)?P[r(P.length)]!:v).join("");for(const f of ["redact","redactText"]as const){const a=O[f](t).text,b=N[f](t).text;runs++;if(a!==b){diff++;if(b.split(v).length>a.split(v).length)secret++}}}
  console.log({runs,diff,secret})}
