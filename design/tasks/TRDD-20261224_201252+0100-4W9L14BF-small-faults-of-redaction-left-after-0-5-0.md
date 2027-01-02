@@ -4,7 +4,7 @@ title: Small faults of redaction left after 0.5.0
 column: backburner
 status: tasked
 created: 2026-12-24T20:12:52+0100
-updated: 2027-01-02T09:17:38+0100
+updated: 2027-01-02T13:16:52+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -52,3 +52,11 @@ Found by the reviews of 0.5.0-rc8 and by the janitor on 2026-12-24. All of them 
 ## Approval log
 
 - 2026-12-24T20:12:52+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Found on 2027-01-02, when the local work folder was read to its end
+
+25. The home pass takes one slash too many from a Unix file address: `file:///<home>/x` becomes `file://~/x`, so `~` stands where a host stands. A Windows file address keeps its three slashes. Row 50 of reports/reviews/20261218_141942+0100-audit-findings.md says "not reproduced"; on next it does reproduce. The name is hidden, only the form is wrong.
+26. redactHome leaves the rest of a Windows account name visible when a sign stands in it that WIN_N (core/home.ts) does not hold: an apostrophe (straight or curly), a comma, a plus, an equals sign, a square bracket or a no-break space, as in `C:\Users\<first>'<last>\x`. Row 51 of the same audit knew the no-break space only. Run with an empty list of homes; a home that the caller passes was not tried. The comment in core/home.ts names other signs as known, not these.
+27. The cookie pass hides a placeholder in single braces (`session={sid}` in a Cookie header, as an f-string writes it) as if it were a value. `${SID}` and `<sid>` stay. docs/API.md says that the pass leaves placeholders. A false hit, nothing shows.
+28. Names that glue token, secret or pwd to another word (APITOKEN, JWTSECRET, DBPWD) are not read as names of a secret: secrets-shield-core#113.
+29. redactAnsi leaves the whole body of a private key visible when a colour code with no end (ESC [, also with a blank or digits behind it, or the 8-bit CSI) stands right before its BEGIN line: SEQUENCE in core/ansi.ts takes the five dashes and the B for the rest of the code. redact hides the same text, and so does redactAnsi behind a whole colour code. The known miss ansi-escape-eats-first-letter names keys of one word, not this. Repair this one first: a whole key shows.

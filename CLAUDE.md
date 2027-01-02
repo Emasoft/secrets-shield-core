@@ -6,17 +6,18 @@ The library hides secrets, payment cards, email addresses and home paths in text
 
 ## Start here
 
-1. Work on the branch `next`. It holds the newest code and all of `v050`. `main` is old code (0.3.0).
-2. `bun install --frozen-lockfile`, then `bun test core/tests scan/tests tools/tests`. On 0a98d783 all 56 test files passed on macOS with bun 1.3.14: 2,061 pass, 0 fail. **The suite was never run on Linux.** Do that first, and sort out what fails only there before you change code.
+1. Work on the branch `next`. It holds the newest code and all of `v050`. `main` holds the newest release, 0.4.4.
+2. `bun install --frozen-lockfile`, then `bun test core/tests scan/tests tools/tests`. On 0e01aba5, cloned from GitHub, everything passed on macOS with bun 1.3.14 and `SSC_OLD_NODE` set to Node 20.20.2: 2,130 pass, 0 fail (without that variable one test is skipped). **The suite was never run on Linux.** Do that first, and sort out what fails only there before you change code.
 3. Read "Next steps" below, then the open cards in `design/tasks/`.
 
 | Branch or tag | What it is |
 |---|---|
 | `v0.4.4` | the release marked Latest: v0.4.3 as an installable package. `v041` is its branch, for patches that change no output |
 | `v0.5.0-rc11` (on `v050`) | the candidate of 0.5.0. rc8, rc9 and rc10 must not be used |
-| `v050` at 832b6f55 | rc11, two changed comments, one more pinned known miss and the repair of #41. A change for 0.5.0 goes here first and is then merged into `next` |
+| `v050` at e649b135 | rc11, two changed comments, one more pinned known miss, the repair of #41, and the package and neutral wording of 0.4.4 (2,013 tests pass). A change for 0.5.0 goes here first and is then merged into `next` |
 | `next` | 0.6.0 |
-| `main` at ffa3b46d | the code of 0.3.0 and a pointer to this file. A rule on GitHub asks for a pull request for each change of `main`: use one. Moving it to a released version is the owner's decision |
+| `main` at 310c5d27 | the tree of v0.4.4 and a `CLAUDE.md` that points to this file (#112, 2027-01-02, on the owner's order to merge what can be merged). A rule on GitHub asks for a pull request for each change of `main`: use one. Bring each new release there, and keep that `CLAUDE.md` |
+| `wip-110`, `release-0.4.4-to-main` | spent. The first is an outdated state that a README under `tools/checks/reviews/` names, the second is merged |
 
 The states 2e8eb19a to 013d5e64 of `next` must not be used: a rule ran too early there and uncovered secrets. The same holds for 52a4e7a9, in rare glued texts.
 
@@ -82,8 +83,10 @@ Some of these tools may be missing on a new machine. Install them, or say in the
 6. Cards: 4W9L14BF (the list of small faults; its item 13 is solved in part by #29), WCBH51UV (all projects of the owner use this library), V6AGQ5DC (half a link code stays as text). The cards in `testing` wait for 0.5.0.
 
 7. **#110: credentials that only the format of a file marks**, is built on `next` (`core/credential-files.ts`) and closes with 0.6.0. The branch `wip-110` is an outdated state and must not be used.
-8. **#111: a value of about 6 million characters makes `redact` throw under Node**, in 0.4.0 and 0.5.0 too. Not repaired. Measured on 2027-01-02 under Node 26 with 8 million characters: depending on the kind of characters, it throws behind a secret name with `=` or `: `, behind a JSON member of such a name, `sk-`, `hf_`, `xoxb-`, `Bearer `, `curl -u a:`, a long flag, `mysql -p` and a connection string. Runs of colour codes do not throw but take 4.5 to 12 seconds. Only `redact` was measured, not the other entry points. The plan that looked best: only when a call throws a RangeError, shorten the middle of each run of more than about a million characters, run again, and put a marker where the middle was. Then nothing changes for a text that works today. A run of that length with no name in front of it is repaired on `next`, with a test (`tools/tests/long-run.test.ts`).
-9. **The library as a package (card HRAM63SV)** is built on `v041` and on `next`, and released as v0.4.4. Each later release carries the same files: run `tools/build_release.ts`. The consumers were told on 2027-01-02, each by an issue (numbers in card HRAM63SV), apart from the private one. Read their answers. `main` still shows 0.3.0 and its old README to every visitor, which waits for the owner. A pull request for it must keep the `CLAUDE.md` of `main`, which points to `next`: the tree of `v041` has none. **`v050` has neither the package nor the neutral wording yet**: carry both over from `v041` before 0.5.0 or a new candidate goes out.
+8. **#111: a run of about 6 million characters makes `redact` throw under Node**, in 0.4.0 and 0.5.0 too. Not repaired. Measured, designed and with the values that must be reached in card W25HDWQ9: build it next. A run of that length with no name in front of it is repaired on `next`, with a test (`tools/tests/long-run.test.ts`).
+9. **The library as a package (card HRAM63SV)** is done: `v041` (released as v0.4.4), `v050`, `next` and `main` have it. Each later release carries the same files: run `tools/build_release.ts`. The consumers were told on 2027-01-02, each by an issue (numbers in card HRAM63SV), apart from the private one. Read their answers.
+10. **#113: names such as `APITOKEN`, `JWTSECRET` and `DBPWD`** are not read as names of a secret, in 0.5.0 too. Count false hits on real files before a rule is written.
+11. **Items 25 to 29 of card 4W9L14BF** were found when the old local folder was read to its end. Item 29 first: `redactAnsi` shows a whole private key behind a colour code that has no end.
 
 Issues that stay as they are:
 
@@ -93,15 +96,15 @@ Issues that stay as they are:
 ## Waiting for the owner
 
 - Three texts stay as they are until the owner says yes to each. Measure again first, then ask, one question per text. 0.5.0 waits for it.
-  1. The entry `password-behind-a-broken-off-link` in `KNOWN-MISSES.md`: run its sentence about the ends of a link in front of every JSON escape, and compare.
+  1. The entry `password-behind-a-broken-off-link` in `KNOWN-MISSES.md`: run its sentence about the ends of a link in front of every JSON escape, and compare. On 2027-01-02, on `next`: with a whole link that ends in a lone ESC, a password before an escaped line end, tab or ESC is hidden by every entry point but `redactJsonLine`; before an escaped quote it shows through all of them, and the entry does not say so.
   2. The page of v0.5.0-rc11: compare its list of forms where a JSON line no longer parses with what v0.4.0 does.
   3. The comment on #37: it says which tests ran. At that time `tools/tests` was left out.
 - #33: a private-key BEGIN line in prose hides the rest of the text. Recommended: change nothing.
 - #38: the rest of an unquoted password behind `&`, `|`, `#`, `<` or a bracket stays readable. Counted on about 10 GB with `tools/checks/0.6.0/count-38.ts`, which counts a rest behind `&`, `|`, `<`, `>`, `#` or a backslash and no brackets. The signs `)`, `]`, `{`, `}` and the backtick were not counted either, so "change nothing" rests on the counted signs only. An unquoted value with `(` or `[` in it stays visible whole, in 0.4.0 too, because it reads as a call or an index (`KNOWN-MISSES.md`, the entry on an unquoted value in the middle of a line). Recommended: change nothing.
-- When `main` moves to a released version.
 
 ## What came from the local folder
 
+- The archived card HKCU31H4 says which branches were merged on 2027-01-02, how each conflict was settled, what was not merged and why, and what of the folder was read.
 - `tools/checks/`: scripts that compared versions, by release. Most read the library of this checkout. Some take the folder of the library as their first argument (`claims.ts`, `eq41.ts`, `p51.ts`, `rw.ts`, `mutate-16-17.ts`), `br.sh` takes the built bridge file, others take a seed or a time limit: read `process.argv` at the top. Scripts that compare with an older version take its folder from the variable `OLD`: `git archive <tag> | tar -x -C <new folder>`, then `OLD=<new folder> bun tools/checks/0.6.0/desc29.ts`. `mutate-16-17.ts` changes a copy of the library and takes its folder from `WORK`. They are working notes. After the move all were checked for syntax; `desc29.ts`, `dj.ts`, `keys.ts` and `p51.ts` ran to their end, `calls.ts` and `eq41.ts` were stopped by a time limit of 40 to 50 seconds.
 - `tools/checks/reviews/`: the programs of the independent reviews, 11 rounds. They found the serious leaks of 0.5.0. Its `README.md` says how to run them against new code. Use them for the comparisons before 0.6.0.
 - `design/specs/`: the specification of the mid-line rule and the drafts for #16 and #17.
