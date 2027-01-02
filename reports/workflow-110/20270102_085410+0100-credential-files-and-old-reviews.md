@@ -98,6 +98,10 @@ Repaired since: the error of Node on a run of letters without a name in front (c
 4. Put 3, 7 to 18, 20 and 21 into card 4W9L14BF.
 5. #111 needs a decision of its own.
 
+## The working reports
+
+`details/` holds the nine reports of the agents: the attack, the cause of the losses with a second design, two verifications, and the five tables of the old reviews with each item, its input and what each version does. Read the row there before you repair a finding.
+
 ## How to run it again
 
 The programs and their outputs are in `tools/checks/reviews/recheck/`, described in the README one folder up. The comparison with the version before the rules is `tools/checks/0.6.0/credential-files.ts`, the count of instructions `tools/checks/0.6.0/instructions.ts`.

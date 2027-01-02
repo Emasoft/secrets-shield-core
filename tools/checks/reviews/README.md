@@ -47,6 +47,8 @@ Not known any more: k3 (r13b), vu (r12c). k5 (r14b, r16) was the state under rev
 
 r09 and r12c are not named in a review.
 
+`r29/` holds the programs of 2026-12-25 for the rule of #29 (a quoted value with blanks at its ends), which comes with 0.6.0. They take the versions from `recheck/versions.ts`, so set `VERSIONS` as for the second run.
+
 ## The second run of all findings
 
 `recheck/` holds the programs of 2027-01-02. They run the findings of the 19 reviews in `reports/reviews/` against this checkout and three older versions, and say for each input what shows. Run them before 0.6.0 and compare with `recheck/expected/`, which was made on 2027-01-02: each line that differs is a finding that changed, but for the times. The result is in `reports/workflow-110/`.
