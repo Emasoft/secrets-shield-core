@@ -1,5 +1,5 @@
 // Line-JSON bridge that lets the Python lanes call the secret-shield core (redact + redactHome) on text they are about to send to a remote model.
-// WHY it exists (TRDD-TKQ274RE): the janitor sent session transcripts to remote models unredacted. The lanes are Python, the one redaction rule set is this TypeScript core, so the lanes reach it through this bridge and the rules cannot drift into a second copy. report-sanitizer may later vendor this file (its shield_bridge.ts is the same protocol over its own copy of the core).
+// WHY it exists (TRDD-TKQ274RE): a consumer sent session transcripts to remote models unredacted. Its lanes are Python, the one redaction rule set is this TypeScript core, so the lanes reach it through this bridge and the rules cannot drift into a second copy. An earlier report tool may vendor this file at a later time (its own bridge speaks the same protocol over its own copy of the core).
 // Protocol: one JSON request per stdin line, one JSON response per stdout line, in the same order.
 //   {"t": s}                                   -> redact(s)
 //   {"op": "home", "t": s, "homes": [...]}     -> redactHome(s, homes)

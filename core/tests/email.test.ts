@@ -1,7 +1,7 @@
 // Tests of the email pass (email.ts), one test per rule and form, the known misses pinned as they are today, and a timing pin.
 // WHY every address is built at run time: the privacy scans read source text, so no address may stand in a tracked file. e() joins a local part, the at sign and a host; the host is a domain, never an address by itself.
-// WHY the expected results were checked against report-sanitizer: each case of the rules below was run through its EMAIL regex and email_repl (RS commit f2def51) with rule G applied, and a random differential run of 300,000 strings gave 0 differences with this scan (TRDD-L1I0FP5T increment 3).
-// Hidden mode, measured 2026-11-18 by the main agent (a scratch probe, not in the repo): 60,000 generated lines (50,000 random strings over at signs, git, ssh, host and path characters, and 10,000 built from clone-address forms) gave 0 span differences between findEmails with cloneAddresses hidden and the report-sanitizer EMAIL regex with email_repl (RS 1ab8670); the same lines with the default (rule G on) gave 1172, so the comparison can see a difference (TRDD-L1I0FP5T step B part 1).
+// WHY the expected results were checked against an earlier report tool: each case of the rules below was run through its email rule (its commit f2def51) with rule G applied, and a random differential run of 300,000 strings gave 0 differences with this scan (TRDD-L1I0FP5T increment 3).
+// Hidden mode, measured 2026-11-18 by the main agent (a scratch probe, not in the repo): 60,000 generated lines (50,000 random strings over at signs, git, ssh, host and path characters, and 10,000 built from clone-address forms) gave 0 span differences between findEmails with cloneAddresses hidden and the email rule of the report tool (its commit 1ab8670); the same lines with the default (rule G on) gave 1172, so the comparison can see a difference (TRDD-L1I0FP5T step B part 1).
 import { describe, expect, test } from '../../test-support/testing.ts'
 
 import { findEmails, redactEmails } from '../email'
@@ -234,7 +234,7 @@ describe('email pass: known misses', () => {
 })
 
 describe('email pass: timing', () => {
-  // WHY 256 KB and 100 ms: the scan reads each character a bounded number of times, so a text this size takes a few milliseconds; the report-sanitizer regex took 4 to 5 s for 64 KB on three of these shapes (measured 2026-11-17 on report-sanitizer f2def51: a-dot repeated then an at sign, an at sign then b-dot repeated, an at sign and b then c1-dot repeated), and four times longer per doubling. A quadratic scan would take over a minute at 256 KB.
+  // WHY 256 KB and 100 ms: the scan reads each character a bounded number of times, so a text this size takes a few milliseconds; the regex of the report tool took 4 to 5 s for 64 KB on three of these shapes (measured 2026-11-17 on its commit f2def51: a-dot repeated then an at sign, an at sign then b-dot repeated, an at sign and b then c1-dot repeated), and four times longer per doubling. A quadratic scan would take over a minute at 256 KB.
   const n = 262144
   const inputs: Array<[string, string]> = [
     ['256 KB of at signs', '@'.repeat(n)],

@@ -1,6 +1,6 @@
 # secrets-shield-core: API reference
 
-This is the reference for the exports a consumer may import. Signatures are copied from the source at the version in `package.json`: this is the 0.4 line (`package.json` 0.4.3, `VERSION` in `scan/version.ts` 0.4.3; the exports are those of 0.4.0). The compatibility rule that governs them is in the README, section "Public API and compatibility".
+This is the reference for the exports a consumer may import. Signatures are copied from the source at the version in `package.json`: this is the 0.4 line (`package.json` 0.4.4, `VERSION` in `scan/version.ts` 0.4.4; the exports are those of 0.4.0). The compatibility rule that governs them is in the README, section "Public API and compatibility". `import ... from "secrets-shield-core"` gives the names that the README lists; each module can also be imported by its path, such as `secrets-shield-core/core/patterns.ts`.
 
 Conventions that hold for every function below:
 
@@ -8,7 +8,7 @@ Conventions that hold for every function below:
 - **`hits`** is a `Record<string, number>`: the kind of each thing hidden and how many were hidden. `countOf(hits)` is the total. An empty `hits` means the text came back unchanged.
 - **Markers.** The secret rules in `core/patterns.ts` write `[JANITOR-REDACTED:<kind>]` (`mark(kind)`). The vault of `scan/` writes `[REDACTED-BY-SECRET-SHIELD. Type: <kind>. ID: <uuid>]` (`shieldMarker`). Both are plain text; neither contains the secret.
 - **Idempotent.** Running a function on its own output hides nothing more and counts nothing, except where an entry below says otherwise.
-- **Linear time.** Every pass is written to run in time linear in the text. A consumer that vendors this core is subject to the CPV `REGEX_DOS` rule, so the rules are written to avoid a repeated group that holds a quantifier (an optional group is not a repeated one).
+- **Linear time.** Every pass is written to run in time linear in the text. Some consumers run a code scanner with a `REGEX_DOS` rule on their copy of this core, so the rules are written to avoid a repeated group that holds a quantifier (an optional group is not a repeated one).
 - **What is not hidden** is listed in `KNOWN-MISSES.md`, each entry pinned by a test. A value the shield leaves visible is a documented limit, not an undefined behaviour.
 
 ## core/patterns.ts: secrets
@@ -70,7 +70,7 @@ Limits, all pinned by tests and listed in `KNOWN-MISSES.md`: give it the whole o
 
 | Export | Signature | What it does |
 |---|---|---|
-| `redactEmails` | `(text: string, options?: EmailOptions) => { text: string; hits: Hits }` | Hides email addresses. Addresses at the GitHub no-reply domain, example.com and example.org, and `noreply` at the Anthropic domain stay visible. By default a git clone address over SSH also stays visible, which the report sanitizer does not do; pass `{ cloneAddresses: 'hidden' }` to hide it. |
+| `redactEmails` | `(text: string, options?: EmailOptions) => { text: string; hits: Hits }` | Hides email addresses. Addresses at the GitHub no-reply domain, example.com and example.org, and `noreply` at the Anthropic domain stay visible. By default a git clone address over SSH also stays visible, which an earlier report tool does not do; pass `{ cloneAddresses: 'hidden' }` to hide it. |
 | `findEmails` | `(text: string, options?: EmailOptions) => EmailSpan[]` | The spans `redactEmails` would hide. |
 | `EmailOptions`, `EmailSpan`, `DEFAULT_EMAIL_OPTIONS` | `{ cloneAddresses: 'visible' \| 'hidden' }`, `{ start; end }`, `{ cloneAddresses: 'visible' }` | |
 
@@ -99,11 +99,11 @@ The index holds plaintext values in memory. Whoever builds it keeps them out of 
 | Export | What it is |
 |---|---|
 | `UUID_V4`, `SHIELD_MARKER`, `shieldMarker(kind, uuid)` | The vault marker: the regex source of a v4 uuid, the regex source that reads a marker, and the function that writes one. |
-| `isScanned(door, scanPrompts)`, `shieldRow(row, scanPrompts)`, `withheldRow(row, scanPrompts)`, `WITHHELD` | Which conversation rows are scanned (tool results, tool messages, attachments, hook context, delivered messages, and prompts when `scanPrompts` is true), the row's redacted content, and the content kept for a row that could not be scanned. These serve the janitor's Claude Code mod. |
+| `isScanned(door, scanPrompts)`, `shieldRow(row, scanPrompts)`, `withheldRow(row, scanPrompts)`, `WITHHELD` | Which conversation rows are scanned (tool results, tool messages, attachments, hook context, delivered messages, and prompts when `scanPrompts` is true), the row's redacted content, and the content kept for a row that could not be scanned. These serve a live filter of a consumer. |
 
 ## core/redact_bridge.ts: line-JSON bridge
 
-Not a module: a script that reads one JSON request per stdin line and writes one JSON response per stdout line, in the same order. It lets a caller without TypeScript (the janitor's Python lanes) use the one rule set. The release carries a build for plain node, `redact_bridge.mjs`, with a `.sha256` file; the protocol is the same and a test compares the two byte for byte.
+Not a module: a script that reads one JSON request per stdin line and writes one JSON response per stdout line, in the same order. It lets a caller without TypeScript (for example the Python code of a consumer) use the one rule set. The release carries a build for plain node, `redact_bridge.mjs`, with a `.sha256` file; the protocol is the same and a test compares the two byte for byte.
 
 | Request | Calls |
 |---|---|
@@ -163,7 +163,7 @@ Exit codes: 3 incomplete; otherwise 1 when a marker was left or a file with mark
 
 ### Environment
 
-`SHIELD_SCAN_VERSION` overrides the version written in the summary. Without it the version comes from `.claude-plugin/plugin.json` when that file exists, else from `scan/version.ts`. A set value must be non-empty, at most 64 characters, without whitespace or control characters.
+`SHIELD_SCAN_VERSION` overrides the version written in the summary. Without it the version comes from `scan/version.ts`. A set value must be non-empty, at most 64 characters, without whitespace or control characters. The summary holds the version as `version` and, with the same value, under the older name `plugin_version`.
 
 ## tools/vendor_into.py: vendoring
 
@@ -355,7 +355,7 @@ These names are exported by the source files but are not described elsewhere in 
 
 ### scan/version.ts
 
-- `VERSION`: The fallback version written in the scan summary, used when `SHIELD_SCAN_VERSION` is unset and there is no plugin manifest.
+- `VERSION`: The version written in the scan summary when `SHIELD_SCAN_VERSION` is unset.
 
 ### scan/writeguard.ts
 

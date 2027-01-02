@@ -1,7 +1,7 @@
 // WHY: one shared definition so the redaction pass and its tests cannot disagree on what counts as a terminal code.
 // WHY the written forms (TRDD-Z5T7IXAW, OPEN DEFECTS 2026-12-19 item 1): serialized text carries a colour or erase code as the text backslash-u001b (or U001B), x1b, 033 or e, with no ESC byte,
 // so a password value after such a code stayed visible. They are matched like the real codes (same parameters, same m and K endings), so the pass strips and re-appends them the same way.
-// WHY the charset switch (TRDD-Z5T7IXAW, ISSUE 18 SPEC 2026-12-19): tput sgr0 in xterm prints ESC ( B, and jev-auto-allow measured a token right after it left visible,
+// WHY the charset switch (TRDD-Z5T7IXAW, ISSUE 18 SPEC 2026-12-19): tput sgr0 in xterm prints ESC ( B, and a second consumer measured a token right after it left visible,
 // because the B glues to the token and no word boundary is left. Only that measured shape (a real ESC byte, then ( then B) is stripped and re-appended like a colour code;
 // other designators and the written forms of ESC ( B are not matched (scope set by the main agent 2026-12-19). A (B without ESC is ordinary text such as (B) and is never matched.
 export const TERMINAL_CODE =

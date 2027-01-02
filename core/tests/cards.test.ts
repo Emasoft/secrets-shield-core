@@ -175,7 +175,7 @@ describe('card pass: forms that are not hidden', () => {
   test('a run of 12 digits is not hidden', () => {
     unchanged(`card ${cardNumber('4', 12, '6137')}`)
   })
-  test('a report-sanitizer parked sentinel is unchanged', () => {
+  test('a parked sentinel of an earlier report tool is unchanged', () => {
     unchanged('[REDACTED-' + 'a1b2c3d4e5f6' + '-12]')
     unchanged('[REDACTED-' + '123456789012' + '-12]')
     unchanged('[JANITOR-REDACTED:rs' + 'a1b2c3d4e5f6' + 'x12]')

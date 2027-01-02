@@ -325,7 +325,7 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     expect(JSON.stringify(redactBlocks([asText]).content).indexOf(body)).toBe(-1)
   })
 
-  // Fixed by TRDD-3NELS1QH (applyAfterEscapes in ../patterns.ts); TRDD-5VZTPXBJ is the card of the janitor copy. Kept in this file for its token table.
+  // Fixed by TRDD-3NELS1QH (applyAfterEscapes in ../patterns.ts); TRDD-5VZTPXBJ is the card for the copy of the first consumer. Kept in this file for its token table.
   test("FIXED TRDD-3NELS1QH escape-boundary: a valid token right after a backslash-n, %22, a backslash-t or a backslash-r is hidden by every rule that starts with a word boundary or a lookbehind", () => {
     const rules: Record<string, Rule> = { ...ai, ...cloud, ...codeHosts, ...devServices, ...keyMaterial, ...messaging }
     const tokens: Record<string, { lead?: string; prefix: string; secret: string }> = {

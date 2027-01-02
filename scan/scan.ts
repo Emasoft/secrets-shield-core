@@ -175,7 +175,7 @@ function coreSha256(): string {
 
 function reportedVersion(): string {
   // WHY the environment variable is read first: a caller that vendors these sources may need the summary to carry its own version. The value goes verbatim into the summary JSON, so a set value that is empty, longer than 64 characters, or contains whitespace or a control character fails fast, with no fallback.
-  // WHY the name has no SECRET in it: the CPV skillaudit rule CRED_ENV_READ matches env names that contain SECRET, so the former name SECRETS_SHIELD_SCAN_VERSION blocked the publish gate although this is a plain version string.
+  // WHY the name has no SECRET in it: a code scanner reports the read of an env name that contains SECRET, so the former name SECRETS_SHIELD_SCAN_VERSION failed the checks of projects that hold a copy, although this is a plain version string.
   const override = process.env.SHIELD_SCAN_VERSION
   if (override !== undefined) {
     if (override === '' || override.length > 64 || /[\s\p{Cc}]/u.test(override)) throw new ScanError('SHIELD_SCAN_VERSION is set but empty or malformed')

@@ -9,7 +9,7 @@ import { countOf, mapJsonLineStrings, propagates, redact, redactJsonLine } from 
 const j = (...parts: string[]) => parts.join('')
 const BASE62 = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
 
-/** A deterministic stream of 32-bit numbers from a seed (a string hash feeding mulberry32): a hooks module may import nothing but relative files and "claude-code", so no crypto module. */
+/** A deterministic stream of 32-bit numbers from a seed (a string hash feeding mulberry32): the module loader of a host may allow no import but relative files and the host's own module, so no crypto module. */
 function stream(seed: string): () => number {
   let h = 2166136261
   for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619)
