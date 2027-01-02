@@ -12,7 +12,7 @@ The library hides secrets, payment cards, email addresses and home paths in text
 
 | Branch or tag | What it is |
 |---|---|
-| `v0.4.3` | the release marked Latest. `v041` is its branch, for patches that change no output |
+| `v0.4.4` | the release marked Latest: v0.4.3 as an installable package. `v041` is its branch, for patches that change no output |
 | `v0.5.0-rc11` (on `v050`) | the candidate of 0.5.0. rc8, rc9 and rc10 must not be used |
 | `v050` at 832b6f55 | rc11, two changed comments, one more pinned known miss and the repair of #41. A change for 0.5.0 goes here first and is then merged into `next` |
 | `next` | 0.6.0 |
@@ -82,7 +82,8 @@ Some of these tools may be missing on a new machine. Install them, or say in the
 6. Cards: 4W9L14BF (the list of small faults; its item 13 is solved in part by #29), WCBH51UV (all projects of the owner use this library), V6AGQ5DC (half a link code stays as text). The cards in `testing` wait for 0.5.0.
 
 7. **#110: credentials that only the format of a file marks**, is built on `next` (`core/credential-files.ts`) and closes with 0.6.0. The branch `wip-110` is an outdated state and must not be used.
-8. **#111: a value of about 6 million characters makes `redact` throw under Node**, in 0.4.0 and 0.5.0 too. Not repaired. A run of that length with no name in front of it is repaired on `next`, with a test (`tools/tests/long-run.test.ts`).
+8. **#111: a value of about 6 million characters makes `redact` throw under Node**, in 0.4.0 and 0.5.0 too. Not repaired. Measured on 2027-01-02 under Node 26 with 8 million characters: depending on the kind of characters, it throws behind a secret name with `=` or `: `, behind a JSON member of such a name, `sk-`, `hf_`, `xoxb-`, `Bearer `, `curl -u a:`, a long flag, `mysql -p` and a connection string. Runs of colour codes do not throw but take 5 to 12 seconds. The plan that looked best: only when a call throws a RangeError, shorten the middle of each run of more than about a million characters, run again, and put a marker where the middle was. Then nothing changes for a text that works today. A run of that length with no name in front of it is repaired on `next`, with a test (`tools/tests/long-run.test.ts`).
+9. **The library as a package (card HRAM63SV)** is built on `v041` and on `next`, and released as v0.4.4. Each later release carries the same files: run `tools/build_release.ts`. The consumers were not told yet: tell each one that it can replace its copy by the package or by the single file. `main` still shows 0.3.0 and its old README to every visitor, which waits for the owner.
 
 Issues that stay as they are:
 

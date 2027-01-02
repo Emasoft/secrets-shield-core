@@ -4,7 +4,7 @@ title: A clean library project with an installable GitHub release
 column: dev
 status: tasked
 created: 2027-01-02T11:08:56+0100
-updated: 2027-01-02T11:08:56+0100
+updated: 2027-01-02T12:02:33+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: infra
@@ -53,3 +53,7 @@ Rejected: a registry package (npm), because nobody asked for a second place of p
 ## Approval log
 
 - 2027-01-02T11:08:56+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Progress
+
+2027-01-02: v0.4.4 is released (3c710db8). All five values are met. redact_bridge.mjs is byte for byte the one of v0.4.3. The release file was installed from GitHub with bun and npm and loaded under bun 1.3.14 and Node 20.5.1, 20.20.2, 22.24.0 and 26.15.1. An install from a git address works under bun only, because dist/ is not in git. Suites: 1,606 pass on v041, 2,129 on next, 0 fail. Next step: tell the consumers. The owner decides about main.
