@@ -53,7 +53,7 @@ const PORT_START = /\d{1,5}[/?]/y
 const QUERY_STOP = /[=\s@#]|:\/\//g
 // What a list of URL beginnings in a shell or regex pattern leaves between a `://` and the next `@` (secrets-shield-core#59, #69), for example `http://*|https://*|git` and an at-sign. Read as a URL it had the user `*|https` and the password `//*|git`.
 // WHY every sign is named and a `|` is asked for, and not only the `//`: in `http://joe://<v>` with an at-sign and a host behind it the password starts with `//` too, and it stays hidden. Nothing that this leaves can hold a secret.
-const SCHEME_LIST = /^\/\/(?:[*|()?^\\.]|https?|git|ssh|ftps?|file)+$/i
+const SCHEME_LIST_PART = /https?|ftps?|git|ssh|file|[*|()?^\\.]/gi
 const LONGEST_SCHEME_LIST = 200
 /** The most markers in a URL's user part, and the most colons in its password span, up to which a port is told from a password and the password is recorded for propagation. Above it the password is hidden without the port skip and is not propagated. Kept because tests/url-password-walk.test.ts pins that behaviour. */
 export const URL_PASSWORD_BOUND = 4096
@@ -447,7 +447,7 @@ function redactUrlPasswords(text: string, hits: Hits, found: Map<string, string>
     // so redact() on its own output (the region is one marker) counted a phantom hit and was not idempotent. Every other region that ends at `@` is hidden (fail closed).
     const rest = password.replace(MARKS, '')
     if (rest === '' || PLACEHOLDER.test(rest)) continue
-    if (password.length <= LONGEST_SCHEME_LIST && password.includes('|') && SCHEME_LIST.test(password)) continue
+    if (password.length <= LONGEST_SCHEME_LIST && password.startsWith('//') && password.includes('|') && password.replace(SCHEME_LIST_PART, '').length === 2) continue
     hits['url-password'] = (hits['url-password'] ?? 0) + 1
     // A password above the bound is not recorded, so it is not hidden elsewhere in the row (a value that long is not propagated).
     if (underBound && propagates(password)) found.set(password, 'url-password')
