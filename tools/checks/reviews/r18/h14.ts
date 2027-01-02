@@ -1,0 +1,2 @@
+import { run, isDoc, seed, word, VS } from "./lib.ts"; seed(171); const J = JSON.stringify, TK = "to" + "ken"
+for (const len of [9, 10, 12, 14]) { const c = VS.map(() => [0, 0]); for (let i = 0; i < 20; i++) { const v = word(len), t = J({ a: J({ a: `sshpass -p'${TK}='${v}"'` }), b: v }); VS.forEach((x, k) => { const o = run(x, "redactText", t)!; if (!isDoc(o)) c[k]![0]!++; if (o.includes(v)) c[k]![1]!++ }) } console.log("nested token='<v>\"', copy whole; length", len, "of 20 broken/shown:", VS.map((x, k) => x + " " + c[k]!.join("/")).join("  ")) }

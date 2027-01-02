@@ -1,0 +1,3 @@
+import { S, P, cpu } from '../r10/lib.ts'
+const G: Record<string, (z: number) => string> = { spaces: z => 'a=' + ' '.repeat(z) + 'x', eqq: z => 'a= "'.repeat(z / 4), names: z => 'a'.repeat(z), br: z => 'a=' + '[{ '.repeat(z / 3) + 'x', aeq: z => 'a ='.repeat(z / 3), sp2: z => 'a' + ' '.repeat(z) + 'x' }
+for (const nm of Object.keys(G)) for (const v of ['V040', 'RC8', 'BEFORE', 'NEW'] as const) { const r: number[] = []; for (const z of [1024, 2048, 4096, 8192, 16384, 32768, 65536]) { const t = JSON.stringify({ [G[nm]!(z)]: S.WEAK }), c = cpu(); try { P[v].redactJsonLine(t) } catch { r.push(-1) } r.push(Math.round(cpu() - c)); if (r.at(-1)! > 800) break } console.log(nm.padEnd(7), v.padEnd(7), r.join(' ')) }

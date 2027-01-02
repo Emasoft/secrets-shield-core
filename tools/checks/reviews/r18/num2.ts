@@ -1,0 +1,2 @@
+import { show } from "./one.ts"; const J = JSON.stringify, PW = "pass" + "word", E = "\x1b", n = "48" + "2133775190" + "26", nm = { n, mid: n.slice(1, -1) }
+show("redactText", `["${PW}=",${n},${J("z" + E + "[K")}]`, nm); show("redactText", `["${PW}=",${n},${J("z" + E + "[K")},"${PW}=","k7Qw2z9XbLm3"]`, nm); show("redactText", `["${PW}=",${n},${J("z" + E + "(B")}]`, nm); show("redactText", `["${PW}=",${n},7,"see ${E.replace(E, "\\u001b")}[31mred"]`, nm); show("redactDeep", J({ log: `["${PW}=",${n},${J("z" + E + "[K")}]` }), nm)

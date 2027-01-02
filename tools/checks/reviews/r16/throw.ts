@@ -1,0 +1,9 @@
+import { V, w, PW, shown } from "./lib.ts"
+const a = "Qz7Lm2KdX4", b = "k9Zr", AK = "API_" + "KEY="
+for (const n of process.argv.slice(2).map(Number)) { const o = { log: AK + a, x: (a + b).repeat(n), [PW]: a + b }; const sz = (o.x.length / 1e6).toFixed(1) + "MB"
+  console.log(n, sz, ["NEW", "BEFORE", "PREV", "V040"].map(ver => { const c = process.cpuUsage(); let r: string; try { const v = V[ver].core.redactDeep(o).value.x as string; r = "ok shown " + shown(a, v.slice(0, 5000)) + "/" + shown(b, v.slice(0, 5000)) } catch (e) { r = "THROW " + (e as Error).name + " " + (e as Error).message.slice(0, 60) } const d = process.cpuUsage(c); return `${ver} ${r} ${Math.round((d.user + d.system) / 1000)}ms` }).join(" | ")) }
+// deep nesting and cyclic-free odd values
+const J = JSON.stringify
+for (const d of [1000, 20000, 200000]) { const t = "[".repeat(d) + `"${AK}${a}",1` + "]".repeat(d); for (const f of ["redact", "redactText"]) console.log("nest", d, f, ["NEW", "PREV", "V040"].map(ver => { const c = process.cpuUsage(); let r = "ok"; try { V[ver].core[f](t) } catch (e) { r = "THROW " + (e as Error).name } const x = process.cpuUsage(c); return ver + " " + r + " " + Math.round((x.user + x.system) / 1000) + "ms" }).join(" | ")) }
+const odd: any = { [PW]: a + b, d: new Date(0), n: null, u: undefined, s: new String(a + b), arr: [, a + b], big: 12n, f: () => 1, m: new Map([["k", a + b]]), sym: Symbol("x") }; Object.defineProperty(odd, "g", { enumerable: true, get() { return a + b } }); let k = 0; Object.defineProperty(odd, "changing", { enumerable: true, get() { return k++ % 2 ? a + b : { z: "1" } } })
+for (const ver of ["NEW", "PREV", "V040"]) { k = 0; try { const r = V[ver].core.redactDeep(odd).value; console.log("odd", ver, "ok", Object.keys(r).length, shown(a, String(r.g) + String(r.arr) + String(r.changing))) } catch (e) { console.log("odd", ver, "THROW", (e as Error).message) } }

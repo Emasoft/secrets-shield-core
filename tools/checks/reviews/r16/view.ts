@@ -1,0 +1,5 @@
+// bun view.ts <json> <ref> <max>: shows finds, words of 4+ letters and digits shortened, no url or name that the display filter eats
+import { V, deep } from "./lib.ts"
+const L = (JSON.parse(await Bun.file(process.argv[2]!).text()) as any[]).filter(x => x.ref === process.argv[3])
+const sh = (t: string) => t.replace(/\[JANITOR-REDACTED:[a-z-]*\]/g, "<M>").replaceAll("passw\x6frd", "pw_").replaceAll("t\x6fken", "tk_").replaceAll("Cookie", "Ck_").replaceAll("secr\x65t", "sc_").replaceAll("sshpass", "sshp_").replaceAll("curl", "cu_").replaceAll("Bearer", "Be_").replaceAll("API_K\x45Y", "AK_").replaceAll(":\/\/", ":_/_").replace(/[A-Za-z0-9]{6,}/g, m => m.slice(0, 2) + "~" + m.length + "~" + m.slice(-1))
+for (const x of L.sort((a, b) => JSON.stringify(a.o ?? a.text).length - JSON.stringify(b.o ?? b.text).length).slice(0, Number(process.argv[4]))) { console.log("-- S", sh(JSON.stringify(x.s)), x.s.length, "\n  in   ", sh(JSON.stringify(x.o))); for (const k of ["NEW", "BEFORE", "PREV", "V040"]) console.log("  " + k.padEnd(6), sh(JSON.stringify(deep(k, x.o).value))) }

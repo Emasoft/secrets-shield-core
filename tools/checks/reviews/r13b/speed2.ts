@@ -1,0 +1,6 @@
+import { NEW, OLD, V040 } from './lib'
+const cpu = (f: () => void) => { const a = process.cpuUsage(); f(); const b = process.cpuUsage(a); return ((b.user + b.system) / 1000).toFixed(0) }
+const end = Date.now() + 50000
+const V = ['Zq7k', 'P2mX9', 'vLt4'].join('')
+const mk: Record<string, (n: number) => string> = { 'one run': n => '\\'.repeat(n), 'windows paths': n => 'C:\\Users\\me\\x '.repeat(n / 14), 'run then word': n => '\\'.repeat(n) + 'x', 'regex text': n => '\\\\d+\\\\w '.repeat(n / 9), 'half run': n => ('\\'.repeat(100) + ' a ').repeat(n / 103), 'box art': n => ('\\'.repeat(40) + '\n').repeat(n / 41) }
+for (const [k, f] of Object.entries(mk)) { const s: string[] = []; for (const n of [1000, 2000, 4000, 8000, 16000]) { if (Date.now() > end) break; const v = f(n); s.push(`n=${n} NEWdeep ${cpu(() => NEW.redactDeep({ auth: v }))} OLDdeep ${cpu(() => OLD.redactDeep({ auth: v }))} NEW-under-x ${cpu(() => NEW.redactDeep({ x: v }))} NEWline ${cpu(() => NEW.redactJsonLine(JSON.stringify({ auth: v })))} OLDline ${cpu(() => OLD.redactJsonLine(JSON.stringify({ auth: v })))} V040line ${cpu(() => V040.redactJsonLine(JSON.stringify({ auth: v })))}`) } console.log(k + '\n  ' + s.join('\n  ')) }

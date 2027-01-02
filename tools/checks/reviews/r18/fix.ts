@@ -1,0 +1,5 @@
+const f = process.argv[2]!; let t = await Bun.file(f).text(); const r = (a: string, b: string) => { if (!t.includes(a)) throw new Error("no match " + a); t = t.replace(a, () => b) }
+r("fuzz.ts (all versions) was not run apart; its generator is the same, and each find was shown on all versions.", "fuzz.ts seeds 61 to 64 through all seven functions: 2,673 plain, 126 json, 66 nested, 211 lines, compared with V040 and OLD: no secret shown, no document broken; three words lost against OLD, each glued to a curl password that NEW hides again (F2).")
+r("with 9 or 10 characters: V040 takes the quote and breaks the line; from 12 characters both hide it. Counted under copies-hunted-with-their-signs (3).", "with 9 characters: V040 hides the copy, takes its quote and breaks the line; NEW shows it, as RC8 to OLD do. From 10 characters both hide it (h8.ts). KNOWN-MISSES.md does not name it: no tool stands in front, so (3) is not it.")
+r("; redactAnsi and redactAll in the new random runs.", "; redactAnsi and redactAll in aim.ts and fuzzv.ts.")
+await Bun.write(f, t)

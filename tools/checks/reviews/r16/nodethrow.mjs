@@ -1,0 +1,2 @@
+const a = "Qz7Lm2KdX4", b = "k9Zr", AK = "API_" + "KEY=", PW = "pass" + "word"
+for (const n of [60000, 120000, 130000, 200000]) for (const f of ["k7", "k5", "next", "v040"]) { const m = await import("./nodebuild/" + f + ".mjs"); let r; try { r = "ok rest " + (m.redactDeep({ log: AK + a, x: (a + b).repeat(n), [PW]: a + b }).value.x.includes(b) ? "shows" : "hidden") } catch (e) { r = "THROW " + e.name } console.log(process.version, n, (n * 14 / 1e6).toFixed(1) + "MB", f, r) }

@@ -1,0 +1,6 @@
+// Hidden names through the real rules: how often is a document with a named member left broken by redact, and by which rule?
+const L = await import(process.env.VERSIONS + "/k7/core/patterns.ts") as any; const j = (...a: string[]) => a.join(""), PW = j("p\x61ss", "word"), B = j("-----BEGIN RSA PRIV", "ATE KEY-----"), v = j("Qz7Lm2Kd", "Xc9Rt4Wb");
+let s = 5; const r = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }, pick = <T,>(l: T[]) => l[Math.floor(r() * l.length)]!;
+const vals = [B, `${B}\n${v}`, "Cookie: session=", "curl -b session=", "curl -b ", "mysql -p", "curl -u me:", `${PW}=`, "docker login -p '", `sshpass -p ${PW}=`, `API_KEY=${v}`, "x", "", 1, 826193740526, true]; const by: Record<string, number> = {}; let n = 0, broken = 0; const until = Date.now() + 40000;
+while (Date.now() < until) { n++; const o = Object.fromEntries(Array.from({ length: 2 + Math.floor(r() * 3) }, (_, i) => ["k" + i, r() < 0.15 ? { a: pick(vals), b: pick(vals) } : pick(vals)])), t = r() < 0.5 ? JSON.stringify(o) : JSON.stringify(o, null, 2), out = L.redact(t).text; try { JSON.parse(out); } catch { broken++; const k = t.includes("BEGIN RSA") ? "open private key" : "other"; by[k] = (by[k] ?? 0) + 1; if (k === "other" && (by[k] ?? 0) < 4) console.log(JSON.stringify(t.replaceAll(v, "<v>"))); } }
+console.log(n, "broken", broken, by);

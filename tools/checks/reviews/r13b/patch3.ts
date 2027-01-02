@@ -1,0 +1,9 @@
+const f = process.argv[2]!; let t = await Bun.file(f).text()
+const sub = (a: string, b: string) => { if (t.split(a).length !== 2) throw new Error('not once: ' + a); t = t.replace(a, () => b) }
+sub('| 49,000 | 53 ms | not run | not run | not run |', '| 49,152 | 55 ms | not run | not run | not run |\n| 49,153 | 31,784 ms | not run | not run | not run |')
+sub('redactJsonLine had this path before; on OLD it did not end within the 170 s I gave it.', '**The fault itself is old, and A brings it into redactDeep:** redactJsonLine with the same member did not end within 170 s on OLD (n = 49,200) nor within 60 s on V040 (n = 49,153). A repair in JSON_PLAIN mends both.')
+sub('In 158,313 generated one-member objects', 'Expanding the first seven of these patterns from their own text (names2.ts) gives 167 names, none outside the net, and 3,936 objects made of them differ nowhere. CONN and the token rules I checked by reading. In 158,313 more objects with names from a list of mine')
+sub('So 4.2 to 4.4 are shapes that I made, and not one stands in these files.', 'So 4.2 to 4.4 are shapes that I made, and not one was changed in these files. The filter for these lines was checked on 72,986 random draws (with repeats) of HTML, XML, SVG, TSX, Markdown, shell, C++ and Java files: NEW and noB agree on all 122,471 lines that have any name and sign behind a bracket, so the filter missed none there. Only 93 of those lines hold a judged word, so this says that the shape is rare in packages, not that it is harmless in other text.')
+sub('- The corpus holds few files of Vue, Svelte, Java and C++; I did not count them by kind.', '- The corpus holds hardly any Java (13 draws), and no draw was JSX, Vue or Svelte; TSX had 3,837 draws and no line of this form.')
+sub('| speed.ts B, BT;', '| names2.ts, recall.ts | 3,936 objects; 72,986 file draws | NEW, noB | 2, 4 |\n| speed.ts B, BT;')
+await Bun.write(f, t)

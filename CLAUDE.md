@@ -80,6 +80,8 @@ Some of these tools may be missing on a new machine. Install them, or say in the
 5. **0.6.0** closes #26 (partly), #29 (partly), #31, #32, #35, #36 and #39. They pass their own reproducers on `next`; `reg.io/a@latest.stable` of #32 stays hidden on purpose. Before the release: more independent comparisons with 0.5.0. The release text and the janitor must be told that `redactJsonLine` of `next` returns lines that rc11 refuses, some of them with a readable value that no rule finds (8 of 106 random lines), and that consumers get `keepsDocuments`.
 6. Cards: 4W9L14BF (the list of small faults; its item 13 is solved in part by #29), WCBH51UV (all Emasoft plugins use this library), V6AGQ5DC (half a link code stays as text). The cards in `testing` wait for 0.5.0.
 
+7. Not in any issue, card or known miss yet, seen on `next` on 2027-01-02 with made-up values: the password of a `.pgpass` line (`host:port:db:user:<v>`), the value of `auth` in a Docker `config.json`, and `_auth=<v>` in an `.npmrc` stay visible. Check older versions, then open an issue.
+
 Issues that stay as they are:
 
 - #27: the only repair found would show values that are hidden today.
@@ -94,7 +96,8 @@ Issues that stay as they are:
 
 ## What came from the local folder
 
-- `tools/checks/`: scripts that compared versions, by release. They read the library of this checkout. Scripts that compare with an older version take its folder from the variable `OLD`: `git archive <tag> | tar -x -C <new folder>`, then `OLD=<new folder> bun tools/checks/0.6.0/desc29.ts`. `mutate-16-17.ts` changes a copy of the library and takes its folder from `WORK`. They are working notes: they were checked for syntax, and only `desc29.ts` was run after the move.
+- `tools/checks/`: scripts that compared versions, by release. Most read the library of this checkout. Some take the folder of the library as their first argument (`eq41.ts`, `p51.ts`, `rw.ts`, `mutate-16-17.ts`), others take a seed or a time limit: read `process.argv` at the top. Scripts that compare with an older version take its folder from the variable `OLD`: `git archive <tag> | tar -x -C <new folder>`, then `OLD=<new folder> bun tools/checks/0.6.0/desc29.ts`. `mutate-16-17.ts` changes a copy of the library and takes its folder from `WORK`. They are working notes. After the move all were checked for syntax; `desc29.ts`, `dj.ts`, `keys.ts` and `p51.ts` ran to their end, `calls.ts` and `eq41.ts` were stopped by a time limit of 40 to 50 seconds.
+- `tools/checks/reviews/`: the programs of the independent reviews, 11 rounds. They found the serious leaks of 0.5.0. Its `README.md` says how to run them against new code. Use them for the comparisons before 0.6.0.
 - `design/specs/`: the specification of the mid-line rule and the drafts for #16 and #17.
 - `reports/reviews/`: 19 independent reviews of single commits of 0.5.0 and 0.6.0, each with the texts that showed a fault, the build report of #19, and the audit of 2026-12-18 with its 60 findings. Words such as "copy vb" in them name frozen copies that are not kept; the commit stands beside them. At the move no finding, neither high nor low, was compared with the code again: do that before 0.6.0, and read their sections "Not checked".
 - `reports/migration/main-checkout-uncommitted-against-v0.3.0.patch`: uncommitted work of 2026-12-09 from the old checkout, an early form of the mid-line rule of #7. Its final form is in 1e93ca15 and e7078a5f. It has no context lines: apply it with `patch -p1` or `git apply --unidiff-zero` on the tag v0.3.0.

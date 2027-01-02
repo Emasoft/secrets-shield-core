@@ -1,0 +1,5 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+let s = readFileSync(import.meta.dir + '/real2.ts', 'utf8').replace("catch { thrown++; console.log('THROW', x); continue }", "catch (e) { thrown++; console.log('THROW', p, String(e).slice(0, 20), (e as Error).stack?.split('\\n').slice(1, 4).map(q => q.trim().replace(/^.*r11/, '')).join(' <- ')); const X = await0; for (const [n, m] of X) { try { m.redactText(t); console.log('  ', n, 'ok') } catch (g) { console.log('  ', n, 'throws', (g as Error).name) } } continue }").replace('const G =', "const await0: Array<[string, any]> = [['inst', await import('./inst/core/patterns.ts')], ['NEW', await import(process.env.VERSIONS + '/524215f1/core/patterns.ts')], ['c96a', await import(process.env.VERSIONS + '/c96a36d0/core/patterns.ts')], ['RC8', await import(process.env.VERSIONS + '/final44/core/patterns.ts')]]\nconst G =")
+writeFileSync(import.meta.dir + '/real3.ts', s)
+let q = readFileSync(import.meta.dir + '/second2.ts', 'utf8').replace("for (const [g, t] of P2)", "for (const [g, t] of P2.slice(1400))")
+writeFileSync(import.meta.dir + '/second3.ts', q)
