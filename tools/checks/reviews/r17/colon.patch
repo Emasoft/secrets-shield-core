@@ -1,0 +1,8 @@
+--- a/core/patterns.ts
++++ b/core/patterns.ts
+@@ -1737 +1737 @@
+-const ENDS_PARAMETER = /[&#<>()[\]{},;|]/
++const ENDS_PARAMETER = /[:&#<>()[\]{},;|]/
+@@ -2749,0 +2750,2 @@
++
++export { hideKnown as xHideKnown, assignmentsIn as xAssigned, propagates as xPropagates }

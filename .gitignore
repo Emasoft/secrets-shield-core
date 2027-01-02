@@ -22,3 +22,9 @@ __pycache__/
 id_rsa*
 *.pem
 *.key
+# Changed copies of the library, made by hand (tools/checks/reviews/README.md).
+tools/checks/reviews/*/x/
+tools/checks/reviews/*/inst/
+tools/checks/reviews/*/noA/
+tools/checks/reviews/*/noB/
+tools/checks/reviews/*/nodebuild/

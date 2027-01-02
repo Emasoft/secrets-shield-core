@@ -1,0 +1,5 @@
+--- a/core/patterns.ts
++++ b/core/patterns.ts
+@@ -2749,0 +2750,2 @@
++
++export { hideKnown as xHideKnown, hideBoth as xHideBoth, newSpans as xNewSpans, assignmentsIn as xAssigned }

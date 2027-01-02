@@ -1,0 +1,6 @@
+--- a/core/patterns.ts
++++ b/core/patterns.ts
+@@ -1317 +1317,2 @@
+-        if (propagates(value) && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) found.set(value, 'assignment')
++        ;(globalThis as any).OVER = ((globalThis as any).OVER ?? 0) + 1
++        if (propagates(value) && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) { found.set(value, 'assignment'); (globalThis as any).REC?.push(value) }

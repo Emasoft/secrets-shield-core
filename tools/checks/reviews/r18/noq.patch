@@ -1,0 +1,5 @@
+--- a/core/patterns.ts
++++ b/core/patterns.ts
+@@ -2184 +2184 @@
+-  const own = stretchesOf(text, first) ?? stretchesOf(text, first, QUOTED_MARK_SPLIT)
++  const own = stretchesOf(text, first)

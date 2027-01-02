@@ -1,0 +1,5 @@
+--- a/core/patterns.ts
++++ b/core/patterns.ts
+@@ -1736 +1736 @@
+-const CAN_BE_CUT = /[^A-Za-z0-9]/
++const CAN_BE_CUT = /[^A-Za-z0-9=_]/

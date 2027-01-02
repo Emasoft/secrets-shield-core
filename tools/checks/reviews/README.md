@@ -41,6 +41,36 @@ For the other names read the first lines of the review of that round. Any newer 
 
 r09 and r12c are not named in a review.
 
+## Changed copies of the library
+
+About 20 programs also load a copy of the library with one to four changed lines, mostly an added export or one change taken back. The copies are not stored, only the changes. Make them before you run such a program:
+
+```bash
+mkdir -p tools/checks/reviews/r18/x/new
+git archive fee116d2 | tar -x -C tools/checks/reviews/r18/x/new
+patch -p1 -d tools/checks/reviews/r18/x/new < tools/checks/reviews/r18/new.patch
+```
+
+| Folder | Commit | Patch |
+|---|---|---|
+| `r11/inst` | 524215f1 | `r11/inst.patch` |
+| `r13b/noA` | 36f87d7f | `r13b/noA.patch` |
+| `r13b/noB` | 36f87d7f | `r13b/noB.patch` |
+| `r17/x/colon` | 3370bcfe | `r17/colon.patch` |
+| `r17/x/dbg` | 3370bcfe | `r17/dbg.patch` |
+| `r17/x/new` | 3370bcfe | `r17/new.patch` |
+| `r17/x/prev` | 3a84a567 | `r17/prev.patch` |
+| `r17/x/rc10` | 2a7a3a40 | `r17/rc10.patch` |
+| `r18/x/ends` | fee116d2 | `r18/ends.patch` |
+| `r18/x/eq` | fee116d2 | `r18/eq.patch` |
+| `r18/x/new` | fee116d2 | `r18/new.patch` |
+| `r18/x/noq` | fee116d2 | `r18/noq.patch` |
+| `r18/x/old` | 3370bcfe | `r18/old.patch` |
+| `r18/x/old2` | 3370bcfe | `r18/old2.patch` |
+| `r18/x/rc10` | 2a7a3a40 | `r18/rc10.patch` |
+
+Do not commit these folders. `r16/nodethrow.mjs` wants the library of each version, built with `bun build core/patterns.ts --target=node --format=esm`, in `r16/nodebuild/`. Programs that read `list-*.txt`, `a-*.json` or `raw-finds.jsonl` work on the output of an earlier program or on a list of files of your own.
+
 Words that a secret scanner looks for are written with character escapes (`passw\x6frd`). The compiled programs are the same as before that change.
 
 After the move to this repository `r18/h1.ts` was run against six versions. The others were checked for syntax only.

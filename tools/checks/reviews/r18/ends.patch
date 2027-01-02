@@ -1,0 +1,4 @@
+--- a/core/patterns.ts
++++ b/core/patterns.ts
+@@ -2032,0 +2033 @@
++  if (!isLast && !(before.startsWith(parts[0]!) && before.endsWith(parts[parts.length - 1]!))) return undefined

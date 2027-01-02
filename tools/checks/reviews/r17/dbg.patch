@@ -1,0 +1,7 @@
+--- a/core/patterns.ts
++++ b/core/patterns.ts
+@@ -2558,0 +2559 @@
++  if (process.env.DBG) console.log("cut found", JSON.stringify([...found.keys()].map(k => [...k].join("·"))), "split", split.size, "\n T", [...text].join("·"), "\n O", [...original].join("·"))
+@@ -2749,0 +2751,2 @@
++
++export { hideKnown as xHideKnown, assignmentsIn as xAssigned, propagates as xPropagates }

@@ -1,0 +1,5 @@
+--- a/core/patterns.ts
++++ b/core/patterns.ts
+@@ -2241 +2241 @@
+-    const out = key === undefined || isItem === true || !JUDGED_NAME.test(key) ? read : redactMemberValue(key, read, done, found)
++    const out = read
