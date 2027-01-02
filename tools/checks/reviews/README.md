@@ -60,6 +60,7 @@ bun tools/checks/reviews/recheck/recheck-1.ts          # the same for 2, 3 and 4
 bun tools/checks/reviews/recheck/recheck-4.ts probe    # and: entry
 bun tools/checks/reviews/recheck/recheck-5.ts A        # and: B, C, D
 bun tools/checks/reviews/recheck/verify.ts light       # and: scan, speed <f1|f2|new1|rd|dtime>
+bun tools/checks/reviews/recheck/attack-110/a.ts       # 82 ordinary texts, 10 of them change; b.ts: 108 forms of credential files
 ```
 
 `NEW` in the outputs is this checkout, `BEFORE` is `next` without the rules of #110, `V050` and `V040` are the two release lines. `verify.ts node` needs the four versions of `core/patterns.ts` built for Node (`bun build --target=node --format=esm`) in the folder that `BUILT` names.
