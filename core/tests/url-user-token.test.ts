@@ -1,6 +1,7 @@
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../test-support/testing.ts'
 
 import { countOf, redact, redactDeep } from '../patterns'
+import { minMs } from './load/timing'
 
 // Fake tokens are assembled at run time from a short repeated piece.
 const piece = 'a1b2c3d4e5f6'
@@ -40,15 +41,15 @@ describe('a token in the user part of a URL, with no password, is hidden (secret
     const ghp = ['ghp', '_', 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8'].join('')
     expect(redact(`https://${ghp}@github.com/o/r.git`).hits).toEqual({ 'github-token': 1 })
   })
-  test('a long run with no @ after it is read in linear time', () => {
+  test('a long run with no @ after it is read in linear time', { timeoutMs: 180000 }, () => {
     const text = `https://${token(2_000_000)} and more`
-    const started = performance.now()
     expect(redact(text).hits).toEqual({})
-    expect(performance.now() - started).toBeLessThan(2000)
+    // CPU time, so a loaded machine does not decide it (tests/load/timing.ts).
+    expect(minMs(() => redact(text).text.length, 1).ms).toBeLessThan(2000)
   })
 })
 
-// WHY this pin is here and not in known-misses.test.ts: when it was written, any edit of that file failed the janitor's commit-time scan, which cannot baseline a finding that has no line number (ai-maestro-janitor#431). The title follows that file's convention (KNOWN MISS <slug>) and KNOWN-MISSES.md names it.
+// WHY this pin is here and not in known-misses.test.ts: when it was written, any edit of that file failed the commit-time scan of a consumer, which cannot baseline a finding that has no line number (an issue of that consumer). The title follows that file's convention (KNOWN MISS <slug>) and KNOWN-MISSES.md names it.
 const wordLike = 'fake-token-for-tests'
 describe('known misses: tokens in the user part of a URL', () => {
   test('KNOWN MISS url-user-token-not-key-shaped: a short or word-like token in the user part of a URL is not hidden, a 40-character one is', () => {

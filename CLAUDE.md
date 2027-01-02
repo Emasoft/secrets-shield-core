@@ -1,6 +1,6 @@
 # secrets-shield-core
 
-The work on this project goes on in the branch `next`, not here. This branch holds old code (0.3.0).
+The work on this project goes on in the branch `next`, not here. This branch holds the newest release, 0.4.4, and this file.
 
 Before anything else:
 

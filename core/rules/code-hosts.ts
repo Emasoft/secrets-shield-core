@@ -1,11 +1,11 @@
 // Code host tokens. Moved verbatim from patterns.ts; the order the rules run in is set there.
 
-import type { Rule } from './rule'
+import type { Rule } from './rule.ts'
 
 // WHY the floors are 20 and 20 and there is no trailing \b (TRDD-6A3XW3VO, widened 2026-11-14; classic body floor lowered 30 -> 20 on 2026-11-16, TRDD-L1I0FP5T): the old floors (36 and 22) came from upstream secret-shield 1.0.0 with no recorded
-// reason. jr-redact hid shorter tokens the shield left visible; the TRDD-6A3XW3VO measurement showed that widening them hides all 15 such samples (shield-test strings and catalog samples), and that on 140 MB of separate repo and plugin-cache text every match was already hidden by the shield's existing rules.
+// reason. jr-redact hid shorter tokens the shield left visible; the TRDD-6A3XW3VO measurement showed that widening them hides all 15 such samples (shield-test strings and catalog samples), and that on 140 MB of separate text of repos and third-party sources every match was already hidden by the shield's existing rules.
 // The trailing \b is dropped because a token whose tail continues with an underscore (a word character) never reaches a boundary, so the old rule left the whole token visible.
-// WHY the classic floor is 20 (TRDD-L1I0FP5T, 2026-11-16): owner order "they most cover the same set of secrets types", so the shield hides what the report sanitizer hides (sanitize_reports.py: gh[pousr]_ plus 20 or more). Measured candidates (measured 2026-11-16 for TRDD-L1I0FP5T) of the 20-29 body range in 95,006 plugin-cache files and 4,891,492 code-tree files: 14 matches in the cache and 293 in the code tree (6 and 13 distinct), mostly doc and test placeholders. Accepted over-hide: such placeholders are hidden.
+// WHY the classic floor is 20 (TRDD-L1I0FP5T, 2026-11-16): owner order "they most cover the same set of secrets types", so the shield hides what an earlier report tool hides (its rule: gh[pousr]_ plus 20 or more). Measured candidates (measured 2026-11-16 for TRDD-L1I0FP5T) of the 20-29 body range in 95,006 files of third-party sources and 4,891,492 code-tree files: 14 matches in the third-party sources and 293 in the code tree (6 and 13 distinct), mostly doc and test placeholders. Accepted over-hide: such placeholders are hidden.
 export const githubTokenClassic: Rule = { kind: 'github-token', pattern: /\b(gh[pousr]_[A-Za-z0-9]{20,255})/g, group: 1 }
 export const githubTokenFineGrained: Rule = { kind: 'github-token', pattern: /\b(github_pat_[A-Za-z0-9_]{20,255})/g, group: 1 }
 
@@ -34,7 +34,7 @@ export const githubTokenFineGrained: Rule = { kind: 'github-token', pattern: /\b
 // - The glwt- and glrtr- bodies are an assumption: neither prefix has a published shape, and gitleaks has no rule for either.
 const TAIL = String.raw`(?:\.[0-9a-z]{9}(?![0-9A-Za-z]))?`
 // Not exported: known-misses.test.ts reads every export of this file as a Rule.
-// WHY the body is a string literal in the RegExp call and the tail is picked before the call: skillaudit's REGEX_DOS check accepts a concatenated RegExp
+// WHY the body is a string literal in the RegExp call and the tail is picked before the call: the REGEX_DOS check of a code scanner that some consumers run accepts a concatenated RegExp
 // only when the call holds a string literal and nothing but identifiers around it; the old call (a body const and a ternary) was flagged.
 const gitlab = (kind: string, prefix: string, tailed = false): Rule => {
   const tail = tailed ? TAIL : ''
@@ -42,7 +42,7 @@ const gitlab = (kind: string, prefix: string, tailed = false): Rule => {
 }
 
 // WHY two names end in Rule and two kinds are joined from pieces: trufflehog's Gitlab detector reports any 20 to 22 character word that follows the
-// word gitlab within 40 characters, so those names and kind strings read as tokens and blocked the CPV publish gate. The kinds are unchanged at runtime.
+// word gitlab within 40 characters, so those names and kind strings read as tokens and blocked the checks of some consumers. The kinds are unchanged at runtime.
 export const gitlabPat: Rule = gitlab('gitlab-pat', 'glpat-', true)
 export const gitlabOAuthAppSecretRule: Rule = gitlab('gitlab-oauth-app-secret', 'gloas-')
 export const gitlabDeployToken: Rule = gitlab('gitlab-deploy-token', 'gldt-')
@@ -107,7 +107,7 @@ export const gitlabFeatureFlagClientToken: Rule = gitlab('gitlab-feature-flag-cl
 //   so a match never backtracks out of a run and the next search starts after it. In the value-first rule the value is followed by a mandatory quote, and it is preceded by a mandatory opening
 //   quote, and a value run holds no quote, so two runs never overlap; the key quote before the value may be absent only because the value's own opening quote is mandatory (with both optional,
 //   a text that repeats `value:` would start a run at every copy, each running to the end: quadratic). The 400-character span is a fixed bound, so each name or each value adds a constant
-//   amount of work. No group repeats (`(?:...)*`, `+` on a group): the URL-password diagnosis (the first WHY block in patterns.ts) found group-loop ceilings in the claude plugin test engine.
+//   amount of work. No group repeats (`(?:...)*`, `+` on a group): the URL-password diagnosis (the first WHY block in patterns.ts) found group-loop ceilings in an embedded bun runner.
 // - No leading \b and no lookbehind: a name right after an escape such as a literal backslash-n must still be hidden (TRDD-5VZTPXBJ). The value-first rule starts at the literal `value` for the
 //   same reason, and not at a quote: a pattern that starts with a run of backslashes would try every position of a long run (quadratic).
 const QUOTE = String.raw`(?:\\*["']|%2[27])`
@@ -122,7 +122,7 @@ const AFTER_NAME =
   QUOTE + String.raw`?\]?[ \r\n]*(?:(?:=>?|:|%3[AD]|\t)[ \t]*` + QUOTE + '?|(?:,|=>?[ \\t]*\\{)' + SAME_OBJECT + VALUE_KEY + '))'
 export const gitlabSessionCookie: Rule = {
   kind: 'gitlab-session-cookie',
-  // WHY the name is a string literal here and not a const: skillaudit's REGEX_DOS check accepts a concatenated RegExp only when the call holds a string literal.
+  // WHY the name is a string literal here and not a const: the REGEX_DOS check of a code scanner that some consumers run accepts a concatenated RegExp only when the call holds a string literal.
   pattern: new RegExp('_gitlab_session(?:_[0-9a-z_]{0,80})?' + AFTER_NAME + SESSION_VALUE, 'gi'),
   group: 1,
 }

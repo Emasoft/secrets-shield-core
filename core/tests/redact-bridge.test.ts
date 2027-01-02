@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../test-support/testing.ts'
 
 // WHY this file exists (secrets-shield-core release 0.2.1): the bridge was bun-only (Bun.stdin, Bun.write). It now reads process.stdin and writes process.stdout, and `bun build --target=node` makes a file plain node runs. The tests run the source under bun and the built file under node on the same input and compare the bytes, so a Bun-only API coming back, or a change in the protocol, turns them red.
 const BRIDGE = join(import.meta.dir, '..', 'redact_bridge.ts')
@@ -43,21 +43,79 @@ describe('redact_bridge: the same bytes under bun and, built, under node', () =>
     expect(bad.code).toBe(2)
     expect(bad.out.trimEnd().split('\n').pop()).toBe('{"error":"request line is not valid JSON"}')
   })
-  test('the file built with --target=node gives the same bytes under node', async () => {
+  test('the file built with --target=node gives the same bytes under node', { timeoutMs: 60000 }, async () => {
     // WHY a failure and not an early return: a machine with no node would report this leg as passed without running it.
     expect(Bun.which('node') !== null).toBe(true)
     try {
       const build = await run(['bun', 'build', BRIDGE, '--target=node', '--format=esm', '--outfile', built], '')
       expect(build.code).toBe(0)
+      // Node 20 and 22 refuse a group with flags of its own, `(?i:...)`, when they parse the file (secrets-shield-core#41).
+      const scopedFlags = /\(\?(?:[ims]+(?:-[ims]*)?|-[ims]+):/
+      expect(scopedFlags.test('/(?' + 'i:a)/')).toBe(true)
+      expect(scopedFlags.exec(await Bun.file(built).text())?.[0]).toBeUndefined()
       const input = requests.join('\n') + '\n'
       const viaBun = await run(['bun', BRIDGE], input)
       const viaNode = await run(['node', built], input)
       expect(viaNode.code).toBe(0)
       expect(viaNode.out).toBe(viaBun.out)
+      // SSC_OLD_NODE: the path of an older node, for the run before a release.
+      if (process.env.SSC_OLD_NODE) expect(await run([process.env.SSC_OLD_NODE, built], input)).toEqual(viaNode)
       const bad = `${requests[0]}\nnot json\n`
       expect(await run(['node', built], bad)).toEqual(await run(['bun', BRIDGE], bad))
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+  test('passes ["secrets"] on jsonl hides the token and keeps the path', async () => {
+    const done = await run(['bun', BRIDGE], JSON.stringify({ op: 'jsonl', t: `see ${token} /Users/someone/x`, homes: [], passes: ['secrets'] }))
+    expect(done.code).toBe(0)
+    const res = JSON.parse(done.out.trimEnd())
+    expect(res.t.includes(token)).toBe(false)
+    expect(res.t).toContain('/Users/someone/x')
+  })
+  test('passes ["home"] on jsonl still hides the token and rewrites the path', async () => {
+    const done = await run(['bun', BRIDGE], JSON.stringify({ op: 'jsonl', t: `see ${token} /Users/someone/x`, homes: ['/Users/someone'], passes: ['home'] }))
+    expect(done.code).toBe(0)
+    const res = JSON.parse(done.out.trimEnd())
+    expect(res.t.includes(token)).toBe(false)
+    expect(res.t.includes('/Users/someone')).toBe(false)
+  })
+  test('passes ["secrets"] on jsonl hides a password value of a JSON line', async () => {
+    const secretWord = ['horse', '42', 'battery'].join('')
+    const done = await run(['bun', BRIDGE], JSON.stringify({ op: 'jsonl', t: JSON.stringify({ password: secretWord }), homes: [], passes: ['secrets'] }))
+    expect(done.code).toBe(0)
+    const res = JSON.parse(done.out.trimEnd())
+    expect(res.t.includes(secretWord)).toBe(false)
+    expect(JSON.parse(res.t).password).not.toBe(secretWord)
+  })
+  test('passes ["secrets", "home"] on jsonl gives the same t and h as no passes', async () => {
+    const t = JSON.stringify({ k: `tok ${token}`, p: '/Users/someone/x' })
+    const plain = await run(['bun', BRIDGE], JSON.stringify({ op: 'jsonl', t, homes: ['/Users/someone'] }))
+    const passed = await run(['bun', BRIDGE], JSON.stringify({ op: 'jsonl', t, homes: ['/Users/someone'], passes: ['secrets', 'home'] }))
+    expect(passed.code).toBe(0)
+    expect(JSON.parse(passed.out.trimEnd()).t).toBe(JSON.parse(plain.out.trimEnd()).t)
+    expect(JSON.parse(passed.out.trimEnd()).h).toEqual(JSON.parse(plain.out.trimEnd()).h)
+  })
+  test('passes [] on jsonl gives exit 2 and one fixed error line', async () => {
+    const done = await run(['bun', BRIDGE], JSON.stringify({ op: 'jsonl', t: `see ${token}`, homes: [], passes: [] }))
+    expect(done.code).toBe(2)
+    expect(done.out.trimEnd()).toBe('{"error":"passes is not a non-empty array of passes"}')
+  })
+  test('passes ["secrets"] on jsonl hides the token in text that is not JSON', async () => {
+    const done = await run(['bun', BRIDGE], JSON.stringify({ op: 'jsonl', t: `see ${token} here`, homes: [], passes: ['secrets'] }))
+    expect(done.code).toBe(0)
+    expect(JSON.parse(done.out.trimEnd()).t.includes(token)).toBe(false)
+  })
+  test('passes ["cards", "email"] on jsonl hides a card and an address inside a JSON line', async () => {
+    const card = ['4111', '1111', '1111', '1111'].join('')
+    const address = ['jane.doe', '@', 'acmecorp', '.io'].join('')
+    const t = JSON.stringify({ c: `card ${card}`, e: `mail ${address}` })
+    const done = await run(['bun', BRIDGE], JSON.stringify({ op: 'jsonl', t, homes: [], passes: ['cards', 'email'] }))
+    expect(done.code).toBe(0)
+    const res = JSON.parse(done.out.trimEnd())
+    expect(res.t.includes(card)).toBe(false)
+    expect(res.t.includes(address)).toBe(false)
+    expect(() => JSON.parse(res.t)).not.toThrow()
+    expect(res.h).toEqual({ 'payment-card': 1, email: 1 })
   })
 })

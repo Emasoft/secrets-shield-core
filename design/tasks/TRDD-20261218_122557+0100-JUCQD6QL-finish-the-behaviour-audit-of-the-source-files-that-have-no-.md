@@ -1,0 +1,44 @@
+---
+trdd-id: JUCQD6QL
+title: Finish the behaviour audit of the source files that have no report
+column: todo
+status: tasked
+created: 2026-12-18T12:25:57+0100
+updated: 2026-12-19T01:28:31+0100
+current-owner: main-agent@secrets-shield-core
+created-by: main-agent@secrets-shield-core
+task-type: audit
+min-approval-requirement: none
+assignee: main-agent@secrets-shield-core
+mandate: true
+mandated-by: none
+approved: true
+approval-judge: main-agent@secrets-shield-core
+approval-datetime: 2026-12-18T12:25:57+0100
+---
+
+# Finish the behaviour audit of the source files that have no report
+
+Only 4 of 27 source files under core and scan have an audit report (core/rows.ts, core/rules/ai.ts, core/rules/key-material.ts, core/redact_bridge.ts). The other 23, core/patterns.ts among them, have none. The free model pool of llm-ext was not working on the last retry. No retry is scheduled.
+
+## Approval log
+
+- 2026-12-18T12:25:57+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Retry 2026-12-18
+
+A retry of the folder scan with the free profile is running as background job b1vrey44q over 27 files of v050. It replaces the earlier line saying no retry is scheduled.
+The folder retry stopped at its 1200 s command limit with reports for 21 files. Across both runs five files have none, which are core/ansi.ts, core/cards.ts, core/known.ts, core/patterns.ts and scan/jsonl.ts. A file by file run on these five was started the same day. The findings of the existing reports are being checked.
+
+## Audit results 2026-12-18
+
+A worker probed 60 findings from 25 reports and marked 27 confirmed, 20 not reproduced and 13 not checked. It broke its tool rules, so these are leads. Report under reports_dev/cheap-worker, file 20261218_141942+0100-audit-findings.md. Re-checked by the main agent: an AWS secret key assignment right after a literal backslash-n is not hidden. The bridge finding (exit 0 after the reader closes) is inconclusive, because two short lines can both be written before the close. The no-break-space home path finding was not reproduced by the main agent probe, which did not use the report trigger. core/ansi.ts and core/cards.ts timed out at 900 s in the file by file run.
+Later the same day core/known.ts also timed out, and scan/jsonl.ts got a report under reports_dev/llm-externalizer/behavior-audit-missing, not yet checked. core/patterns.ts was still running. The AWS backslash-n leak is also in the 0.4.0 release branch.
+The file by file run on core/patterns.ts also stopped at its 900 s limit. No report exists for core/ansi.ts, core/cards.ts, core/known.ts or core/patterns.ts.
+Cleanup left. Temporary probe folders with fake data are listed in the audit-findings report under reports_dev/cheap-worker, in its Notes. A permission hook blocked their removal, and some folders were not recorded.
+
+## Audit results 2026-12-19
+
+Correction: the line above saying no report exists for ansi, cards, known and patterns is out of date. Reports exist under reports_dev/cheap-worker: 20261218_165640+0100-audit-patterns.md and 20261218_174950+0100-audit-ansi-cards-known.md. Still open: matching their findings to cards or KNOWN-MISSES (including the redactBlocks null crash and the glued-digits card case), the scan/jsonl.ts report not yet checked, and 13 probed findings not checked.
+Findings matched: npmrc JSON break (OMD9D9I5), curl -u (KNOWN-MISSES), bare escape N1 (EIQVEAD9), zero-width N2 and object key K1 (known-defect tests). No card: redactBlocks([null]) throws (input outside its declared type); a card number with more digits glued after it stays visible (documented design rule in cards.ts); a 16+ letter value in token=... is hidden (by design). Not audited: swallowedReading in ansi.ts, added after the 174950 report.
+Changed after the reports: core/patterns.ts by the escape-run commits 8fcc22d, ae75a56 and bdf6a7e (18:40 to 19:01), after the 16:56 patterns report, so that code is not audited. cards.ts changed in its header comment commits only, by their subjects. known.ts shows no commit since 16:00 on 2026-12-18.

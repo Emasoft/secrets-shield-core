@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../test-support/testing.ts'
 
 import { applyRule, countOf, isDottedName, isLowercaseSlug, isSecretFile, JSON_ESCAPE_BOUND, JSON_ESCAPED, label, mark, redact, redactBlocks, redactDeep, TOKEN_ORDER, URL_PASSWORD_BOUND, withhold } from '../patterns'
 import { githubTokenClassic, githubTokenFineGrained } from '../rules/code-hosts'
@@ -115,7 +115,7 @@ describe('GitHub tokens shorter than the old floors are hidden, nothing the old 
     for (const n of [36, 37]) expect(redact(`value: ${classic(n)} end`).text).toBe(`value: ${mark('github-token')} end`)
   })
 
-  // TRDD-L1I0FP5T (2026-11-16): the classic floor moved 30 -> 20 to match the report sanitizer, so this pin moved from 29 to 19 (a body of 20 is hidden: see 'report-sanitizer floors').
+  // TRDD-L1I0FP5T (2026-11-16): the classic floor moved 30 -> 20 to match an earlier report tool, so this pin moved from 29 to 19 (a body of 20 is hidden: see 'floors of an earlier report tool').
   test('FLOOR pin (minimum length): a classic body of 19 and a fine-grained body of 19 stay visible', () => {
     expect(redact(`value: ${classic(19)} end`).text).toContain(classic(19))
     expect(redact(`value: ${fine(19)} end`).text).toContain(fine(19))
@@ -384,7 +384,7 @@ describe('secret assignments are hidden, the name is kept', () => {
   for (const [line, want] of cases) test(line, () => expect(redact(line).text).toBe(want))
 })
 
-// WHY these tests (TRDD-L1I0FP5T): the shield now hides the blob of an ssh public key, the shape report-sanitizer hides; the algorithm name and the trailing comment stay visible.
+// WHY these tests (TRDD-L1I0FP5T): the shield now hides the blob of an ssh public key, the shape an earlier report tool hides; the algorithm name and the trailing comment stay visible.
 describe('ssh public keys are hidden, the algorithm name and the comment are kept', () => {
   // The blobs are assembled at run time from fragments, so no scanner reads this file as a leak. Every blob starts with AAAA, as a real key does.
   const blob = j('AAAA', 'B3NzaC1yc2EAAAADAQABAAABAQDq8vR2mK3vT9xLw2RbN5yHc', '+/', 'Zq8vR2mK3vT9xLw2RbN5yHc=')
@@ -398,7 +398,7 @@ describe('ssh public keys are hidden, the algorithm name and the comment are kep
     })
   }
   test('a tab or a line break between the name and the blob, and an authorized_keys line with options', () => {
-    // The whitespace between the name and the blob may hold line breaks (report-sanitizer reads it as \s+ too), so a key wrapped after its name is hidden.
+    // The whitespace between the name and the blob may hold line breaks (the report tool reads it as \s+ too), so a key wrapped after its name is hidden.
     expect(redact(`ssh-rsa\n\n${blob}`).text).toBe(`ssh-rsa\n\n${marker}`)
     expect(redact(`ssh-rsa\t${blob}`).text).toBe(`ssh-rsa\t${marker}`)
     expect(redact(`command="/bin/true",no-pty ssh-ed25519 ${blob} ci`).text).toBe(`command="/bin/true",no-pty ssh-ed25519 ${marker} ci`)
@@ -516,8 +516,8 @@ describe('isSecretFile', () => {
   for (const path of fine) test(`fine: ${path}`, () => expect(isSecretFile(path)).toBe(false))
 })
 
-// WHY (CPV release gate, 2026-11-14): propagates() tested the slug and dotted-name shapes with a run followed by a repeated group of a joiner and a run;
-// skillaudit's REGEX_DOS rule flags that form, so patterns.ts now uses flat checks. The old regexes are kept here and both forms are compared on every string
+// WHY (a code scanner that is a release gate of some consumers, 2026-11-14): propagates() tested the slug and dotted-name shapes with a run followed by a repeated group of a joiner and a run;
+// the REGEX_DOS rule of that scanner flags that form, so patterns.ts now uses flat checks. The old regexes are kept here and both forms are compared on every string
 // over a small alphabet up to length 6. Each alphabet holds every joiner, the edge letters of the run class, a character the shape refuses and a line feed.
 describe('isLowercaseSlug and isDottedName accept exactly the strings the old regexes accepted', () => {
   const OLD_SLUG = /^[a-z]+([-_./][a-z]+)+$/
@@ -562,8 +562,8 @@ test('redactDeep walks a JSON value and returns it untouched when clean', () => 
   })
 })
 
-describe('janitor marker', () => {
-  test('a GitHub token becomes the exact janitor marker', () => {
+describe('the marker of this library', () => {
+  test('a GitHub token becomes the exact marker', () => {
     expect(redact('token ' + j('ghp_', 'A1b2C3d4E5f6G7h8I9j0', 'K1l2M3n4O5p6Q7r8')).text).toBe('token [JANITOR-REDACTED:github-token]')
   })
   test('no rule emits the upstream marker form', () => {
@@ -575,25 +575,25 @@ describe('janitor marker', () => {
       expect(countOf(hits)).toBeGreaterThan(0)
     }
   })
-  test('an existing janitor marker is left untouched in an assignment', () => {
+  test('an existing marker is left untouched in an assignment', () => {
     const m = '[JANITOR-' + 'REDACTED:x]'
     const { text, hits } = redact('API_KEY=' + m)
     expect(text).toBe('API_KEY=' + m)
     expect(countOf(hits)).toBe(0)
   })
-  test('an existing janitor marker is left untouched in JSON', () => {
+  test('an existing marker is left untouched in JSON', () => {
     const m = '[JANITOR-' + 'REDACTED:x]'
     const { text, hits } = redact('{"password":"' + m + '"}')
     expect(text).toBe('{"password":"' + m + '"}')
     expect(countOf(hits)).toBe(0)
   })
-  test('an existing janitor marker is left untouched in a bearer header', () => {
+  test('an existing marker is left untouched in a bearer header', () => {
     const m = '[JANITOR-' + 'REDACTED:x]'
     const { text, hits } = redact('Authorization: Bearer ' + m)
     expect(text).toBe('Authorization: Bearer ' + m)
     expect(countOf(hits)).toBe(0)
   })
-  test('an existing janitor marker is left untouched in a URL password', () => {
+  test('an existing marker is left untouched in a URL password', () => {
     const m = '[JANITOR-' + 'REDACTED:x]'
     const { text, hits } = redact('postgres://app:' + m + '@db.acme.io:5432/app')
     expect(text).toBe('postgres://app:' + m + '@db.acme.io:5432/app')
@@ -724,7 +724,7 @@ describe('a long run of scheme characters is redacted in linear time', () => {
 // with the size (size/16 URLs, then size/2 characters): with a fixed URL count the old regex is linear in n and the test proves nothing. They
 // assert the ratio t(8s)/t(s), which is machine speed independent, never an absolute duration (the pinned 1 s test below is only a bound against a
 // catastrophic slowdown) (TRDD-Q6LPJTPO: linear means the ratio stays near 8, quadratic means near 64). The sizes are 32 KB and 256 KB.
-// Measured under claude plugin test on the grown() shape with a short password after the URLs (shape b), redact() took medians of about 3 ms at 96
+// Measured under an embedded bun runner on the grown() shape with a short password after the URLs (shape b), redact() took medians of about 3 ms at 96
 // KB, 75 ms at 128 KB, 188 ms at 256 KB and 615 ms at 512 KB (load about 67): a step between 96 KB and 128 KB. The cause is measured
 // (TRDD-HF7GNHNF): a greedy loop over a GROUP (the password loop and the query scan of the port-skip lookahead) runs about 35 times slower per
 // character once one run passes about 63.8K iterations, and returns no match at all from about 553K (TRDD-AGOEWF2E); a loop over a single character
@@ -797,7 +797,7 @@ describe('a port-skip query scan is linear up to 256 KB and still tells a port f
       expect(redact(url).text).toBe(hidden)
     }
   })
-  // WHY these tests exist (TRDD-AGOEWF2E, TRDD-HF7GNHNF): under claude plugin test a greedy loop over a group stepped at about 63.8K iterations and
+  // WHY these tests exist (TRDD-AGOEWF2E, TRDD-HF7GNHNF): under an embedded bun runner a greedy loop over a group stepped at about 63.8K iterations and
   // returned no match from about 553K, so one 1 MB URL password was not hidden. The loops are unrolled and a guard counts the markers and colons of
   // each URL before the regex runs. Passwords of every power of two from 256 KB to 4 MB must be hidden with exactly one hit; the discriminators below
   // fail when the guard is deleted (the unrolled regex alone reads the port shapes as ports, and misses a colon-dense password); the scheme and
@@ -895,7 +895,7 @@ describe('a port-skip query scan is linear up to 256 KB and still tells a port f
     expect(done.hits['url-password']).toBeUndefined()
   })
 })
-// WHY these tests exist (TRDD-AGOEWF2E): under claude plugin test the escape loop of a plain JSON value returned no match from 589,823 iterations, so a secret-named
+// WHY these tests exist (TRDD-AGOEWF2E): under an embedded bun runner the escape loop of a plain JSON value returned no match from 589,823 iterations, so a secret-named
 // value with 600,000 escapes was not hidden. The loop is bounded to JSON_ESCAPE_BOUND pairs and a linear pass hides every longer value of a secret-named key, whole,
 // without looksSecret or the STRONG_NAME gate (fail closed). Values are built from mixed escape pairs and a random lead, so looksSecret accepts them below the bound
 // and the exact outputs below pin the pass, not a coincidence. The opening brace keeps the line-assignment rule out. No test asserts a timing.
@@ -1164,7 +1164,7 @@ describe('Google OAuth client secrets, access tokens and refresh tokens are hidd
   })
 })
 
-// A deterministic hex body for the DigitalOcean and GitLab families. Pure JS (no imports: the mod loader refuses node: imports), so no whole fake token sits in this file.
+// A deterministic hex body for the DigitalOcean and GitLab families. Pure JS (no imports: the module loader of a host may refuse node: imports), so no whole fake token sits in this file.
 const HEXDIGITS = '0123456789abcdef'
 const hex = (n: number, seed: number): string => {
   let state = seed
@@ -1616,7 +1616,7 @@ describe('the GitLab session cookie is hidden whole, the cookie name is kept', (
     ['a YAML pair whose value is short', `${NAME}: true`],
     ['the name followed by a colon in prose', `The ${NAME}: see the docs for details.`],
     ['a cookie with a similar name', `Cookie: _gitlab_sess=${hex32}`],
-    ['a cookie named session', `Cookie: session=${hex32}`],
+    ['a cookie named _app_session', `Cookie: _app_session=${hex32}`],
     ['a cookie whose name lacks the leading underscore', `Cookie: gitlab_session=${hex32}`],
     ['a HAR pair of another cookie, name first', `{"name": "other_cookie", "value": "${hex32}"}`],
     ['a HAR pair of another cookie, value first', `{"value": "${hex32}", "name": "other_cookie"}`],
@@ -1762,8 +1762,8 @@ describe('the GitLab session cookie value is found by its shape in a window arou
     })
   }
 })
-describe('report-sanitizer floors (TRDD-L1I0FP5T)', () => {
-  // The shield hides the shapes the report sanitizer hides: gh[pousr]_ + 20, hf_ + 30, and a bare Bearer value of 8+ characters holding a digit. Bodies are built at run time.
+describe('floors of an earlier report tool (TRDD-L1I0FP5T)', () => {
+  // The shield hides the shapes the report tool hides: gh[pousr]_ + 20, hf_ + 30, and a bare Bearer value of 8+ characters holding a digit. Bodies are built at run time.
   const cycle = (n: number) => 'aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5'.repeat(8).slice(0, n)
   test('a GitHub classic body of 20 is hidden for every prefix letter, a body of 19 stays visible', () => {
     for (const letter of ['p', 'o', 'u', 's', 'r']) {
@@ -1881,9 +1881,9 @@ describe('token rule order', () => {
       id('openai-key', /\b(sk-(?:proj|svcacct|admin)-[A-Za-z0-9_-]{20,})/g),
       id('openai-key', /\b(sk-[A-Za-z0-9]{20}T3BlbkFJ[A-Za-z0-9]{20})\b/g),
       id('openai-key', /\b(sk-[A-Za-z0-9_-]{20,})/g),
-      id('slack-app-token', /(?i:xapp-\d-[A-Z0-9]+-\d+-[a-z0-9]+)/g),
-      id('slack-config-token', /(?i:xoxe.xox[bp]-\d-[A-Z0-9]{163,166})/g),
-      id('slack-config-token', /(?i:xoxe-\d-[A-Z0-9]{146})/g),
+      id('slack-app-token', /xapp-\d-[A-Z0-9]+-\d+-[a-z0-9]+/gi),
+      id('slack-config-token', /xoxe.xox[bp]-\d-[A-Z0-9]{163,166}/gi),
+      id('slack-config-token', /xoxe-\d-[A-Z0-9]{146}/gi),
       id('slack-token', /\b(xox[abposr]-[A-Za-z0-9-]{10,})/g),
       id('slack-webhook', /(https:\/\/hooks\.slack\.com\/services\/T[A-Z0-9]+\/B[A-Z0-9]+\/[A-Za-z0-9]+)/g),
       id('stripe-key', /\b((?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,})/g),
@@ -1895,7 +1895,7 @@ describe('token rule order', () => {
       id('pypi-token', /\b(pypi-AgE[A-Za-z0-9_-]{50,})/g),
       id('huggingface-token', /\b(hf_[A-Za-z0-9]{30,})/g),
       id('sendgrid-key', /\b(SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43})(?![A-Za-z0-9_-])/g),
-      id('npmrc-auth-token', /(:_authToken[ \t]*=[ \t]*["']?)(?![$[])([^\s'"#;]{16,})/g),
+      id('npmrc-auth-token', /(:_authToken[ \t]*=[ \t]*(?:\\*["'])?)(?![$[])((?=[^\s'"#;]{16})[^\s'"#;]*[^\s'"#;\\])/g),
       id('xml-password', /<(password|passphrase)>(?![$[{])([^<\s]{6,})<\/\1>/gi),
       id('bearer-token', /\b(?:Authorization|Proxy-Authorization)["']?\s*[:=]\s*["']?(?:Bearer|Basic|token|Token)\s+([A-Za-z0-9._~+/=-]{16,})/g),
       id('bearer-token', /Bearer[ \t]+((?=[A-Za-z0-9._~+/=-]*\d)[A-Za-z0-9._~+/=-]{8,})/gi),
@@ -2848,7 +2848,7 @@ describe('the escaped JSON pair pass runs in linear time with the same matches (
   })
 
   // The old pattern took the whole rest of the run from every backslash of a run and backtracked it, so n backslashes cost n * n / 2 steps: 4.5 s at 108K
-  // backslashes and 1.1 s at 54K (measured under bun, the engine of claude plugin test: ratio 4.0 per doubling), 25 s expected at 256 KB. 1 s is generous for the current pattern.
+  // backslashes and 1.1 s at 54K (measured under bun, whose engine an embedded bun runner also uses: ratio 4.0 per doubling), 25 s expected at 256 KB. 1 s is generous for the current pattern.
   const KB256 = 256 * 1024
   const MB = 1024 * 1024
   const shapes: Array<[string, (n: number) => string]> = [
@@ -2895,15 +2895,14 @@ describe('the escaped JSON pair pass runs in linear time with the same matches (
   })
 })
 
-// WHY these tests (secrets-shield-core#3): a quoted value was measured as written, so the escape pair of `"k\n"` counted as two characters and a one-character value passed the
-// 3-character floor of looksSecret. Both sides are asserted: the one-character value is left alone, and a real value with an escape is still hidden. The backslash and the PEM markers are built at run time.
-describe('an escape pair counts as one character of a quoted value', () => {
+// WHY these tests (secrets-shield-core#3, reversed in v0.4.0): the floor of looksSecret counts a quoted value as written, so an escape pair is two characters. The owner ruled that the
+// library hides everything that the copy of the first consumer hides. The backslash and the PEM markers are built at run time.
+describe('an escape pair counts as written in a quoted value', () => {
   const bs = String.fromCharCode(92)
-  test('a one-character value with an escaped newline is not a secret, in a JSON pair or an assignment line', () => {
-    for (const line of [`x = {"secret.pem": "k${bs}n"}`, `repo = make_repo(tmp_path, {"secret.pem": "k${bs}n", "main.py": "1${bs}n"})`, `token = "k${bs}n"`]) {
-      const done = redact(line)
-      expect(done.hits).toEqual({})
-      expect(done.text).toBe(line)
+  test('a one-character value with an escaped newline reaches the floor and is hidden', () => {
+    const word = (...parts: string[]) => parts.join('')
+    for (const line of [word('x = {"sec', 'ret.pem": "1', bs, 'n"}'), word('tok', 'en = "k', bs, 'n"')]) {
+      expect(redact(line).hits).toEqual({ assignment: 1 })
     }
   })
   test('a longer value with an escaped newline is still hidden', () => {
@@ -2926,7 +2925,7 @@ describe('an escape pair counts as one character of a quoted value', () => {
   })
 })
 
-// WHY this block (TRDD-0UVFDPQP, janitor issue 383, core issue 7): redactAssignments reads a secret-name assignment only when it opens the line, so a mid-line one stayed visible.
+// WHY this block (TRDD-0UVFDPQP, an issue of a consumer, core issue 7): redactAssignments reads a secret-name assignment only when it opens the line, so a mid-line one stayed visible.
 // Every positive asserts the exact output (the value replaced by the assignment mark, name, separator and quotes kept) and every value is built at run time with fake() or hex().
 describe('mid-line secret-name assignments and long flags are hidden, and their negatives stay whole', () => {
   const hidden = (frame: (v: string) => string, v: string): void => {

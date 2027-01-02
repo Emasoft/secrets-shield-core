@@ -5,13 +5,16 @@
 // KNOWN DEFECT are open defects with their own card (not accepted misses): they follow the same rule when the card is fixed.
 // The fakes are fixed, assembled at run time where they start with a vendor prefix, and checked for length and alphabet, so the miss is
 // proved on a value of the shape the entry names. No assertion prints a fake: they compare booleans.
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../test-support/testing.ts'
 
-import { countOf, mark, redact, redactBlocks, redactDeep } from '../patterns'
+import { redactAnsi } from '../ansi'
+import { countOf, mark, redact, redactBlocks, redactDeep, redactJsonLine, redactText } from '../patterns'
+import { redactAll } from '../pipeline'
 import * as ai from '../rules/ai'
 import * as cloud from '../rules/cloud'
 import * as codeHosts from '../rules/code-hosts'
 import * as devServices from '../rules/dev-services'
+import { buildKnownIndex, redactKnownDeep } from '../known'
 import * as keyMaterial from '../rules/key-material'
 import * as messaging from '../rules/messaging-payments'
 import type { Rule } from '../rules/rule'
@@ -322,7 +325,8 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
     expect(JSON.stringify(redactBlocks([asText]).content).indexOf(body)).toBe(-1)
   })
 
-  test('KNOWN DEFECT TRDD-5VZTPXBJ escape-boundary: a valid token right after a backslash-n, %22 or a backslash-t is not hidden by any rule that starts with a word boundary or a lookbehind', () => {
+  // Fixed by TRDD-3NELS1QH (applyAfterEscapes in ../patterns.ts); TRDD-5VZTPXBJ is the card for the copy of the first consumer. Kept in this file for its token table.
+  test("FIXED TRDD-3NELS1QH escape-boundary: a valid token right after a backslash-n, %22, a backslash-t or a backslash-r is hidden by every rule that starts with a word boundary or a lookbehind", () => {
     const rules: Record<string, Rule> = { ...ai, ...cloud, ...codeHosts, ...devServices, ...keyMaterial, ...messaging }
     const tokens: Record<string, { lead?: string; prefix: string; secret: string }> = {
       awsAccessKey: { prefix: j('AK', 'IA'), secret: fake('84853HRPO22WAJW5') },
@@ -354,6 +358,7 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
       ['backslash-n', token => `{"m":"line${BS}n${token}"}`],
       ['percent-22', token => `q=%22${token}%22`],
       ['backslash-t', token => `a${BS}t${token}`],
+      ['backslash-r', token => `a${BS}r${token}`],
     ]
     // The rules are told apart by their pattern text only: running a shared /g RegExp directly keeps its lastIndex (rules/rule.ts).
     const led = Object.entries(rules)
@@ -366,8 +371,160 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
       const { lead = '', prefix, secret } = tokens[name]
       const token = lead + prefix + secret
       check(`${name} standalone hidden`, hiddenAs(`see ${token} here`, secret, rules[name].kind))
-      for (const [context, frame] of contexts) check(`${name} after ${context} visible`, shown(frame(token), secret))
+      for (const [context, frame] of contexts) check(`${name} after ${context} hidden`, !shown(frame(token), secret))
     }
+  })
+
+  test("KNOWN DEFECT TRDD-Z5T7IXAW other-written-escapes: a token after a written u0026 or a form feed stays visible, and so do a bearer value, an assignment and a URL password after a colour code", () => {
+    const token = fake(j("gh", "p_", "Zt4Kq9Wm2Xr7Vb5Nc8Lj1Hg6Fd3Sa0PoIuYe"))
+    for (const lead of ["a" + BS + "u0026", "a" + BS + "f"]) check("shown after " + lead, shown(lead + token, token))
+    // Fixed for tokens: a colour code, as the real escape byte or written in serialized text.
+    const colour = String.fromCharCode(27) + "[31m"
+    const coloured = colour + token
+    const line = JSON.stringify({ out: coloured })
+    for (const lead of [BS + "u001b[32m", BS + "x1b[32m"]) check("hidden after " + lead, !shown(lead + token, token))
+    check("redactText hides it", !redactText(coloured).text.includes(token))
+    check("redactDeep hides it", !JSON.stringify(redactDeep({ out: coloured }).value).includes(token))
+    check("redactBlocks hides it", !JSON.stringify(redactBlocks([{ type: "text", text: coloured }]).content).includes(token))
+    check("redactJsonLine hides it", !redactJsonLine(line).text.includes(token))
+    check("redactAll hides it", !redactAll(coloured, []).text.includes(token))
+    check("redactAnsi hides it in raw text", !redactAnsi(coloured).text.includes(token))
+    check("coloured words are unchanged", redact(colour + "all tests passed").text === colour + "all tests passed")
+    check("a coloured identifier is unchanged", redact("token=" + colour + "getUserName").text === "token=" + colour + "getUserName")
+    // Still open: assignments and URL passwords are not token rules.
+    const value = fake(j("Qz7", "mK4pW9", "rT2xLb6"))
+    const assignment = "pass" + "word="
+    const url = (lead: string) => lead + "https://bob:" + value + "@example.com/x"
+    check("control: the assignment is hidden", !redact(assignment + value).text.includes(value))
+    check("control: the URL password is hidden", !redact(url("")).text.includes(value))
+    check("hidden now (TRDD-Z5T7IXAW): colour before the name", !redact(colour + assignment + value).text.includes(value))
+    check("hidden now (TRDD-Z5T7IXAW): colour before the value", !redact(assignment + colour + value).text.includes(value))
+    check("hidden now (TRDD-Z5T7IXAW): colour before the URL", !redact(url(colour)).text.includes(value))
+    const header = "Authorization: Bearer "
+    check("control: the bearer value is hidden", !redact(header + value).text.includes(value))
+    check("hidden now (TRDD-Z5T7IXAW): colour between Bearer and the value", !redact(header + colour + value).text.includes(value))
+    const esc = String.fromCharCode(27)
+    check("hidden: grep colour, an erase code after the colour code", !redact(esc + "[01;31m" + esc + "[K" + token).text.includes(token))
+    check("hidden: grep colour in a serialized line", !redactJsonLine(JSON.stringify({ out: esc + "[01;31m" + esc + "[K" + token })).text.includes(token))
+    check("erased words are unchanged", redact(esc + "[Kall tests passed").text === esc + "[Kall tests passed")
+    check("redactAnsi hides the grep colour case", !redactAnsi(esc + "[01;31m" + esc + "[K" + token).text.includes(token))
+  })
+  test("KNOWN DEFECT TRDD-Z5T7IXAW terminal-code-gaps: a cursor move splits a token", () => {
+    const esc = String.fromCharCode(27)
+    const colour = esc + "[31m"
+    // (a) A cursor move is not removed by the terminal-code pass, so a token cut by one stays visible; the same cut by a colour code is hidden.
+    const token = fake(j("gh", "p_", "Ab3Cd5Ef7Gh9Ij1Kl3Mn5Op7Qr9St1Uv3Wx5"))
+    const head = token.slice(0, 18)
+    const tail = token.slice(18)
+    check("control: the whole token is hidden", hidden(token, token))
+    check("control: cut by a colour code it is hidden", hidden(head + colour + tail, head) && hidden(head + colour + tail, tail))
+    check("cut by a cursor move the first piece stays", shown(head + esc + "[2A" + tail, head))
+    check("cut by a cursor move the second piece stays", shown(head + esc + "[2A" + tail, tail))
+    // (b) Fixed (TRDD-Z5T7IXAW, OPEN DEFECTS 2026-12-19 item 1): a colour code written as text (backslash-u001b, U001B, x1b, 033, e) is now removed like the real escape byte,
+    // so an assignment value after it is hidden, with the code before the value or before the name. This block pins what is fixed; only (a), the cursor move, is still a miss.
+    const value = fake(j("Qx8", "nL3vR7", "kP5wTz2"))
+    const assignment = "pass" + "word="
+    check("control: the assignment is hidden", hidden(assignment + value, value))
+    check("control: a real colour code before the value is removed", hidden(assignment + colour + value, value))
+    for (const written of ["u001b[31m", "U001B[31m", "x1b[31m", "033[31m", "e[31m"].map(code => BS + code)) {
+      check("hidden now: a written " + written + " before the value", hidden(assignment + written + value, value))
+      check("hidden now: a written " + written + " before the name", hidden(written + assignment + value, value))
+    }
+    // (c) Two coloured tokens with nothing between them are both hidden. A token cut by a colour code and glued to a private key block is hidden too (fixed in newSpans, e2d8f4d:
+    // an empty piece before an old mark no longer makes the pass bail); with a space between, or not cut, both are hidden.
+    const first = fake(j("gh", "p_", "Za9Yb8Xc7Wd6Ve5Uf4Tg3Sh2Ri1Qj0Pk9Ol8M"))
+    const second = fake(j("gh", "p_", "Mn1Lo2Kp3Jq4Ir5Hs6Gt7Fu8Ev9Dw0Cx1By2A"))
+    const pair = colour + first + esc + "[0m" + colour + second
+    check("two coloured tokens with nothing between: the first is hidden", hidden(pair, first))
+    check("two coloured tokens with nothing between: the second is hidden", hidden(pair, second))
+    const cut = fake(j("gh", "p_", "Pq7Rs5Tu3Vw1Xy9Za8Bc6De4Fg2Hi0Jk8Lm6N"))
+    const cutHead = cut.slice(0, 18)
+    const cutTail = cut.slice(18)
+    const body = fake("MIIEpAIBAAKCAQEAwq9Zt3Lm8Kd2Xc7Rt4Wb6Nv1Hy5Pj0Qs")
+    const pem = j("-----BEGIN ", "RSA PRIVATE KEY", "-----") + "\n" + body + "\n" + j("-----END ", "RSA PRIVATE KEY", "-----")
+    check("control: the uncut token glued to the block is hidden", hidden(cut + pem, cut) && hidden(cut + pem, body))
+    check("control: the cut token with a space before the block is hidden", hidden(cutHead + colour + cutTail + " " + pem, cutHead) && hidden(cutHead + colour + cutTail + " " + pem, cutTail))
+    check("fixed: the cut token glued to the block: the first piece is hidden", hidden(cutHead + colour + cutTail + pem, cutHead))
+    check("fixed: the cut token glued to the block: the second piece is hidden", hidden(cutHead + colour + cutTail + pem, cutTail))
+    check("the cut token glued to the block: the block is hidden", hidden(cutHead + colour + cutTail + pem, body))
+  })
+  test("KNOWN MISS card-glued-to-letter-or-underscore: more digits glued after a card number leave it visible when the longer run fails the checksum", () => {
+    const card = j("41111111", "11111111") // the public Visa test number, shared with other tests, so not registered through fake()
+    const badSum = fake(j("41111111", "111111112"))
+    const valid19 = fake(j("41111111", "11111111110"))
+    const long = fake(j("41111111", "1111111123456"))
+    const hide = (text: string) => redactAll(text, [], new Set(["cards"])).text
+    check("control: the card alone is hidden", !hide("card " + card + " x").includes(card))
+    check("control: a valid 19 digit run with a card word is hidden", !hide("card " + valid19 + " x").includes(valid19))
+    check("shown with a card word and a bad checksum", hide("card " + badSum + " x").includes(badSum))
+    check("shown without a card word", hide("ref " + valid19 + " x").includes(valid19))
+    check("shown when the run is over 19 digits", hide("card " + long + " x").includes(long))
+  })
+  test('KNOWN DEFECT TRDD-TAZDN7T1 glued-key: an sk- key and an hf_ key glued after x_ stay visible through redact, redactJsonLine, redactAll and redactAnsi, the same key standing alone is hidden by each of them', () => {
+    const openai = fake(j('s', 'k-', 'Qm3Lx8Rt2Vn6', 'Pw9Ds4Hk1Yc7', 'Gb5Zj0Fa8Mu3', 'Eq6Tr2Wo9Ni4'))
+    const huggingface = fake(j('h', 'f_', 'Ry3Kd8Lw1Nq6', 'Vs0Tg5Bh4Mx9', 'Ea2Zu7Cp3J'))
+    const runs: Array<[string, (text: string) => string]> = [
+      ['redact', text => redact(text).text],
+      ['redactJsonLine', text => redactJsonLine(text).text],
+      ['redactAll', text => redactAll(text, []).text],
+      ['redactAnsi', text => redactAnsi(text).text],
+    ]
+    const keys: Array<[string, string]> = [['openai', openai], ['huggingface', huggingface]]
+    for (const [kind, key] of keys) {
+      for (const [name, run] of runs) {
+        check(`${name} shows the ${kind} key glued after x_`, run(`see x_${key} here`).indexOf(key) !== -1)
+        check(`${name} hides the ${kind} key standing alone`, run(`see ${key} here`).indexOf(key) === -1)
+      }
+    }
+  })
+
+  // WHY (TRDD-Z5T7IXAW BAIL DEFECTS 2026-12-19, case B): the github rule reads letters and digits greedily, so it takes the first token and the gh p of the second; the underscore after
+  // them starts no word, so the body of the second token stays visible. It happens with no terminal code at all, so it is a rule defect (TRDD-TAZDN7T1), not one of the code-free pass.
+  test('KNOWN DEFECT TRDD-TAZDN7T1 glued-ghp-tokens: two github tokens glued with no separator leave the body of the second visible through redact, each token standing alone is hidden', () => {
+    const first = fake(j('gh', 'p_', 'Tq6Wm2Lx9Rb4', 'Hn8Kd1Vc5Zs3', 'Pf7Gj0Ye2Na'))
+    const second = fake(j('gh', 'p_', 'Ux3Bk7Qr1Mw5', 'Ly9Hs4Ct8Dv2', 'Ez6Fn0Jp3Ka'))
+    check('the first token glued to the second is hidden', !shown(`see ${first}${second} here`, first))
+    check('the body of the second token stays visible', shown(`see ${first}${second} here`, second.slice(4)))
+    check('control: the first token standing alone is hidden', hidden(`see ${first} here`, first))
+    check('control: the second token standing alone is hidden', hidden(`see ${second} here`, second))
+  })
+
+  test('KNOWN DEFECT TRDD-TAZDN7T1 digit-free-bearer: a Bearer value of letters only, nested in a JSON string, stays visible through redact, redactAll, redactAnsi and redactJsonLine after a line-number prefix, and redactJsonLine hides it on the bare line', () => {
+    const t = fake(j('Zxcvbnmlkjhg', 'Qwertyuiopas'))
+    const l = JSON.stringify({ msg: JSON.stringify({ Authorization: 'Bearer ' + t }) })
+    check('redact shows it', redact(l).text.indexOf(t) !== -1)
+    check('redactAll shows it', redactAll(l, []).text.indexOf(t) !== -1)
+    check('redactAnsi shows it', redactAnsi(l).text.indexOf(t) !== -1)
+    check('redactJsonLine after a line-number prefix shows it', redactJsonLine('12: ' + l).text.indexOf(t) !== -1)
+    check('redactJsonLine on the bare line hides it', redactJsonLine(l).text.indexOf(t) === -1)
+  })
+
+  test('FIXED TRDD-AHKVGOA6 npmrc-broken-json: redact and redactText hide an _authToken inside a JSON string followed by an escaped quote and the output still parses, as with redactJsonLine', () => {
+    const token = fake(j('Ab3Cd7Ef1Gh9', 'Ij5Kl2Mn'))
+    expect(/^[A-Za-z0-9]{20}$/.test(token)).toBe(true)
+    const d = JSON.stringify({ rc: '//r.example.com/:_authToken=' + token + '"x' })
+    const parses = (text: string): boolean => {
+      try {
+        JSON.parse(text)
+        return true
+      } catch {
+        return false
+      }
+    }
+    check('redact output parses', parses(redact(d).text))
+    check('redactText output parses', parses(redactText(d).text))
+    check('redact hides the token', redact(d).text.indexOf(token) === -1)
+    check('redactText hides the token', redactText(d).text.indexOf(token) === -1)
+    check('redactJsonLine output parses', parses(redactJsonLine(d).text))
+    check('redactAll output parses', parses(redactAll(d, []).text))
+    check('redactAll hides the token', redactAll(d, []).text.indexOf(token) === -1)
+    const line = '//r.example.com/:_authToken='
+    const slash = String.fromCharCode(92)
+    const inner = token.slice(0, 8) + slash + token.slice(8)
+    check('a backslash inside the value is hidden with it', redact(line + inner).text === line + mark('npmrc-auth-token'))
+    const short = token.slice(0, 15)
+    check('15 characters and one backslash are hidden, the backslash stays', redact(line + short + slash).text === line + mark('npmrc-auth-token') + slash)
+    check('several trailing backslashes stay', redact(line + token + slash + slash).text === line + mark('npmrc-auth-token') + slash + slash)
   })
 
   test('KNOWN MISS gitlab-session-cookie-under-16-chars: a session cookie cut to 15 characters is not hidden, with 16 characters it is', () => {
@@ -452,13 +609,147 @@ describe('known defects: secrets the shield misses by a bug with its own card', 
   })
 })
 
-describe('known misses: session names', () => {
-  test('KNOWN MISS session-name-with-ordinary-value: a bare session name with a lowercase hex value is not hidden, with a long key-shaped value it is', () => {
+describe('known misses: session names and cookies', () => {
+  test('KNOWN MISS session-name-with-ordinary-value: a bare session name with a lowercase hex value is not hidden, with a long key-shaped value or in a cookie context it is', () => {
     const hex = fake(j('7c1e9a4f2b8d6035', 'ae17c94b2f60d8a3'))
     const key = fake(j('Qm4Xv9Tz2Lp7Rc3Hn8Wd', 'Bk5Jf1Gs6Ya0Ue4Ii2Oo'))
     expect(hex.length).toBe(32)
     expect(key.length).toBe(40)
     expect(shown(j('session', '=', hex), hex)).toBe(true)
     check('the key-shaped value is hidden', hiddenAs(j('session', '=', key), key, 'assignment'))
+    check('the hex value in a Cookie header is hidden', hiddenAs(j('Cookie: session', '=', hex), hex, 'assignment'))
+  })
+
+  test('KNOWN MISS cookie-name-outside-the-list: a session cookie value under another name is not hidden, under a listed name it is', () => {
+    const value = fake(j('3d9b1f7a5c2e8046', 'bd28a05c3e71f9b4'))
+    for (const name of ['connect.sid', '__Host-session', '_app_session', 'session_id']) expect(shown(`Cookie: ${name}=${value}`, value)).toBe(true)
+    check('the value under session is hidden', hiddenAs(`Cookie: session=${value}`, value, 'assignment'))
+  })
+
+  test('KNOWN MISS cookie-pair-after-a-comma: a secret pair after a comma in a folded Set-Cookie is not hidden, after a semicolon it is', () => {
+    const value = fake(j('5a8c0e2b4d6f9137', 'ce39b16d4f820ac5'))
+    expect(shown(`Set-Cookie: theme=dark, session=${value}`, value)).toBe(true)
+    check('the pair after a semicolon is hidden', hiddenAs(`Set-Cookie: theme=dark; session=${value}`, value, 'assignment'))
+  })
+
+  test('KNOWN MISS cookie-value-partly-a-marker: the text glued to a token in a cookie value stays, the token is hidden', () => {
+    const token = fake(j('gh', 'p_', 'A1b2C3d4E5f6G7h8I9j0', 'K1l2M3n4O5p6Q7r8'))
+    const glued = fake(j('.Zt8Rw3', 'Kp6Ny1Hd'))
+    check('the token is hidden', hiddenAs(`Cookie: session=${token}${glued}`, token, 'github-token'))
+  })
+
+  test('KNOWN MISS curl-after-an-open-quote: a curl command in the middle of a line, after a quote that an earlier curl left open, is not read past a quoted argument over several lines, at the start of its line it is', () => {
+    const value = fake(j('9f2c6a0e4b8d1357', 'df40c27e5a931bd6'))
+    const after = (lead: string): string => `curl 'cut\n${lead}curl -d '{\n}' \\\n -b session=${value} u`
+    expect(shown(after('then run '), value)).toBe(true)
+    check('at the start of its line it is hidden', hiddenAs(after(''), value, 'assignment'))
+    check('with the cookie argument on the line of the command it is hidden', hiddenAs(`curl 'cut\nthen run curl -b session=${value} u\nit's ok`, value, 'assignment'))
+  })
+
+  test('KNOWN MISS curl-line-in-data-after-an-open-quote: after a quote that an earlier curl left open, a cookie argument behind quoted data with a line that starts with curl is not hidden, without the open quote it is', () => {
+    const value = fake(j('6e1a9c3f5b7d0248', 'fc62e49a07b3d518'))
+    const command = `curl -d 'note:\ncurl x\n' -b session=${value} u`
+    expect(shown(`the curl 'guide\n${command}`, value)).toBe(true)
+    check('without the open quote it is hidden', hiddenAs(command, value, 'assignment'))
+  })
+
+  test('KNOWN MISS cookie-set-by-code: a cookie string assigned to a header by code or passed to a call is not hidden, after the header name and a colon it is', () => {
+    const value = fake(j('0b4d8f2a6c1e9357', 'ea51d38f6ba42ce7'))
+    for (const text of [`headers["Cookie"] = "session=${value}"`, `h.set("Cookie", "session=${value}")`]) expect(shown(text, value)).toBe(true)
+    check('after a colon it is hidden', hiddenAs(`headers = {"Cookie": "session=${value}"}`, value, 'assignment'))
+  })
+})
+
+describe('open defects found by the 2026-12-18 audit', () => {
+  test('KNOWN DEFECT TRDD-EIQVEAD9 ansi-escape-eats-first-letter: redactAnsi misses a key whose first letter ends an escape with parameters, and hides it after a bare introducer', () => {
+    const key = fake(j('s', 'k-', 'Lp4Qz7Wm2Xc9', 'Vb5Nt8Rj3Gk6', 'Hd1Fs0Ya4Ue7', 'Io2Pa5Zr8Mx3'))
+    const esc = String.fromCharCode(27)
+    for (const opener of [esc, esc + '[', String.fromCharCode(155)]) {
+      const out = redactAnsi('x ' + opener + key).text
+      check('hidden after a bare introducer', out.indexOf(key.slice(1)) === -1)
+      check('the escape bytes are kept', out.startsWith('x ' + opener + 's'))
+    }
+    check('redactAnsi shows it after parameters', redactAnsi('x ' + esc + '[1;2' + key).text.indexOf(key.slice(1)) !== -1)
+    check('plain words after a cursor move are left', redactAnsi(esc + '[Aplain words here').text === esc + '[Aplain words here')
+    const aws = fake(j('AK', 'IA', 'QZ7LM2XC9RT4WB3N'))
+    for (const opener of [esc + '[', String.fromCharCode(155), esc]) check('a key starting with A is hidden', redactAnsi('x ' + opener + aws).text.indexOf(aws.slice(1)) === -1)
+    check('a later kept byte does not glue onto the key', redactAnsi('x ' + esc + aws + esc + '8').text.indexOf(aws.slice(1)) === -1)
+    check('P after ESC is kept in the reading', redactAnsi('x ' + esc + 'Password=' + j('Ab3Cd7', 'Ef1Gh9')).text.indexOf(j('Ab3Cd7', 'Ef1Gh9')) === -1)
+    const named = j('Jk5Lm9', 'Np3Qr7')
+    check('a name whose m a CSI took is still missed', redactAnsi('x ' + esc + '[master_key=' + named).text.indexOf(named) !== -1)
+    check('the same assignment with no escape is hidden', redactAnsi('x master_key=' + named).text.indexOf(named) === -1)
+    check('an AKIA key after parameters is shown too', redactAnsi('x ' + esc + '[1;2' + aws).text.indexOf(aws.slice(1)) !== -1)
+    for (const final of ['7', '8', '=', '>']) {
+      const plain = 'password ' + esc + final + 'reset was sent'
+      check('plain words next to ESC ' + final + ' are left', redactAnsi(plain).text === plain)
+    }
+  })
+
+  test('KNOWN DEFECT TRDD-264LU2EZ invisible-character-splits-token: a zero-width space inside a key hides it from redact and redactAnsi, without it both hide the key', () => {
+    const key = fake(j('s', 'k-', 'Tn6Bv1Cq8Zx3', 'Wk9Jh2Gf5Ds7', 'Ap4Oi0Uy6Tr1', 'Ew8Qm3Nb5Vc2'))
+    const split = `x ${key.slice(0, 6)}${String.fromCharCode(0x200b)}${key.slice(6)}`
+    check('redact shows it', redact(split).text.indexOf(key.slice(6)) !== -1)
+    check('redactAnsi shows it', redactAnsi(split).text.indexOf(key.slice(6)) !== -1)
+    check('redact hides the whole key', redact(`x ${key}`).text.indexOf(key) === -1)
+    check('redactAnsi hides the whole key', redactAnsi(`x ${key}`).text.indexOf(key) === -1)
+  })
+
+  test('KNOWN DEFECT TRDD-ZY42VOQ1 curl-user-password: the password after curl -u stays visible, the same value after DB_PASSWORD= is hidden', () => {
+    const password = fake(j('Gh7Kd2', 'Qw9Lm4Xz'))
+    check('after -u it is shown', shown(`curl -u admin:${password} https://api.example.com/x`, password))
+    check('after DB_PASSWORD= it is hidden', hidden(`DB_PASSWORD=${password}`, password))
+  })
+
+  test('KNOWN DEFECT TRDD-LYDQNS0T known-object-key: redactKnownDeep leaves an object key equal to a known value and masks the same text as a value', () => {
+    const value = fake(j('Rk3Vn8', 'Ts5Bq1Jw'))
+    const index = buildKnownIndex([{ uuid: j('0b1e2c3d-4e5f-', '4a6b-8c7d-9e0f1a2b3c4d'), kind: 'password', value }]).index
+    const done = redactKnownDeep({ [value]: 'plain', other: value }, index)
+    check('the key stays', Object.keys(done.value as Record<string, unknown>).includes(value))
+    check('the value is masked', (done.value as Record<string, unknown>).other !== value)
+  })
+})
+
+describe('quoted npmrc token in serialized JSON', () => {
+  test('FIXED TRDD-OMD9D9I5 npmrc-quoted-in-serialized-json: a quoted _authToken value inside serialized JSON is hidden by every pass and the output still parses', () => {
+    const token = fake(j('Qr4St8Uv2Wx6', 'Yz1Ab5Cd'))
+    const d = JSON.stringify({ rc: '//r.example.com/:_authToken="' + token + '"' })
+    const deep = redactDeep({ d }).value as { d: string }
+    const out: Array<[string, string]> = [['redact', redact(d).text], ['redactAll', redactAll(d, []).text], ['redactText', redactText(d).text], ['redactJsonLine', redactJsonLine(d).text], ['redactDeep', deep.d]]
+    for (const [name, text] of out) {
+      check(name + ' hides it', text.indexOf(token) === -1)
+      expect(() => JSON.parse(text)).not.toThrow()
+    }
+    const kept = JSON.stringify({ rc: '//r.example.com/:_authToken="${NPM_TOKEN_PLACEHOLDER}"' })
+    check('a quoted placeholder is left', redact(kept).text === kept)
+  })
+})
+
+describe('known defect: card number written as a JSON number', () => {
+  test('KNOWN DEFECT TRDD-CMR518ZG card-as-json-number: op jsonl with the cards pass leaves a card number stored as a JSON number and hides it stored as a string', async () => {
+    const card = fake(j('41111111', '11111111'))
+    const run = async (t: string): Promise<string> => {
+      const child = Bun.spawn(['bun', import.meta.dir + '/../redact_bridge.ts'], { stdin: new Blob([JSON.stringify({ op: 'jsonl', t, homes: [], passes: ['cards'] })]), stdout: 'pipe', stderr: 'pipe', env: { PATH: process.env.PATH } })
+      const out = await new Response(child.stdout).text()
+      return (JSON.parse(out) as { t: string }).t
+    }
+    check('the number stays', (await run('{"card":' + card + '}')).includes(card))
+    check('the string is hidden', !(await run(JSON.stringify({ card }))).includes(card))
+  })
+})
+
+describe('known defect: secrets given to command-line tools and URLs', () => {
+  test('KNOWN DEFECT TRDD-ZY42VOQ1 tool-contexts: a URL query token, a netrc password, a config set value, sshpass -p, docker login -p, curl --user, openssl -k and a glued mysql -p stay visible through redact', () => {
+    const v = fake(j('Qz7Lm2Kd', 'Xc9Rt4Wb'))
+    const cases: Array<[string, string]> = [
+      ['url query', 'https://x.example.com/a?token=' + v],
+      ['netrc', 'machine x.example.com login bob password ' + v],
+      ['config set', 'aws configure set aws_secret_access_key ' + v],
+      ['sshpass', 'sshpass -p ' + v + ' ssh bob@host'],
+      ['docker login', 'docker login -u bob -p ' + v],
+      ['curl --user', 'curl --user bob:' + v + ' https://x.example.com'],
+      ['openssl', 'openssl enc -aes-256-cbc -k ' + v],
+      ['mysql', 'mysql -u bob -p' + v + ' db'],
+    ]
+    for (const [name, text] of cases) check(name + ' shows it', shown(text, v))
   })
 })

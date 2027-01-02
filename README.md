@@ -1,57 +1,125 @@
 # secrets-shield-core
 
-The secret, payment-card, email and home-path redaction core shared by ai-maestro-janitor and reports-sanitizer-plugin.
+A library that hides secrets, payment cards, email addresses and home paths in text. It is TypeScript without dependencies. It runs under [bun](https://bun.sh) and under Node 20 or newer.
 
-- `core/`: the redaction passes (token rules under `core/rules/`, payment cards, email, home paths), the pipeline that runs them in a fixed order, and the known-value matcher. The engine only: the janitor's Claude Code mod registration stays in ai-maestro-janitor.
-- `scan/`: the file scanner and in-place redactor built on the core (vault, restore, JSONL handling, write guard).
-- `docs/API.md`: the reference of every export a consumer may import, with signatures and behaviour.
-- `KNOWN-MISSES.md`: the secrets the shield knowingly does not hide, each pinned by `core/tests/known-misses.test.ts`.
+```ts
+import { redact } from "secrets-shield-core"
 
-It is TypeScript, run by [bun](https://bun.sh). There is no build step.
-
-## Tests
-
-```bash
-bun test
+const { text, hits } = redact(output)
+// text: the input with each secret replaced by a marker such as [JANITOR-REDACTED:github-token]
+// hits: how many of each kind, for example { "github-token": 1 }
 ```
 
-The tests import `claude-code/testing`, a module only the claude binary provides. `tsconfig.json` maps it to `test-support/claude-code-testing.ts`, which re-exports `describe`, `expect` and `mock` from `bun:test` and wraps `test` so the host's `{ timeoutMs }` option becomes bun's `{ timeout }`. `core/tests/load/` holds timing probes that need their own harness; bun test does not pick them up. `bunx tsc --noEmit -p .` reports no errors. A few tests measure growth with time (`measureLinear`); on a machine under heavy load they can fail without a code change, so rerun them on a quiet machine before reading a failure as a regression.
+It finds secrets by their form and by the name beside them, and it does not find all of them: `KNOWN-MISSES.md` lists what stays visible. Treat an error as a refusal: do not pass the text on when a call throws.
 
-The janitor's host-bound tests (`shield.test.ts`, `json-text.test.ts`) are not part of this repo; they are expected to run under the Claude host; not verified here.
+## Install
 
-## Public API and compatibility
+Take a fixed version from the [releases](https://github.com/Emasoft/secrets-shield-core/releases), never a branch. The package is not in the npm registry. Replace `X.Y.Z` by the version:
 
-The full reference, with signatures and the behaviour a consumer can rely on, is `docs/API.md`. Export names read from the source at the version in `package.json`.
+```bash
+bun add https://github.com/Emasoft/secrets-shield-core/releases/download/vX.Y.Z/secrets-shield-core-X.Y.Z.tgz
+npm install https://github.com/Emasoft/secrets-shield-core/releases/download/vX.Y.Z/secrets-shield-core-X.Y.Z.tgz
+```
 
-Exports intended for consumers (no consumer has yet confirmed which of these it imports):
-- `core/patterns.ts`: `redact`, `redactText`, `redactJsonLine`, `redactDeep`, `redactBlocks`, `withhold`, `countOf`, `addHits`, `label`, `isSecretFile`, `mark` and the type `Hits`.
-- `core/ansi.ts`: `redactAnsi(text)`, for terminal output with ANSI escape codes that will be printed again (colours, menus, popups, links). It returns `{ text, hits }` like `redact`, but nothing is stripped or moved: each on-screen character of a secret becomes `*` (a wide character becomes `**`, a combining mark is dropped), and every escape sequence stays byte for byte. It finds what `redact` finds, also when colour codes cut the secret. Give it the whole output: a secret cut between two calls is not found. A secret inside a link address, a window title or a clipboard sequence is not hidden. It reads the text two ways, four when it holds line-drawing output. Three loaded runs on a busy machine measured it at 1 to 3 times `redact` on coloured text and boxes, and 4 to 12 times on 256 KB and 1 MB made mostly of drawn rows holding secrets (1.8 s against 0.42 s for 256 KB in the latest run). These are single noisy runs, not a benchmark. In releases from v0.3.0.
-- `core/pipeline.ts`: `redactAll`, `isPass`, `PASS_ORDER`, `ALL_PASSES`, and the types `Pass` and `PassOptions`.
-- `core/cards.ts`: `redactCards` (and `findCards`, `CardSpan`). `core/email.ts`: `redactEmails` (and `findEmails`, `EmailOptions`, `EmailSpan`, `DEFAULT_EMAIL_OPTIONS`). `core/home.ts`: `redactHome` and the type `HomeHits`.
-- `core/known.ts`: `buildKnownIndex`, `redactKnown`, `redactKnownDeep`, `MIN_KNOWN_LENGTH` and the types `KnownSecret`, `KnownIndex`, `KnownIndexError`. `core/marker.ts`: `shieldMarker`, `SHIELD_MARKER`, `UUID_V4`. `core/rows.ts`: `isScanned`, `shieldRow`, `withheldRow`, `WITHHELD`.
-- `core/redact_bridge.ts`: a script run by bun, not a module. It reads one JSON request per stdin line and writes one JSON response per stdout line (a plain `{"t": text}` request redacts; the operations `home`, `both`, `jsonl`, `all` and `ansi` are in the comment at the top of the file; `ansi` is in releases from v0.3.0). It exports nothing. From v0.2.1 a file for plain node is built from it with `bun build core/redact_bridge.ts --target=node --format=esm --outfile redact_bridge.mjs`, and the release carries that file as the asset `redact_bridge.mjs` with a `.sha256` file; the protocol is the same, and a test compares the two byte for byte on a set of requests.
-- `scan/scan.ts`: a command-line tool (scan a tree, optionally redact it). The scan files have no documented library API.
+Each release, from v0.4.4 on, has these files, and for each of them a `.sha256` file that `shasum -a 256 -c` reads:
 
-Exported for tests or helpers, not a consumer contract: `TOKEN_ORDER`, `applyRule`, `propagates`, `mapStrings`, `stringSpans`, `mapJsonLineStrings` and the other constants and helpers exported from `core/patterns.ts`. They can change in a release that names the change.
+| File | For |
+|---|---|
+| `secrets-shield-core-X.Y.Z.tgz` | a project with a package manager |
+| `secrets-shield-core.mjs` and `secrets-shield-core.d.mts` | a project that can only import files of its own folder: the whole library in one file, and its types |
+| `redact_bridge.mjs` | a program in another language: it starts this file with `node` and sends one JSON request per line |
 
-Compatibility. This is one library, used as a dependency by many of the owner's projects, so its API is kept standard and documented. The owner's standing order is that a change requested by one project must preserve compatibility and not break the others, and that the maintainer coordinates with the project that asks, to be sure of it. The maintainer applies that as: no removal or rename of an export in the list above, no signature change, and no change to what an existing call hides or leaves visible until each consumer has confirmed it can take the change. A change that alters output is a minor version at least and the release notes name it. The `pattern.source` text of a rule is not a consumer contract, but a consumer test that pins it breaks when it changes, so release notes name such a change.
+To ship a copy of the sources inside another repository, with a checksum for each file, see "Vendoring" below.
 
-## Using it
+Under bun the package runs its TypeScript sources. Under Node it runs the JavaScript in `dist/`, which is built from them. `dist/` is in the release file and not in git, so an install from a git address (`github:Emasoft/secrets-shield-core#...`) works under bun only. The package has no dependencies and no install script. The scanner in `scan/` needs bun and is run by its path: `bun node_modules/secrets-shield-core/scan/scan.ts <folder>`.
 
-Consumers use a released version of this library instead of keeping their own diverging copy. Pin an exact tag (for example `v0.3.0`), never a branch. Each release has an archive of the sources with a `.sha256` file, built by `bun pm pack` from the `files` list in `package.json`. A Claude Code mod can import only files inside its own plugin folder, so such a consumer keeps a pinned, checksum-verified copy of the release in its tree; `tools/vendor_into.py` writes that copy and its `UPSTREAM.json` pin (below). `scan/scan.ts` reads its version from `.claude-plugin/plugin.json` of the repo root, which this repo does not have, so the caller sets `SHIELD_SCAN_VERSION`.
+## What it exports
 
-## Vendoring into a consumer
+The full reference, with signatures and the behaviour a consumer can rely on, is `docs/API.md`. `import ... from "secrets-shield-core"` gives the names in this list. Each module can also be imported by its path, such as `secrets-shield-core/core/patterns.ts`.
+
+| Module | Names |
+|---|---|
+| `core/patterns.ts` | `redact`, `redactText`, `redactJsonLine`, `redactDeep`, `redactBlocks`, `withhold`, `countOf`, `addHits`, `label`, `isSecretFile`, `mark`, type `Hits` |
+| `core/ansi.ts` | `redactAnsi` |
+| `core/pipeline.ts` | `redactAll`, `isPass`, `PASS_ORDER`, `ALL_PASSES`, types `Pass`, `PassOptions` |
+| `core/cards.ts` | `redactCards`, `findCards`, type `CardSpan` |
+| `core/email.ts` | `redactEmails`, `findEmails`, `DEFAULT_EMAIL_OPTIONS`, types `EmailOptions`, `EmailSpan` |
+| `core/home.ts` | `redactHome`, type `HomeHits` |
+| `core/known.ts` | `buildKnownIndex`, `redactKnown`, `redactKnownDeep`, `MIN_KNOWN_LENGTH`, `KnownIndexError`, types `KnownSecret`, `KnownIndex` |
+| `core/marker.ts` | `shieldMarker`, `SHIELD_MARKER`, `UUID_V4` |
+| `core/rows.ts` | `isScanned`, `shieldRow`, `withheldRow`, `WITHHELD` |
+
+`redact` is for plain text and `redactText` for text that can hold JSON lines; `redactJsonLine` takes one JSON line, `redactDeep` a JSON value, and `redactAll` adds cards, email addresses and home paths.
+
+- `core/ansi.ts`: `redactAnsi(text)`, for terminal output with ANSI escape codes that will be printed again (colours, menus, popups, links). It returns `{ text, hits }` like `redact`, but nothing is stripped or moved: each on-screen character of a secret becomes `*` (a wide character becomes `**`, a combining mark is dropped), and every escape sequence stays byte for byte. It finds what `redact` finds, also when colour codes cut the secret, apart from the cases listed for it in `KNOWN-MISSES.md`. Give it the whole output: a secret cut between two calls is not found. A secret inside a link address, a window title or a clipboard sequence is not hidden. It reads the text two ways, four when it holds line-drawing output, and once more when an escape may have taken the first letters of a value (that last reading in releases from v0.4.0). Three loaded runs on a busy machine, before that last reading was added, measured it at 1 to 3 times `redact` on coloured text and boxes, and 4 to 12 times on 256 KB and 1 MB made mostly of drawn rows holding secrets. These are single noisy runs, not a benchmark. In releases from v0.3.0.
+  If a secret is found and its place cannot be worked out, every visible character except line breaks, tabs and box-drawing and block-element characters (U+2500 to U+259F) is masked, and `hits` holds `ansi-unlocated`; on one fallback path, letters and symbols drawn by the DEC drawing set also stay.
+- `core/redact_bridge.ts` is a script, not a module. It reads one JSON request per stdin line and writes one JSON response per stdout line (a plain `{"t": text}` request redacts; the operations `home`, `both`, `jsonl`, `all` and `ansi` are in the comment at the top of the file; `ansi` is in releases from v0.3.0). The file `redact_bridge.mjs` of a release is built from it for plain node; the protocol is the same, and a test compares the two byte for byte on a set of requests.
+- `scan/scan.ts` is a command-line tool: it scans a tree and optionally redacts it. The scan files have no documented library API; the commands and their flags are in `docs/API.md`.
+
+Exported by their modules for tests or helpers, not by the entry point and not a consumer contract: `TOKEN_ORDER`, `applyRule`, `propagates`, `mapStrings`, `stringSpans`, `mapJsonLineStrings` and the other constants and helpers of `core/patterns.ts`. They can change in a release that names the change.
+
+## Compatibility
+
+This is one library, used as a dependency by many projects, so its API is kept standard and documented. The owner's standing order is that a change requested by one project must preserve compatibility and not break the others, and that the maintainer coordinates with the project that asks, to be sure of it. The maintainer applies that as: no removal or rename of an export in the list above, no signature change, and no change to what an existing call hides or leaves visible until each consumer has confirmed it can take the change. A change that alters output is a minor version at least and the release notes name it. The `pattern.source` text of a rule is not a consumer contract, but a consumer test that pins it breaks when it changes, so release notes name such a change.
+
+## Vendoring
+
+Another way to take the library: a copy of its sources inside the other repository, with a checksum for each file. It needs a checkout of this repository.
 
 ```bash
 tools/vendor_into.py --into <consumer-root> --dir <subpath> --ref <tag|sha>
 ```
 
-The options `--into`, `--dir` and `--ref` are required. The script copies the files of that tag or commit of this repo into `<consumer-root>/<subpath>` and writes `<subpath>/UPSTREAM.json`: the source, the tag (only when the ref is a tag), the full commit sha and the sha256 of every file. Consumers ship only a read-only check of that pin; the writer stays here because CPV rule RC-164 forbids a plugin script that writes fetched code into its own tree.
+The options `--into`, `--dir` and `--ref` are required. The script copies the files of that tag or commit of this repo into `<consumer-root>/<subpath>` and writes `<subpath>/UPSTREAM.json`: the source, the tag (only when the ref is a tag), the full commit sha and the sha256 of every file. A consumer ships only a read-only check of that pin. The writer stays here, so that no consumer carries a script that writes fetched code into its own tree.
 
-- Everything under `tools/` is skipped, so the writer is never vendored and is not in the pin. Any other entry that is not a regular file (mode 100644) stops the run before anything is written.
+- Everything under `tools/` is skipped, so the writer is never vendored and is not in the pin. Any other entry to be copied that is not a regular file (mode 100644) stops the run before anything is written. With `--only`, entries it does not select are not checked.
 - `--only <file-or-folder>` (optional, repeatable) vendors only the named files; a folder entry matches whole path segments (`core/rules` selects `core/rules/ai.ts`, not `core/rules-old/x.ts`). The pin lists only the files copied. An entry that selects no file stops the run before anything is written. Without `--only` every tracked file except `tools/` is vendored, as before.
 - Deletion follows the previous `UPSTREAM.json` only: a file it lists that the new ref lacks is deleted, then its parent folders if they are now empty. With no previous pin nothing is deleted, and files that no pin lists (the consumer's own) are never touched.
 - The run refuses when `--into` is not a git work tree, when `--dir` is absolute or is not strictly inside `--into`, and when `git status --porcelain` shows anything under the target, because git could not restore uncommitted changes there.
+
+`scan/scan.ts` writes the version of `scan/version.ts` in its summary. A project that holds a copy can set `SHIELD_SCAN_VERSION` to report a version of its own.
+
+## Development
+
+```bash
+bun install
+bun test
+bunx tsc --noEmit -p .
+bun tools/build_release.ts <empty folder>
+```
+
+The last command builds the files of a release. `core/tests/load/` holds timing probes that need their own harness; bun test does not pick them up. A few tests measure growth with time (`measureLinear`); on a machine under heavy load they can fail without a code change, so rerun them on a quiet machine before reading a failure as a regression.
+
+## Source layout
+
+- `core/index.ts`: the entry point, with the exports for consumers and no code.
+- `core/patterns.ts`: the pure secret detection and redaction, with the redaction marker.
+- `core/ansi.ts`: redaction of terminal output that holds ANSI escape codes, without moving anything on screen.
+- `core/escape.ts`: the one definition of the terminal codes that `redact` reads through, so a secret cut by such a code or right after one is still hidden: colour codes, erase-line codes (ESC [ digits K), any OSC code (links, titles, clipboard) ended by BEL, ESC backslash or the byte 0x9c, the charset switch ESC ( B with a real ESC byte only, and colour and erase codes written as text (`\u001b`, `\U001B`, `\x1b`, `\033`, `\e`). The written codes and ESC ( B are in releases from v0.4.0. Not among them: cursor moves, erase-display (ESC [ n J), the one-byte CSI, other charset designators, ESC ( B written as text, and OSC and cursor codes written as text (`terminal-code-gaps` in `KNOWN-MISSES.md`).
+- `core/pipeline.ts`: `redactAll`, which owns the order of the passes (secrets, payment cards, email addresses, home paths).
+- `core/cards.ts`: the payment card pass.
+- `core/email.ts`: the email address pass.
+- `core/home.ts`: the rewrite of home directory paths and Claude project slugs.
+- `core/known.ts`: replaces every copy of a value the vault keeps with the vault marker of that value.
+- `core/marker.ts`: the one grammar of the vault marker.
+- `core/rows.ts`: which conversation rows are scanned, and the row stored instead.
+- `core/redact_bridge.ts`: the line-JSON bridge for callers that are not TypeScript.
+- `core/rules/ai.ts`: rules for Anthropic, OpenAI and Hugging Face keys.
+- `core/rules/cloud.ts`: rules for cloud provider keys (AWS, Google, DigitalOcean).
+- `core/rules/code-hosts.ts`: rules for GitHub and GitLab tokens and the GitLab session cookie.
+- `core/rules/dev-services.ts`: rules for npm, PyPI, Docker and SendGrid tokens, XML passwords and .npmrc auth tokens.
+- `core/rules/key-material.ts`: rules for bearer and authorization values, JSON Web Tokens, PEM private keys and SSH public keys.
+- `core/rules/messaging-payments.ts`: rules for Slack tokens and webhooks and Stripe keys.
+- `core/rules/rule.ts`: the type of one redaction rule.
+- `scan/fileset.ts`: the file walk that decides which files are scanned and which are skipped.
+- `scan/jsonl.ts`: the JSON-aware planner for .jsonl and .ndjson files.
+- `scan/redact.ts`: the pure planner that redacts one file, with the alignment, the sweep, the marker text and the restore check.
+- `scan/restore.ts`: puts vaulted values back in place of their markers.
+- `scan/scan.ts`: the scan command line; it writes one JSON line per finding and, with `--redact`, redacts the files.
+- `scan/vault.ts`: the vault, a plain-text SQLite file of the redacted values, with list and delete commands.
+- `scan/version.ts`: the version of this copy of the sources.
+- `scan/worker.ts`: the child process that scans one file at a time and redacts it when the job asks; the driver kills it at the per-file limit.
+- `scan/writeguard.ts`: the checks before a write and the atomic write itself.
 
 ## Licence
 

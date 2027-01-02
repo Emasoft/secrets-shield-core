@@ -1,17 +1,17 @@
 // The one entry point that owns the order of the core passes (TRDD-L1I0FP5T increment 5): secrets, payment cards, email addresses, home paths.
-// WHY it exists: the order used to live in the callers (the janitor bridge ran redact then redactHome; the report sanitizer ran redact then redactCards, its Python rules ending in email, then the home op). A third caller, the scan skill (TRDD-BAQB9SYO), would have been a third copy. A caller calls redactAll and carries no pass order of its own.
+// WHY it exists: the order used to live in the callers (the bridge of a consumer ran redact then redactHome; an earlier report tool ran redact then redactCards, its Python rules ending in email, then the home op). A third caller, the file scan (TRDD-BAQB9SYO), would have been a third copy. A caller calls redactAll and carries no pass order of its own.
 // Pure: no env read, no fs, no os.homedir(); the caller passes the home literals it knows. No regex lives here: every rule is in the pass it calls.
 
-import { redactCards } from './cards'
-import { redactEmails } from './email'
-import type { EmailOptions } from './email'
-import { redactHome } from './home'
-import { addHits, redact } from './patterns'
-import type { Hits } from './patterns'
+import { redactCards } from './cards.ts'
+import { redactEmails } from './email.ts'
+import type { EmailOptions } from './email.ts'
+import { redactHome } from './home.ts'
+import { addHits, redact } from './patterns.ts'
+import type { Hits } from './patterns.ts'
 
 // WHY this order, each step fed the previous step's output text:
 //   cards after secrets: a digit run inside a token is already a marker, so the card pass cannot split a token.
-//   email before home: a name inside an email address is hidden by the email pass first, so the home pass no longer sees it (report-sanitizer runs the same relative order of these four core passes: shield and cards, then its Python rules ending in email, then the home op).
+//   email before home: a name inside an email address is hidden by the email pass first, so the home pass no longer sees it (the report tool runs the same relative order of these four core passes: shield and cards, then its Python rules ending in email, then the home op).
 export const PASS_ORDER = ['secrets', 'cards', 'email', 'home'] as const
 export type Pass = (typeof PASS_ORDER)[number]
 // WHY the pass set is a parameter: the home pass is about half the CPU (TRDD-BAQB9SYO increment 0), so a caller that does not need it can leave it out. The default is every pass.
@@ -21,7 +21,7 @@ export function isPass(value: unknown): value is Pass {
   return PASS_ORDER.some((pass) => pass === value)
 }
 
-// WHY the options are one record keyed by pass and passed only to the runner that reads them: the report sanitizer must turn the email clone-address rule off (TRDD-L1I0FP5T), and the other passes have no setting; an absent entry means that pass default, so every existing caller is unchanged.
+// WHY the options are one record keyed by pass and passed only to the runner that reads them: the report tool must turn the email clone-address rule off (TRDD-L1I0FP5T), and the other passes have no setting; an absent entry means that pass default, so every existing caller is unchanged.
 export type PassOptions = { email?: EmailOptions }
 
 const RUNNERS: Record<Pass, (text: string, homes: readonly string[], options: PassOptions) => { text: string; hits: Hits }> = {

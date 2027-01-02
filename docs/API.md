@@ -1,55 +1,58 @@
 # secrets-shield-core: API reference
 
-This is the reference for the exports a consumer may import. Signatures are copied from the source at the version in `package.json`. The compatibility rule that governs them is in the README, section "Public API and compatibility".
+This is the reference for the exports a consumer may import. Signatures are copied from the source at the version in `package.json`: this is the 0.4 line (`package.json` 0.4.4, `VERSION` in `scan/version.ts` 0.4.4; the exports are those of 0.4.0). The compatibility rule that governs them is in the README, section "Compatibility". `import ... from "secrets-shield-core"` gives the names that the README lists; each module can also be imported by its path, such as `secrets-shield-core/core/patterns.ts`.
 
 Conventions that hold for every function below:
 
-- **Pure.** No function reads the environment, the file system or the clock, and none prints. The only exceptions are the `scan/` files, which are a command-line tool and have no library API.
+- **Pure.** No function reads the environment, the file system or the clock, and none prints. The exceptions are `core/redact_bridge.ts`, a script that reads stdin and writes stdout, and the `scan/` files, which are a command-line tool and have no library API.
 - **`hits`** is a `Record<string, number>`: the kind of each thing hidden and how many were hidden. `countOf(hits)` is the total. An empty `hits` means the text came back unchanged.
 - **Markers.** The secret rules in `core/patterns.ts` write `[JANITOR-REDACTED:<kind>]` (`mark(kind)`). The vault of `scan/` writes `[REDACTED-BY-SECRET-SHIELD. Type: <kind>. ID: <uuid>]` (`shieldMarker`). Both are plain text; neither contains the secret.
 - **Idempotent.** Running a function on its own output hides nothing more and counts nothing, except where an entry below says otherwise.
-- **Linear time.** Every pass is written to run in time linear in the text. A consumer that vendors this core is subject to the CPV `REGEX_DOS` rule, so a rule never holds a quantified group that holds a quantifier.
+- **Linear time.** Every pass is written to run in time linear in the text. Some consumers run a code scanner with a `REGEX_DOS` rule on their copy of this core, so the rules are written to avoid a repeated group that holds a quantifier (an optional group is not a repeated one).
 - **What is not hidden** is listed in `KNOWN-MISSES.md`, each entry pinned by a test. A value the shield leaves visible is a documented limit, not an undefined behaviour.
 
 ## core/patterns.ts: secrets
 
 | Export | Signature | What it does |
 |---|---|---|
-| `redact` | `(text: string) => { text: string; hits: Hits }` | Hides every secret the rules find in `text`: tokens by vendor shape, `name=value` and `name: value` assignments (at the start of a line and in the middle of one), connection-string keys, URL passwords, private keys, bearer values. The one function every other helper builds on. |
+| `redact` | `(text: string) => { text: string; hits: Hits }` | Hides every secret the rules find in `text`: tokens by vendor shape, `name=value` and `name: value` assignments (at the start of a line and in the middle of one), connection-string keys, URL passwords, private keys, bearer values, also when a colour, erase or link code cuts the secret or comes right before it. `redactText`, `redactJsonLine`, `redactDeep` and `redactBlocks` apply the same rules. |
 | `redactText` | `(text: string) => { text: string; hits: Hits }` | `redact`, then the strings of each line that is a JSON object or array, read as JSON. Use it for text that may hold JSON lines. |
 | `redactJsonLine` | `(line: string) => { text: string; hits: Hits }` | For one JSONL line: finds a secret behind a JSON escape too, and returns a line that still parses when the input parsed. A line that is not JSON goes through `redact`. |
-| `redactDeep` | `(value: unknown) => { value: unknown; hits: Hits }` | Redacts every string inside a plain JSON value (a tool result), keeping its shape. The value itself comes back when nothing was hidden. A value hidden in one string is hidden in every other string of the same value. JSON lines inside a string are read as JSON. |
-| `redactBlocks` | `(content: readonly Block[]) => { content: Block[]; hits: Hits }` | Redacts the text of conversation content blocks (`{ type: string, ... }`): `text` blocks and the `content` of each `tool_result`. Every other block is passed as it is. A value hidden in one block is hidden in every other block of the row. |
+| `redactDeep` | `(value: unknown) => { value: unknown; hits: Hits }` | Redacts the strings inside a plain JSON value (a tool result), keeping its shape. Objects and arrays nested deeper than 12 levels are returned unchanged. The value itself comes back when nothing was hidden. A hidden value that is long and secret-shaped is also hidden where it is copied in other strings the walk reaches; a value under 10 characters, a placeholder, a slug and the other shapes under `prop-refused-shapes` in `KNOWN-MISSES.md` are not spread. JSON lines inside a string are read as JSON. |
+| `redactBlocks` | `(content: readonly Block[]) => { content: Block[]; hits: Hits }` | Redacts the text of conversation content blocks (`{ type: string, ... }`): `text` blocks and the `content` of each `tool_result`. Every other block is passed as it is. A hidden value is also hidden where it is copied in other blocks of the row, with the same limit on which values spread as `redactDeep`. |
 | `withhold` | `(content: readonly Block[], note: string) => Block[]` | The same blocks with the text of each `text` block and the content of each `tool_result` replaced by `note`. For output that could not be scanned. |
 | `countOf` | `(hits: Hits) => number` | The sum of the counts. |
 | `addHits` | `(into: Hits, from: Hits) => Hits` | Adds `from` into `into` and returns `into`. |
 | `label` | `(kind: string, n = 1) => string` | A kind name for people, with its count: `1 AWS access key`, `2 GitHub tokens`. An unknown kind is used as its own name. |
-| `isSecretFile` | `(path: string) => boolean` | True when the last part of `path` names a file that usually holds secrets: `.env` and `.env.*` (not `.env.example`, `.env.sample`, `.env.template` and similar), `.envrc`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `*.asc`, `*.gpg`, `id_rsa`, `id_dsa`, `id_ecdsa`, `id_ed25519`, `.netrc`, `.npmrc`, `.pypirc`, `.git-credentials`, `credentials`, `service-account*.json`, `secrets.yaml`, `.htpasswd`, and files in `.ssh`, `.aws`, `.docker` and `.kube` that hold credentials. A path test only; it reads nothing. |
+| `isSecretFile` | `(path: string) => boolean` | True when `path` names a file that usually holds secrets, judged by the file name and, for some, its parent folder. Names: `.env` and `.env.*` (not `.env.example`, `.env.sample`, `.env.template`, `.env.dist`, `.env.defaults`, `.env.schema`), `.envrc`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `*.asc`, `*.gpg`, `id_rsa`, `id_dsa`, `id_ecdsa`, `id_ed25519`, `.netrc`, `netrc`, `_netrc`, `.npmrc`, `.pypirc`, `.git-credentials`, `credentials`, `credentials.json`, `service-account*.json` (also `service_account` and `serviceaccount`), `secret` or `secrets` with `.yml`, `.yaml`, `.json`, `.toml` or `.env`, and `.htpasswd`. By parent folder: any file in `.ssh` except `known_hosts`, `config` and `authorized_keys`; `.aws/credentials`, `.aws/config`, `.docker/config.json` and `.kube/config`. A name ending in `.pub` is never one. It reads nothing. |
 | `mark` | `(kind: string) => string` | The text `[JANITOR-REDACTED:<kind>]`. |
 | `Hits` | `type Hits = Record<string, number>` | The count map every function returns. |
 
 Behaviour a consumer can rely on:
 
-- An assignment is read when the name says secret (`password`, `token`, `api_key`, names ending in `password`, `passwd` or `passphrase`, `SSHPASS`, `REDISCLI_AUTH`, and a bare `session` only with a long key-shaped value) and the value looks like a secret. Placeholders (`changeme`, `<your-token>`), file paths, calls (`token=fetchToken(x)`), bare identifiers without a digit, and values that already hold a marker are left.
+- An assignment is read when the name says secret (`password`, `token`, `api_key`, names ending in `password`, `passwd` or `passphrase`, `SSHPASS`, `REDISCLI_AUTH`, and a bare `session` only with a long key-shaped value) and the value looks like a secret. At the start of a line, these values are left: placeholders (`changeme`, `<your-token>`), values that are only `[JANITOR-REDACTED:...]` markers, values starting with `=`, and numbers of up to 7 digits. A quoted value is otherwise hidden when it has 3 or more characters and no space. An unquoted value is hidden only when it has no space and none of `( ) [ ] { } ; ,`, is not identifiers joined by dots (`self.token`), and has 16 or more characters, or 6 or more with a digit. So a long identifier or a path with a digit can be hidden. A storage or account key name that holds no other secret word hides only a value of 40 or more base64 characters that mixes upper case, lower case and digits.
 - A pair is also read in the middle of a line (`cd app; DB_PASSWORD=<v> npm start`, `--password=<v>`, `--password <v>`), with the exceptions listed under `inline-code-shape` in `KNOWN-MISSES.md`.
-- A backtick string made only of `${...}` runtime parts and separators (a lock id built from a pid, a time and a random number) is not a secret and is left. A literal beside a part, or a quote inside a part, keeps it hidden.
-- In a dict or object literal, a quoted key followed by a bare `CONSTANT_NAME` and a comma is a reference to another constant and is left. The same value with no comma, or with a digit or lower-case letter in it, is hidden.
-- A plain marker word under a secret key (`secret: 'SOME-MARKER-WORD'`) is hidden: its shape is the shape of a password. This is a known false positive, pinned by a test.
+- A cookie value is hidden in a `Cookie:` or `Set-Cookie:` header, under a `Cookie` key, and in the `-b` / `--cookie` argument of `curl`, when the cookie name is secret or is `session`, `sessionid`, `sessid`, `phpsessid` or `jsessionid`. The cookie pass leaves pagination tokens, placeholders and values under 3 characters, but an older assignment rule still hides a value that looks like a secret (one with a digit, for example) under names such as `page_token`, `next_token`, `prev_token`, `nextPageToken` and `continuation_token`. The cookie forms left visible are listed in `KNOWN-MISSES.md`.
+- In the middle of a line any backticked value holding `${` is left (`inline-code-shape` in `KNOWN-MISSES.md`).
+- A secret cut by a terminal code that `TERMINAL_CODE` in `core/escape.ts` matches, or right after one, is hidden: a second pass reads the output with those codes removed and puts each new marker on the raw text, with the same hit count as without the code. `TERMINAL_CODE` matches colour codes (ESC [, digits, semicolons or colons, then m), erase-line codes (ESC [, digits only, then K), any OSC code (links, window titles, clipboard) on one line ended by BEL, ESC backslash or the byte 0x9c, the charset switch ESC ( B with a real ESC byte only, and colour and erase codes written as text (`\u001b`, `\U001B`, `\x1b`, `\033`, `\e`; the u and the hex letter b in either case). The written codes and ESC ( B are matched in releases from v0.4.0. It does not match cursor moves, erase-display (ESC [ n J), the one-byte CSI, other charset designators, ESC ( B written as text, or OSC and cursor codes written as text, so such a code still cuts a secret (`terminal-code-gaps` in `KNOWN-MISSES.md`). A code inside a stretch it hides is moved to just after the marker; a code inside a stretch the first pass already hid (a URL password) is dropped with it. Text without such a code comes back as before, and when the pieces do not line up the first-pass output is returned. `redactJsonLine`, `redactDeep` and `redactText` run the same pass on each decoded string, where a backslash-u escape is a real ESC.
+- A value that is only the bracketed word `[REDACTED]`, in any case, is a placeholder and is left, also as a JSON or escaped-JSON value (secrets-shield-core#12). A value that holds more than that word is hidden.
+- Under the quoted key `credentials.json`, an unquoted all-uppercase value of at most 24 characters with an underscore, followed by a comma, is read as the name of another constant and left (`"credentials.json": EMPTY_JSON_OBJECT,`, secrets-shield-core#14). `redact` takes no file name, so the rule reads the line shape only. A quoted value, no comma, another key, lower case, a digit or more than 24 characters is not exempt. The values of secrets-shield-core#3, #11 and #15 stay hidden.
+- A quoted value such as `secret: 'PRIVATE-README-SENTINEL'` is hidden although it is a readme marker and no secret: its shape is the shape of a password. This is a known false positive, pinned by a test.
 
 ## core/ansi.ts: terminal output
 
 | Export | Signature | What it does |
 |---|---|---|
-| `redactAnsi` | `(text: string) => { text: string; hits: Hits }` | For terminal output with ANSI escape codes that will be printed again. Finds what `redact` finds, also when colour codes cut the secret, and replaces only the displayed characters of each secret with `*` (a wide character with `**`, a combining mark is dropped). Every escape sequence comes back byte for byte, so links, styles and cursor moves are kept. |
+| `redactAnsi` | `(text: string) => { text: string; hits: Hits }` | For terminal output with ANSI escape codes that will be printed again. Use it for raw terminal text: `redact` and the functions built on it (`redactText`, `redactDeep`, `redactBlocks`, `redactJsonLine`, `redactAll`, bridge op `jsonl`) also hide a secret cut by or right after a code that `TERMINAL_CODE` matches (listed under core/patterns.ts above; pinned by tests for `redact`, `redactText`, `redactJsonLine` and op `jsonl`), but they write a marker in its place and move the codes that were inside it to just after the marker. In serialized JSON, where the escape is written as text, `redactAnsi` does not help. Finds what `redact` finds, also when colour codes cut the secret, apart from the cases listed for it in `KNOWN-MISSES.md`, and replaces only the displayed characters of each secret with `*` (a wide character with `**`, a combining mark is dropped). Every escape sequence comes back byte for byte, so links, styles and cursor moves are kept. If a secret is found and its place cannot be worked out, every visible character except line breaks, tabs and box-drawing and block-element characters (U+2500 to U+259F) is masked and `hits` holds `ansi-unlocated`; on one fallback path, letters and symbols drawn by the DEC drawing set also stay. |
 | `hiddenRanges` | `(before: string, after: string) => Array<[number, number]> \| undefined` | The ranges of `before` that `after` replaced with markers. A helper of `redactAnsi`; `undefined` when the two cannot be aligned. |
 
-Limits, all pinned by tests and listed in `KNOWN-MISSES.md`: give it the whole output, because a secret cut between two calls is not found; a secret inside a link address, a window title or a clipboard sequence is not hidden, because the text must be printed again unchanged; a secret drawn in two pieces by a cursor move is not found; a value of at most three different line-drawing letters inside a finished drawing is read as a line. It reads the text two ways, four when it holds line-drawing output, so on such input it costs several times `redact` (measured 1 to 3 times on coloured text, 4 to 12 times on rows of line drawing).
+Limits, all pinned by tests and listed in `KNOWN-MISSES.md`: give it the whole output, because a secret cut between two calls is not found; a secret inside a link address, a window title or a clipboard sequence is not hidden, because the text must be printed again unchanged; a secret drawn in two pieces by a cursor move is not found; a value of at most three different line-drawing letters inside a finished drawing is read as a line. It reads the text two ways, four when it holds line-drawing output, and once more when an escape may have taken the first letters of a value (that fifth reading in releases from v0.4.0), so on such input it costs several times `redact` (measured 1 to 3 times on coloured text, 4 to 12 times on rows of line drawing, before the fifth reading was added).
 
 ## core/pipeline.ts: all passes in order
 
 | Export | Signature | What it does |
 |---|---|---|
-| `redactAll` | `(text: string, homes: readonly string[], passes: ReadonlySet<Pass> = ALL_PASSES, options: PassOptions = {}) => { text: string; hits: Hits }` | Runs the passes in the fixed order `secrets`, `cards`, `email`, `home` and merges the hits. `homes` are the home-directory literals the caller knows. |
+| `redactAll` | `(text: string, homes: readonly string[], passes: ReadonlySet<Pass> = ALL_PASSES, options: PassOptions = {}) => { text: string; hits: Hits }` | Runs the passes in the fixed order `secrets`, `cards`, `email`, `home` and merges the hits. `homes` are the home-directory literals the caller knows. Throws an `Error` (fixed text, never the value) when `passes` is empty or holds a value that is not a pass; it never skips one. |
 | `PASS_ORDER` | `readonly ['secrets', 'cards', 'email', 'home']` | The fixed order. |
 | `ALL_PASSES` | `ReadonlySet<Pass>` | All four passes. |
 | `isPass` | `(value: unknown) => value is Pass` | A type guard for a pass name. |
@@ -67,7 +70,7 @@ Limits, all pinned by tests and listed in `KNOWN-MISSES.md`: give it the whole o
 
 | Export | Signature | What it does |
 |---|---|---|
-| `redactEmails` | `(text: string, options?: EmailOptions) => { text: string; hits: Hits }` | Hides email addresses, span for span as the report sanitizer did. Addresses at the GitHub no-reply domain, example.com and example.org, and `noreply` at the Anthropic domain stay visible. By default a git clone address over SSH also stays visible; pass `{ cloneAddresses: 'hidden' }` to hide it. |
+| `redactEmails` | `(text: string, options?: EmailOptions) => { text: string; hits: Hits }` | Hides email addresses. Addresses at the GitHub no-reply domain, example.com and example.org, and `noreply` at the Anthropic domain stay visible. By default a git clone address over SSH also stays visible, which an earlier report tool does not do; pass `{ cloneAddresses: 'hidden' }` to hide it. |
 | `findEmails` | `(text: string, options?: EmailOptions) => EmailSpan[]` | The spans `redactEmails` would hide. |
 | `EmailOptions`, `EmailSpan`, `DEFAULT_EMAIL_OPTIONS` | `{ cloneAddresses: 'visible' \| 'hidden' }`, `{ start; end }`, `{ cloneAddresses: 'visible' }` | |
 
@@ -84,9 +87,9 @@ For a set of values you already hold (a vault), hides every copy of each, whethe
 
 | Export | Signature | What it does |
 |---|---|---|
-| `buildKnownIndex` | `(secrets: readonly KnownSecret[]) => { index: KnownIndex; skipped: number }` | Builds the matcher. A value shorter than `MIN_KNOWN_LENGTH` (8) is skipped and counted in `skipped`. Throws `KnownIndexError` (fixed text, never the value) on a row whose uuid or kind could not be written in a marker. When two rows hold the same value, the first names the marker. |
+| `buildKnownIndex` | `(secrets: readonly KnownSecret[]) => { index: KnownIndex; skipped: number }` | Builds the matcher. A value shorter than `MIN_KNOWN_LENGTH` (8) is skipped and counted in `skipped`. Throws `KnownIndexError` (fixed text, never the value) on a row whose uuid or kind could not be written in a marker, or whose value is not a string. When two rows hold the same value, the first names the marker. |
 | `redactKnown` | `(text: string, index: KnownIndex) => { text: string; hits: Hits }` | Replaces each copy with the vault marker of its row. Markers already in the text are copied and never searched. |
-| `redactKnownDeep` | `(value: unknown, index: KnownIndex) => { value: unknown; hits: Hits }` | The same over an object or array. |
+| `redactKnownDeep` | `(value: unknown, index: KnownIndex) => { value: unknown; hits: Hits }` | The same over an object or array, except that an object or array nested more than 12 levels deep is returned unchanged. |
 | `KnownSecret`, `KnownIndex`, `KnownIndexError`, `MIN_KNOWN_LENGTH` | `{ readonly uuid; readonly kind; readonly value }`, opaque, `Error` subclass, `8` | |
 
 The index holds plaintext values in memory. Whoever builds it keeps them out of every output.
@@ -96,27 +99,266 @@ The index holds plaintext values in memory. Whoever builds it keeps them out of 
 | Export | What it is |
 |---|---|
 | `UUID_V4`, `SHIELD_MARKER`, `shieldMarker(kind, uuid)` | The vault marker: the regex source of a v4 uuid, the regex source that reads a marker, and the function that writes one. |
-| `isScanned(door, scanPrompts)`, `shieldRow(row, scanPrompts)`, `withheldRow(row, scanPrompts)`, `WITHHELD` | Which conversation rows are scanned (tool results, attachments, hook context, delivered messages, and prompts when `scanPrompts` is true), the row's redacted content, and the content kept for a row that could not be scanned. These serve the janitor's Claude Code mod. |
+| `isScanned(door, scanPrompts)`, `shieldRow(row, scanPrompts)`, `withheldRow(row, scanPrompts)`, `WITHHELD` | Which conversation rows are scanned (tool results, tool messages, attachments, hook context, delivered messages, and prompts when `scanPrompts` is true), the row's redacted content, and the content kept for a row that could not be scanned. These serve a live filter of a consumer. |
 
 ## core/redact_bridge.ts: line-JSON bridge
 
-Not a module: a script that reads one JSON request per stdin line and writes one JSON response per stdout line, in the same order. It lets a caller without TypeScript (the janitor's Python lanes) use the one rule set. The release carries a build for plain node, `redact_bridge.mjs`, with a `.sha256` file; the protocol is the same and a test compares the two byte for byte.
+Not a module: a script that reads one JSON request per stdin line and writes one JSON response per stdout line, in the same order. It lets a caller without TypeScript (for example the Python code of a consumer) use the one rule set. The release carries a build for plain node, `redact_bridge.mjs`, with a `.sha256` file; the protocol is the same and a test compares the two byte for byte.
 
 | Request | Calls |
 |---|---|
 | `{"t": text}` | `redact` |
 | `{"op": "home", "t": text, "homes": [...]}` | `redactHome` |
 | `{"op": "both", "t": text, "homes": [...]}` | `redactText`, then `redactHome` |
-| `{"op": "jsonl", "t": text, "homes": [...]}` | `redactJsonLine`, then `redactHome` on each decoded string |
+| `{"op": "jsonl", "t": text, "homes": [...], "passes": [...]}` | `redactJsonLine` always, then on each decoded string `redactHome` when `passes` is absent; with `passes` (a non-empty array as for `all`) `redactAll` runs only the named passes among `cards`, `email`, `home`, so `home` is applied only when named and `secrets` in it adds nothing |
 | `{"op": "all", "t": text, "homes": [...], "passes": [...]}` | `redactAll`; `passes` is optional, a non-empty array of `secrets`, `cards`, `email`, `home` |
 | `{"op": "ansi", "t": text}` | `redactAnsi` |
 
-Response: `{"t": <text>, "h": {<kind>: <count>}}`. Any failure is one line `{"error": "<fixed text>"}` and exit code 2, and nothing else is written. A caller must fail closed on an error line: a skipped redaction sends secrets out.
+Response: `{"t": <text>, "h": {<kind>: <count>}}`. A request the bridge rejects, or a redaction that throws, gives one line `{"error": "<fixed text>"}` and exit code 2. A failure while reading stdin or writing the response writes no error line. A caller must fail closed on an error line, on any non-zero exit and on a request that got no response line: a skipped redaction sends secrets out.
+
+`homes`, an array of strings, is required for `home`, `both`, `jsonl` and `all`; a request with no `op`, and `ansi`, do not need it. Only `all` and `jsonl` read `passes`; the other operations ignore it. Any other `op`, `null` included, is an error. With `jsonl`, a text that is not JSON gets the passes after `redactJsonLine` on the whole string (`redactHome` runs only when `passes` is absent or names `home`). For `both`, `jsonl` and `all` the counts of the passes are merged. With `passes` on a JSON line, `cards` and `email` read string values only: a card number written as a JSON number stays visible.
+
+Do not give `all`, `redactAll`, `redact`, `redactAnsi`, op `ansi` or a request with no `op` serialized JSON: they read the text as given, so a line break inside a JSON string is the two characters backslash and n. A provider token or an AWS secret assignment right after a written backslash-n, r or t, or a percent escape, is hidden. Other secrets there can stay visible, for example a bearer value with no digit. Use `jsonl` or `redactJsonLine` for one JSON line. A line with text before the JSON (a grep or numbered Read line) can still miss.
 
 ## scan/: the file scanner
 
-`scan/scan.ts` is a command-line tool: it scans a tree and can redact it in place, with a vault and a restore step. It has no documented library API; the other `scan/` files are its internals and may change in any release.
+`scan/scan.ts` is a command-line tool: it scans a folder and can redact it in place, with a vault and a restore step. It has no documented library API; the other `scan/` files are its internals and may change in any release. The three commands below run with `bun` from a copy of the sources.
+
+### scan/scan.ts
+
+`bun scan/scan.ts [options] [root]`. The root defaults to the current folder. It needs `git` on the PATH.
+
+| Option | Meaning |
+|---|---|
+| `--all` | Also scan gitignored files, hidden ones included, and each repository `.git/config`. Hidden files that git does not ignore are scanned without it |
+| `--passes LIST` | Comma list of `secrets`, `cards`, `email`, `home`. Default `secrets,cards` |
+| `--jobs N` | Workers. Default: CPU count minus one, between 1 and 8 |
+| `--out PATH` | Findings file. Default `~/.secrets_shield/scans/<root name>-<time>.jsonl`. A path inside a git work tree is refused |
+| `--max-file-mb N` | Larger files are skipped, except as `--max-large-mb` says. Default 64 |
+| `--redact` | Rewrite the files: in a file that is written, each secret found is replaced by a marker and its value is stored in the vault, except what is still found after the last round, which is left in place and reported as residual. A file that is skipped is left as it is |
+| `--max-large-mb N` | With `--redact`, a text file over `--max-file-mb` and up to N MB is redacted on its own. Default 1024; with `--redact` it must be at least `--max-file-mb` |
+| `--min-age-minutes N` | With `--redact`, a file modified within the last N minutes is not written. Default 10 |
+| `--file-timeout-base S` | Time limit per file, fixed part, in seconds. Default 30 |
+| `--file-timeout-per-mb S` | Time limit per file, added per MB. Default 5 |
+
+`stdout` holds the summary line and the path of the findings file. Records hold paths, kinds and line numbers, never a value. Exit codes: 0 complete with nothing found (with `--redact`: nothing but home paths left unredacted); 1 complete with findings (with `--redact`: a finding other than a home path was left unredacted, or a residual hit); 3 incomplete; 2 usage or fatal error.
+
+`--redact` changes files only. Secrets already committed stay in git history. Home paths rewritten to `~` are not stored and cannot be restored.
+
+### The vault
+
+By default every redacted value is kept in plain text in `~/.secrets_shield/vault.db`, a SQLite file that is not encrypted: anyone who can read the files of that account can read every value. `~` is the home folder of the account read from the system account database by uid (dscl on macOS, getent on Linux), never `HOME`; on any other platform that lookup throws a `VaultError`, so the default vault cannot be opened there. `SECRETS_SHIELD_VAULT_DIR` is a test-only override, not a way to move the vault: it is honoured only for an absolute path whose real path (symlinks and `..` resolved) lies strictly inside the real path of `os.tmpdir()`, and any other value is fatal.
+
+- `bun scan/vault.ts list` prints one TAB-separated row per value, without the value: uuid, type, origin, first seen, last seen, count.
+- `bun scan/vault.ts delete <uuid>` removes one row. Exit 0 deleted, 1 not found, 2 error.
+
+### scan/restore.ts
+
+`bun scan/restore.ts [--any-origin] [--max-large-mb N] <file|root>` puts the vaulted values back in place of their markers. It is for a person at a terminal: agents never run it, and with the default vault it refuses when stdin is not a terminal. That check stops accidental and unattended runs only; it is not a security boundary.
+
+- `--any-origin`: also restore a marker found outside the file it was made in, as after a project was moved or copied. By default such a marker is left.
+- `--max-large-mb N`: a text file over N MB is not read. Default 1024.
+
+Exit codes: 3 incomplete; otherwise 1 when a marker was left or a file with markers was skipped; otherwise 0; 2 usage, guard, missing or broken vault, or fatal error.
+
+### Environment
+
+`SHIELD_SCAN_VERSION` overrides the version written in the summary. Without it the version comes from `scan/version.ts`. A set value must be non-empty, at most 64 characters, without whitespace or control characters. The summary holds the version as `version` and, with the same value, under the older name `plugin_version`.
+
+## tools/vendor_into.py: vendoring
+
+Copies the files of one tag or commit of this repo into a consumer and writes `UPSTREAM.json`. `README.md` states when it refuses to run and what it deletes.
+
+| Option | Meaning |
+|---|---|
+| `--into` | Required. The consumer root, an existing git work tree. |
+| `--dir` | Required. The folder inside `--into` that receives the files. |
+| `--ref` | Required. The tag or commit of this repo to vendor. |
+| `--only` | Optional, repeatable. Vendors only the named file or folder; without it every tracked file except `tools/` is vendored. |
 
 ## Versioning
 
-The version in `package.json` follows semver for the exports listed in this file: a removal, rename or signature change needs a major version; a new export a minor one. A change to what an existing call hides or leaves visible is a minor version at least and is named in the release notes with the lines it changes, because a consumer test that pins exact output breaks on it. The `pattern.source` of a rule is not a contract.
+The version in `package.json` follows semver for the exports listed in this file outside "Other exports": a removal, rename or signature change needs a major version; a new export a minor one. A change to what an existing call hides or leaves visible is a minor version at least and is named in the release notes with the lines it changes, because a consumer test that pins exact output breaks on it. The `pattern.source` of a rule is not a contract.
+
+## Other exports
+
+These names are exported by the source files but are not described elsewhere in this document. None of them is among the consumer exports that the README lists under "Public API", and the versioning rule above does not cover this section.
+
+### core/patterns.ts
+
+- `applyRule`: Applies one rule to a text, replacing each match with its kind marker and counting it in hits, except that a match whose captured secret is empty or already a marker is left unchanged and not counted; with a capture group only the captured secret inside the match is replaced, and when found is given the secrets worth searching for are recorded in it.
+- `isDottedName`: Tests whether a value is a dotted name: letters, digits, hyphens and dots, with at least one dot, no doubled dot and no dot at either end.
+- `isLowercaseSlug`: Tests whether a value is a lowercase slug: lowercase letters with at least one separator (dot, slash, underscore or hyphen), no doubled separator and no separator at either end.
+- `TOKEN_ORDER`: The token rules reduced to a list of kind, pattern source and flags triples, in rule order.
+- `mapJsonLineStrings`: Applies a function to the decoded strings of one JSON line and returns the rewritten line; a string that is itself a JSON document is walked (to 3 levels) rather than passed whole.
+- `mapStrings`: Walks a JSON-like value and returns a copy in which each string it reaches is replaced by the function result, with its key passed along. Objects and arrays nested more than 12 levels deep are returned unchanged, with the strings in them.
+- `propagates`: Decides whether a value found by a rule is a real secret to search for elsewhere in the text, returning false for markers, placeholders, short values, paths, emails, plain identifiers and similar non-secrets.
+- `stringSpans`: Returns the start and end index of every string token in a JSON document, skipping escaped quotes, and throws when a string has no closing quote.
+- `URL_PASSWORD_BOUND`: The limit of 4096 on the markers in a URL user part and the colons in its password span. Above it the password is still hidden, but a port is not told apart from a password and the password is not propagated.
+- `JSON_ESCAPE_BOUND`: 49152. A secret-named plain JSON value with more escape pairs than this is hidden whole, without the usual checks. A value over the bound inside escaped (nested) JSON is not read and can stay visible (a known miss).
+- `JSON_ESCAPED`: A regular expression that finds a key and value pair written inside a JSON string, with backslash-escaped quotes, so that the value in it can be hidden.
+- `MARK_BODY`: The regular expression source of the JANITOR-REDACTED marker form, without a capture group, used to build the marker patterns.
+
+### core/escape.ts
+
+- `TERMINAL_CODE`: `RegExp` (global). The terminal codes that `redact` reads through; what it matches and what it does not is in the section "core/patterns.ts: secrets" above, under "Behaviour a consumer can rely on".
+- `stripTerminalCodes`: `(text: string) => { clean: string; at: number[] }`. Removes every `TERMINAL_CODE` match; `at[i]` is the index in `text` of the character `clean[i]`.
+- `hasTerminalCode`: `(text: string) => boolean`. Tests whether `text` holds a `TERMINAL_CODE` match; a text with neither an ESC byte nor a backslash is answered without running the pattern.
+
+### core/rules/ai.ts
+
+- `anthropicKey`: A rule that finds Anthropic API keys and captures the key value.
+- `openaiProjectKey`: A rule that finds OpenAI project, service account and admin keys.
+- `openaiLegacyKey`: A rule that finds the legacy OpenAI key form, which holds a fixed internal segment.
+- `openaiKey48`: A rule that finds the generic sk- style OpenAI key, with 20 or more characters after the prefix.
+- `huggingfaceToken`: A rule that finds Hugging Face access tokens with the hf_ prefix.
+
+### core/rules/cloud.ts
+
+- `awsAccessKey`: A rule that finds AWS access key IDs with the AKIA or ASIA prefix.
+- `awsSecretKeyAssignment`: A rule that finds an AWS secret access key written as a name and value assignment.
+- `awsSecretKeyJson`: A rule that finds an AWS SecretAccessKey field in JSON.
+- `awsSessionToken`: A rule that finds an AWS SessionToken field in JSON.
+- `googleApiKey`: A rule that finds Google API keys with the AIza prefix.
+- `googleOAuthClientSecret`: A rule that finds Google OAuth client secrets with the GOCSPX- prefix.
+- `googleOAuthAccessToken`: A rule that finds Google OAuth access tokens with the ya29. prefix.
+- `googleOAuthRefreshToken`: A rule that finds Google OAuth refresh tokens with the 1//0 prefix.
+- `digitaloceanPat`: A rule that finds DigitalOcean personal access tokens with the dop_v1_ prefix.
+- `digitaloceanOAuthToken`: A rule that finds DigitalOcean OAuth tokens with the doo_v1_ prefix.
+- `digitaloceanRefreshToken`: A rule that finds DigitalOcean refresh tokens with the dor_v1_ prefix.
+
+### core/rules/code-hosts.ts
+
+- `githubTokenClassic`: A rule that finds classic GitHub tokens, a gh prefix followed by p, o, u, s or r and an underscore.
+- `githubTokenFineGrained`: A rule that finds fine-grained GitHub personal access tokens with the github_pat_ prefix.
+- `gitlabPat`: A rule that finds GitLab personal access tokens with the glpat- prefix.
+- `gitlabOAuthAppSecretRule`: A rule that finds GitLab OAuth application secrets with the gloas- prefix.
+- `gitlabDeployToken`: A rule that finds GitLab deploy tokens with the gldt- prefix.
+- `gitlabRunnerToken`: A rule that finds GitLab runner tokens with the glrt- or glrtr- prefix.
+- `gitlabRunnerRegistrationToken`: A rule that finds GitLab runner registration tokens by their fixed prefix.
+- `gitlabCicdJobToken`: A rule that finds GitLab CI/CD job tokens with the glcbt- prefix.
+- `gitlabTriggerToken`: A rule that finds GitLab pipeline trigger tokens with the glptt- prefix.
+- `gitlabFeedToken`: A rule that finds GitLab feed tokens with the glft- prefix.
+- `gitlabIncomingMailToken`: A rule that finds GitLab incoming mail tokens with the glimt- prefix.
+- `gitlabAgentToken`: A rule that finds GitLab agent tokens with the glagent- prefix.
+- `gitlabWorkspaceTokenRule`: A rule that finds GitLab workspace tokens with the glwt- prefix.
+- `gitlabScimToken`: A rule that finds GitLab SCIM tokens with the glsoat- prefix.
+- `gitlabFeatureFlagClientToken`: A rule that finds GitLab feature flag client tokens with the glffct- prefix.
+- `gitlabSessionCookie`: A rule that finds a GitLab session cookie named _gitlab_session and captures its value.
+- `gitlabSessionCookieValueFirst`: A rule that finds a GitLab session cookie whose value is written before its name in a JSON object.
+
+### core/rules/dev-services.ts
+
+- `xmlPassword`: A rule that finds a password or passphrase written as an XML element and captures the value.
+- `pypiToken`: A rule that finds PyPI upload tokens with the pypi-AgE prefix.
+- `npmToken`: A rule that finds npm access tokens with the npm_ prefix.
+- `npmrcAuthToken`: A rule that finds an _authToken value in an .npmrc line and captures the value.
+- `dockerPat`: A rule that finds Docker personal access tokens and OAT tokens with the dckr_pat_ or dckr_oat_ prefix.
+- `sendgridKey`: A rule that finds SendGrid API keys with the SG. prefix.
+
+### core/rules/key-material.ts
+
+- `bearerBare`: A rule that finds a bare Bearer value that holds a digit and is at least 8 characters long.
+- `jwtWide`: A rule that finds JSON Web Tokens with three dot-separated parts, each at least 8 characters long, the first starting with eyJ.
+- `bearerToken`: A rule that finds an Authorization or Proxy-Authorization value with a Bearer, Basic or token scheme and captures the credential.
+- `sshPublicKey`: A rule that finds an SSH public key by its key type and captures the base64 key data.
+- `jwt`: A rule that finds JSON Web Tokens whose first two parts start with eyJ and are at least 10 characters long.
+- `privateKey`: A rule that finds a PEM private key block from its BEGIN line to its matching END line, or to the end of the text.
+
+### core/rules/messaging-payments.ts
+
+- `slackToken`: A rule that finds Slack tokens with the xox prefix.
+- `slackAppToken`: A rule that finds Slack app-level tokens with the xapp- prefix.
+- `slackConfigAccessToken`: A rule that finds Slack app configuration access tokens.
+- `slackConfigRefreshToken`: A rule that finds Slack app configuration refresh tokens with the xoxe- prefix.
+- `stripeWebhookSecret`: A rule that finds Stripe webhook signing secrets with the whsec_ prefix.
+- `stripeApiKey`: A rule that finds Stripe secret and restricted keys in live and test mode.
+- `slackWebhook`: A rule that finds Slack incoming webhook URLs and captures the URL.
+
+### core/rules/rule.ts
+
+- `Rule`: The type of one redaction rule: a kind name, a pattern and the number of the capture group that holds the secret.
+
+### scan/fileset.ts
+
+- `SkipRecord`: The interface of one skipped file, with its path and skip reason.
+- `SetStats`: The interface of the counters of one file walk, including repositories, gitignored entries, skip counts and skip records.
+- `FileItem`: The interface of one file the walk yields, with its relative and absolute path, its size and its lane.
+- `SetOptions`: The interface of the options of one file walk: the root, the all flag, the byte limits and the excluded paths.
+- `SKIP_REASONS`: The reasons the scan records for a file or folder it did not scan, such as binary, symlink, timeout or crash. It does not hold the large-file skip `not-scanned-too-large`, and a file with findings left unwritten uses `WRITE_SKIP_REASONS`.
+- `SkipReason`: The type of one skip reason, an element of SKIP_REASONS.
+- `RECORDED_REASONS`: The set of skip reasons that are kept as skip records.
+- `BINARY_PROBE_BYTES`: The number of bytes, 8192, read from the start of a file to tell whether it is binary.
+- `newStats`: Returns a new counter set with every count at zero.
+- `relOf`: Returns the path of a file relative to the scan root, with forward slashes, or a dot for the root itself.
+- `noteSkip`: Counts one skipped file, folder or repository under its reason and adds a skip record when the reason is a recorded one.
+- `findGitTop`: Walks up from a folder to the nearest folder that holds a git entry and returns it with whether it is readable, or null when none exists.
+- `walkFiles`: Async generator that yields each file to scan under the root; unless `all` is set it applies git ignore rules inside repositories, except that a root for which an enclosing repository lists nothing is walked without that repository's rules.
+
+### scan/jsonl.ts
+
+- `JsonlStats`: The interface of the counts of one JSONL plan: lines, blank lines, JSON and non-JSON lines, stretches and causes.
+- `brokenLines`: Counts the lines that parsed before a rewrite and no longer parse after it, or returns -1 when the two texts have a different number of lines.
+- `isJsonlPath`: Tests whether a path ends in .jsonl or .ndjson, in any case.
+- `jsonlHits`: Counts the hits of a JSONL text, line by line for JSON lines and as plain text for each run of other lines.
+- `newNonce`: Makes the random per-run marker kind, ss followed by six base36 characters, that the text does not already contain.
+- `parses`: Tests whether a text parses as JSON.
+- `planJsonl`: Plans the redaction of a whole JSONL text without writing anything and returns the hits, the per-line hits, the plan or null, and the stats.
+- `skipReasonOf`: Maps the cause counts of a failed plan to a skip reason: json-broken when redactJsonLine threw on a line, else align-error.
+- `JsonlCause`: The type of one reason a line cannot be planned, an element of JSONL_CAUSES.
+- `JSONL_CAUSES`: The list of the nine causes a line can fail planning with.
+- `LineHit`: The type of one located hit: a kind, a 1-based line number and a count.
+- `JSON_UNREDACTABLE`: The hit kind counted for a JSON line that could not be hidden without breaking its JSON.
+
+### scan/redact.ts
+
+- `Plan`: The interface of a redaction plan: the ordered parts of the text and the stretches of values it replaces.
+- `Stretch`: The interface of one value that a plan replaces, with the value and its kind.
+- `Piece`: The type of one alignment piece: kept text, or a replaced stretch with its value and kind.
+- `Part`: The type of one part of a plan: kept text, an old marker kept as it is, or a new marker for a stretch.
+- `CORE_MARKER`: The regular expression source of a core marker, with the kind captured in a group.
+- `WRITE_SKIP_REASONS`: The list of the fourteen reasons a file with findings is left unwritten, mostly in the order the worker checks them: `write-error` can also come first, and an `align-error` from the empty-plan check comes after the `json-broken` checks.
+- `WriteSkipReason`: The type of one write skip reason, an element of WRITE_SKIP_REASONS.
+- `RedactJob`: The type of a redaction job sent by the driver: the minimum file age in milliseconds and the scan root.
+- `RedactReply`: The type of the worker reply to a redaction job: written, skipped with a reason, or a vault error.
+- `HOME_KIND`: The hit kind home-path, under which a home-directory rewrite is counted.
+- `HOME_ONLY`: The pass set that holds only the home pass.
+- `alignStretches`: Aligns an original text with its marker version and returns the kept text and the stretches the markers replaced, or null when they cannot be aligned.
+- `cutMarkers`: Splits a text at every shield or core marker and returns the plain segments and the markers as separate items.
+- `finalText`: Writes the final text of a plan, with each new stretch replaced by a shield marker that holds its kind and vault uuid.
+- `finalTextAligned`: Works like finalText but adds newlines after each marker so that the line count of the text stays the same.
+- `markerFreeHits`: Counts the hits the passes find in the plain segments of a text, leaving out the markers.
+- `planRedaction`: Plans the redaction of one plain text by running the marker passes on each stretch and aligning the output, and returns the hits and the plan or null.
+- `residualHits`: Counts what the passes still find in a final text outside its markers.
+- `restoreCheck`: Checks that the planned uuids and values put the original text back exactly, and returns true only when they do.
+- `sweepPlan`: Adds a stretch for each other copy, in the literal parts of a plan (core markers included, old shield markers never), of each matched value that `propagates` accepts. A value it rejects, such as a short one, is not swept, so its other copies stay unmarked.
+- `vaultEntries`: Returns one vault entry per distinct value of a plan and, for each stretch, the index of its entry.
+- `withoutHome`: Returns the pass set without the home pass, which the worker runs last on the final text.
+
+### scan/restore.ts
+
+- `restoreAllowed`: Returns true when restore may run, that is when a vault folder is set or stdin is a terminal.
+
+### scan/vault.ts
+
+- `VAULT_FILE`: The file name vault.db of the vault inside its folder.
+- `VAULT_DIR_ENV`: The name of the test-only environment variable, SECRETS_SHIELD_VAULT_DIR. It is honoured only for an absolute path whose real path lies strictly inside the real path of the system temp folder; any other value is fatal. It is not a way to move the vault.
+- `VaultEntry`: The interface of one value to store in the vault: the value, its type and its encoding.
+- `VaultMeta`: The interface of a vault row without its value: uuid, type, origin, encoding, first and last seen, and count.
+- `VaultRow`: The interface of a vault row: the metadata plus the stored value.
+- `VaultError`: The error class of vault failures, with a fixed message that never holds a value.
+- `Vault`: The interface of an open vault, with methods to look up, insert, read, list, remove and close rows.
+- `Encoding`: The type of a vault value encoding; only raw is accepted.
+- `accountHome`: Returns the home folder of the current account, read by uid from the system user database (dscl on macOS, getent on Linux), never from HOME, or throws a VaultError, as it does on any other platform.
+- `openVault`: Opens or creates vault.db in the vault folder, sets WAL mode and secure delete, creates the table when it is missing, and returns the vault.
+- `resolveVaultDir`: Returns the vault folder without creating it: the .secrets_shield folder under the account home, or, in tests only, the folder named by the environment variable, which must lie inside the system temp folder (any other value throws a VaultError).
+
+### scan/version.ts
+
+- `VERSION`: The version written in the scan summary when `SHIELD_SCAN_VERSION` is unset.
+
+### scan/writeguard.ts
+
+- `checkWriteTarget`: Returns ok for a regular file inside the scan root that is not a symlink, else the skip reason not-regular-at-write or outside-root.
+- `gitOperation`: Reports the state of the repository that holds a file: none (also when the file is outside any repository), operation (a merge, cherry-pick, revert, rebase or bisect is in progress) or failed (git could not tell).
+- `writeAtomic`: Writes bytes to a temp file beside the target, checks that size, mtime and inode are unchanged, then renames it over the target, and returns written, changed-during-redact or write-error.

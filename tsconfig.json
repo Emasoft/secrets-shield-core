@@ -8,10 +8,7 @@
     "strict": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
-    "skipLibCheck": true,
-    "paths": {
-      "claude-code/testing": ["./test-support/claude-code-testing.ts"]
-    }
+    "skipLibCheck": true
   },
   "include": ["core/**/*.ts", "scan/**/*.ts", "test-support/**/*.ts"]
 }
