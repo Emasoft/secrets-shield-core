@@ -80,7 +80,7 @@ Some of these tools may be missing on a new machine. Install them, or say in the
 5. **0.6.0** closes #26 (partly), #29 (partly), #31, #32, #35, #36, #39, #59 and #69. They pass their own reproducers on `next`; `reg.io/a@latest.stable` of #32 stays hidden on purpose. Before the release: more independent comparisons with 0.5.0. The release text and the janitor must be told that `redactJsonLine` of `next` returns lines that rc11 refuses, some of them with a readable value that no rule finds (8 of 106 random lines), and that consumers get `keepsDocuments`.
 6. Cards: 4W9L14BF (the list of small faults; its item 13 is solved in part by #29), WCBH51UV (all Emasoft plugins use this library), V6AGQ5DC (half a link code stays as text). The cards in `testing` wait for 0.5.0.
 
-7. **#110: credentials that only the format of a file marks** (`.pgpass`, Docker `config.json`, `.npmrc`, base64 private keys, YAML block scalars), for 0.6.0. The issue holds the plan and the values that must be reached. The unfinished pass is on the branch `wip-110`, not on `next`: two glued texts showed a value there that `next` hides, and two made-up texts take quadratic time (a run of backslashes behind `auth`; many lines that each begin like a base64 key). Forms still missed and false hits are being collected. `tools/checks/0.6.0/credential-forms.ts` tries the 26 forms. It covers what #7 had named as not probed; the provider prefixes of that list (a card of another project, Q6LPJTPO) are the only part that nobody tried.
+7. **#110: credentials that only the format of a file marks**, is built on `next` (`core/credential-files.ts`) and closes with 0.6.0. The branch `wip-110` is an outdated state and must not be used.
 
 Issues that stay as they are:
 

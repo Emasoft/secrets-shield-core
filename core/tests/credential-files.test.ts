@@ -118,6 +118,7 @@ describe("ordinary text", () => {
   test("stays", () => {
     for (const text of [
       `{"auth": "required"}`,
+      'npmAuthIdent: "${NPM_USER}:${NPM_PASS}"',
       `client-certificate-data: ${pem("CERTIFICATE")}`,
       "file.ts:12:a:b:c",
       "file.ts:12:col:name:value42x",
@@ -151,7 +152,7 @@ test("a JSON line with a .pgpass line before an escaped quote still parses", () 
 test("the time grows with the length", { timeoutMs: 120_000 }, () => {
   const all = () => true
   const line = `${pem("PRIVATE KEY").slice(0, 64)}\n`
-  for (const make of [(n: number) => `auth${"\\\\".repeat(n)}`, (n: number) => line.repeat(Math.ceil(n / line.length)), (n: number) => `${PW}: |\n`.repeat(Math.ceil(n / 12))]) {
+  for (const make of [(n: number) => `auth${"\\\\".repeat(n)}`, (n: number) => `"auth":"${"\\\\".repeat(n)}`, (n: number) => `"auth":"ab${"\\\\".repeat(n)}`, (n: number) => line.repeat(Math.ceil(n / line.length)), (n: number) => `${PW}: |\n`.repeat(Math.ceil(n / 12))]) {
     expect(measureLinear((text: string) => credentialSpans(text, all, all).length, make, 32_768, 262_144).verdict).toBe("linear")
   }
 })

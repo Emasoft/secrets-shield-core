@@ -26,7 +26,9 @@ function readable(value: string): string | undefined {
 const isLogin = (value: string): boolean => /^[^:]*:(?!\/\/).{3,}$/.test(readable(value) ?? "")
 
 // `"auth": "<base64>"`, also in JSON that stands in a string, and with the slashes written `\/`. WHY the decoded text decides: `"auth": "required"` is ordinary.
-const DOCKER_AUTH = /"auth\\*"\s{0,8}:\s{0,40}\\*"([A-Za-z0-9+/_\\-]{8,4000}={0,2})\\*"/g
+// WHY up to the next quote, and the letters checked afterwards: with the letters and the backslashes before the quote in the pattern, a long run of backslashes was read again from each of its places.
+const DOCKER_AUTH = /"auth\\*"\s{0,8}:\s{0,40}\\*"([^"\s\\][^"\s]{7,4000})"/g
+const BASE64 = /^[A-Za-z0-9+/_\\-]+={0,2}$/
 // The whole config.json in base64, in a Kubernetes pull secret.
 const DOCKER_CONFIG = /\.dockerconfigjson\\*"?\s{0,8}:\s{0,40}\\*"?([A-Za-z0-9+/]{40,}={0,2})/g
 // `_auth=<base64>` and `_password=<base64>` at the start of a word, behind a registry, `npm config set`, `--` or NPM_CONFIG_. WHY no other letter and no dot before the name: `self._password = value` is code.
@@ -37,7 +39,9 @@ const YARN_LOGIN = /(?<![\w.$-])npmAuthIdent[ \t=:"'\\]{1,12}([^\s"'\\]{5,4000})
 const PG_HOST = String.raw`(\*|[A-Za-z0-9][A-Za-z0-9._-]{0,252}|\[[0-9a-fA-F:]{2,45}\])`
 const PG_FIELDS = String.raw`${PG_HOST}:(\*|\d{1,5}):([A-Za-z0-9_.*$-]{1,63}):[A-Za-z0-9_.*$@+-]{1,63}:`
 // Alone on a line, also behind `echo`, the number of `cat -n`, or the name of the file and a number as search tools print them. The password can hold quotes, and a colon with a backslash before it.
-const PG_LINE = new RegExp(String.raw`^\ufeff?[ \t]*(?:\d{1,6}\t|[\w./~-]{0,200}pgpass[\w.-]{0,40}:(?:\d{1,6}:)?|echo[ \t]+)?${PG_FIELDS}([^\s\x00-\x1f\x7f-\x9f]{3,200})(?=[ \t]*(?:\r?$|>))`, "gm")
+// A file can start with a byte order mark.
+const BOM = String.fromCharCode(0xfeff)
+const PG_LINE = new RegExp(String.raw`^${BOM}?[ \t]*(?:\d{1,6}\t|[\w./~-]{0,200}pgpass[\w.-]{0,40}:(?:\d{1,6}:)?|echo[ \t]+)?${PG_FIELDS}([^\s\x00-\x1f\x7f-\x9f]{3,200})(?=[ \t]*(?:\r?$|>))`, "gm")
 // In quotes. WHY no backslash at the end of the password: in JSON that is read as text the quote behind it is an escaped one, and the line came back broken.
 const PG_QUOTED = new RegExp(String.raw`(?<=(["']))${PG_FIELDS}([^\s:"'\x00-\x1f\x7f-\x9f]{2,199}[^\s:"'\\\x00-\x1f\x7f-\x9f])(?=\1)`, "g")
 // The ports of PostgreSQL and its poolers, with a digit before for a mapped one.
@@ -121,11 +125,17 @@ export function credentialSpans(text: string, isSecretName: (name: string) => bo
   const placeOf = (m: RegExpMatchArray, value: string): number => m.index! + m[0].lastIndexOf(value)
   if (text.includes("auth") || /_(?:auth|password)|npmAuth/i.test(text)) {
     for (const m of text.matchAll(DOCKER_AUTH)) {
-      const value = m[1]!.replace(/\\+$/, "")
-      if (isLogin(value)) add(placeOf(m, value), value)
+      let end = m[1]!.length
+      while (m[1]![end - 1] === "\\") end--
+      const value = m[1]!.slice(0, end)
+      if (BASE64.test(value) && isLogin(value)) add(placeOf(m, value), value)
     }
     for (const m of text.matchAll(NPM_LOGIN)) if (m[1]!.toLowerCase() === "auth" ? isLogin(m[2]!) : readable(m[2]!) !== undefined) add(placeOf(m, m[2]!), m[2]!)
-    for (const m of text.matchAll(YARN_LOGIN)) if (/^[^:]*:.{3,}$/.test(m[1]!) || isLogin(m[1]!)) add(placeOf(m, m[1]!), m[1]!)
+    for (const m of text.matchAll(YARN_LOGIN)) {
+      // `user:password` or its base64. WHY the judge: `${NPM_USER}:${NPM_PASS}` names variables.
+      const colon = m[1]!.indexOf(":")
+      if (colon < 0 ? isLogin(m[1]!) : looksSecret(m[1]!.slice(colon + 1), true)) add(placeOf(m, m[1]!), m[1]!)
+    }
   }
   if (text.includes(".dockerconfigjson")) for (const m of text.matchAll(DOCKER_CONFIG)) add(placeOf(m, m[1]!), m[1]!)
   if (!isWalked && text.includes(":")) {
