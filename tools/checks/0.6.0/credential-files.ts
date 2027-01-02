@@ -1,7 +1,7 @@
 // The pass of core/credential-files.ts (secrets-shield-core#110) against an older version: OLD=<folder of the older version> bun tools/checks/0.6.0/credential-files.ts <mode>, about 45 seconds.
 // rnd <seed>: random texts; lost and broken must be 0, and seen counts the texts where the pass hid something. files <folder>: every new hit as a shape. grep <folder>: the same over lines as grep -n prints them. cpu <folder>: CPU time of both.
 import { readdirSync, readFileSync, statSync } from "node:fs"
-const N = (await import("../../../core/patterns.ts")) as any, O = (await import(process.env.OLD + "/core/patterns.ts")) as any
+const N = { ...(await import("../../../core/patterns.ts")), ...(await import("../../../core/ansi.ts")) } as any, O = { ...(await import(process.env.OLD + "/core/patterns.ts")), ...(await import(process.env.OLD + "/core/ansi.ts")) } as any
 const [mode, arg] = process.argv.slice(2) as [string, string], end = Date.now() + 42000
 // Every letter and digit is masked: a hit in a real file can be a real password.
 const shape = (s: string) => s.trim().slice(0, 150).replace(/[a-z]/g, "a").replace(/[A-Z]/g, "A").replace(/\d/g, "9")
@@ -29,9 +29,15 @@ if (mode === "rnd") {
   let runs = 0, lost = 0, broken = 0, seen = 0
   while (Date.now() < end) {
     const v = word(), w = word()
-    const P = [`h.io:5432:a:b:${v}`, `*:*:*:c:${v}`, `h:99:a:b:${v}`, `"auth": "${b("u:" + v)}"`, `_auth=${b("u:" + v)}`, `:_${pw}=${b(v)}`, `${pw}: |\n  ${v}`, `  ${pw}: >-\n    ${v}\n    ${w}`, `${pw}=${w}`, `"${pw}":"${v}"`, `https://u:${w}@h/`, `curl -u a:${v}`, `mysql -p${w}`, v, w, "\n", "\n", " ", ":", '"', "'", "{", "}", "\\", "\x1b[31m", "- ", ","]
-    const t = Array.from({ length: 2 + r(9) }, () => pick(P)).join(""), j = JSON.stringify({ a: t, auth: b("u:" + v), n: [t] })
-    for (const [f, x] of [["redact", t], ["redactText", t], ["redactText", j], ["redactJsonLine", j]] as const) {
+    const login = pick([b("u:" + v), b("u:" + v).replace(/=+$/, "")]), key = b("-----BEGIN PRIV" + "ATE KEY-----\n" + v.repeat(9))
+    const P = [`h.io:5432:a:b:${v}`, `*:*:*:c:${v}`, `h:99:a:b:${v}`, `"auth": "${login}"`, `"identitytoken": "${pick([v, login])}"`, `"registrytoken":"${v}"`, `_auth=${login}`, `NPM_CONFIG__AUTH=${login}`, `:_${pw}=${b(v)}`, `npmAuthIdent: "${pick(["u:" + v, login])}"`, `.dockerconfigjson: ${b(`{"auths":{"h":{"auth":"${login}"}}}`)}`, `tls.key: ${key}`, `${pw}: |\n  ${v}`, `  ${pw}: >-\n    ${v}\n    ${w}`, `${pw}=${w}`, `"${pw}":"${v}"`, `https://u:${w}@h/`, `s://u:${w}@`, `curl -u a:${v}`, `curl -u:${v}`, `mysql -p${w}`, `mysql ${w}`, login, v, w, "\n", "\n", " ", ":", '"', "'", "{", "}", "\\", "\x1b[31m", "- ", ","]
+    const t = Array.from({ length: 2 + r(9) }, () => pick(P)).join("")
+    const o = { a: t, [pick(["auth", "identitytoken", "registrytoken", "npmAuthIdent", pw, "x"])]: pick([login, v]), n: [t] }, j = JSON.stringify(o)
+    for (const M of [O, N]) {
+      M.redactObject ??= (x: string) => ({ text: JSON.stringify(M.redactDeep(JSON.parse(x)).value) })
+      M.redactRow ??= (x: string) => ({ text: JSON.stringify(M.redactBlocks([{ type: "text", text: x }, { type: "text", text: JSON.parse(x).a }]).content) })
+    }
+    for (const [f, x] of [["redact", t], ["redactText", t], ["redactText", j], ["redactJsonLine", j], ["redactObject", j], ["redactRow", j], ["redactAnsi", t]] as const) {
       let a: string, c: string
       try { a = O[f](x).text } catch { a = "THROWN" }
       try { c = N[f](x).text } catch { c = "THROWN" }
@@ -39,7 +45,7 @@ if (mode === "rnd") {
       if (a !== c) seen++
       if (a === "THROWN") continue
       if (c === "THROWN") { broken++; continue }
-      for (const q of [v, w, b("u:" + v)]) if (c.split(q).length > a.split(q).length) lost++
+      for (const q of [v, w, login]) if (c.split(q).length > a.split(q).length) { lost++; if (lost < 3) console.log("LOST", f, JSON.stringify(x), "OLD", a, "NEW", c) }
       if (x === j) { let ok = true; try { JSON.parse(a) } catch { ok = false } if (ok) try { JSON.parse(c) } catch { broken++ } }
     }
   }

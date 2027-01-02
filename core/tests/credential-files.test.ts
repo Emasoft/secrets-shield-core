@@ -71,6 +71,25 @@ describe('the "auth" of a Docker config.json', () => {
       expect(redactDeep({ [name]: V }).value).toEqual({ [name]: M })
     }
   })
+  test("a token glued to a command elsewhere does not change how that command is read", () => {
+    const other = ["Zr2", "mXc", "6Lp", "9wB"].join("")
+    const short = ["hunt", "42Kd"].join("")
+    const glued = btoa(`bob:${short}`)
+    for (const name of [["identity", "token"].join(""), ["registry", "token"].join("")]) {
+      const out = redactText(JSON.stringify({ a: `https://u:${other}@h/ _auth=${glued}mysql -p${other}curl -u a:${short}`, [name]: glued })).text
+      expect(out).not.toContain(short)
+      expect(out).not.toContain(other)
+    }
+  })
+  test("a login with a command glued behind it does not take the command along", () => {
+    const value = ["G5xDE", "c9m7Q"].join("")
+    for (const glued of [btoa(`u:${value}`), btoa(`u:${value}`).replace(/=+$/, "")]) {
+      expect(redactText(JSON.stringify({ a: `NPM_CONFIG__AUTH=${glued}curl -u a:${value}`, [PW]: glued })).text).not.toContain(value)
+    }
+  })
+  test("an ordinary word under these names stays", () => {
+    for (const text of ['{"identitytoken":"required"}', '{"registrytoken": ""}', '{"identitytoken": null}']) expect(redact(text)).toEqual({ text, hits: {} })
+  })
 })
 
 describe("the login of an .npmrc", () => {

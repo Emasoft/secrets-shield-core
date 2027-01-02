@@ -7,7 +7,7 @@ import { dockerPat, npmrcAuthToken, npmToken, pypiToken, sendgridKey, xmlPasswor
 import { bearerBare, bearerToken, jwt, jwtWide, privateKey, sshPublicKey } from './rules/key-material'
 import { slackAppToken, slackConfigAccessToken, slackConfigRefreshToken, slackToken, slackWebhook, stripeApiKey, stripeWebhookSecret } from './rules/messaging-payments'
 import { endOfCodes, hasTerminalCode, isOnlyCodes, stripTerminalCodes, TERMINAL_CODE, V040_CODE } from './escape'
-import { credentialSpans } from './credential-files'
+import { FORMAT_NAME, FORMAT_SIGN, credentialSpans } from './credential-files'
 import { toolValues, type ToolValue } from './tool-contexts'
 import type { Rule } from './rules/rule'
 
@@ -220,10 +220,10 @@ function snakeName(name: string): string {
 
 // WHY three more name regexes (TRDD-0UVFDPQP, secrets-shield-core#7), matched on snakeName(name) except EXTRA:
 // GLUED: `PGPASSWORD`, `MYSQLPASSWORD` and `newpassword` write the secret word with no joiner, so SECRET_NAME (which wants `_`, `.`, `-` or an edge before it) missed them and `PGPASSWORD=...` stayed visible even as a whole line.
-// EXTRA: `SSHPASS` (read by `sshpass -e`) and `REDISCLI_AUTH` (read by `redis-cli`) are password variables that hold no secret word; `identitytoken` and `registrytoken` stand in a Docker config.json (secrets-shield-core#110). WHY the RAW name, exact upper case: on snakeName a JSON pair `"sshpass": "1.10-1"` (the version of the npm package sshpass) was hidden.
+// EXTRA: `SSHPASS` (read by `sshpass -e`) and `REDISCLI_AUTH` (read by `redis-cli`) are password variables that hold no secret word. WHY the RAW name, exact upper case: on snakeName a JSON pair `"sshpass": "1.10-1"` (the version of the npm package sshpass) was hidden.
 // SESSION: a bare `session`, `sessionid` or `sessid` is a secret only with a key-shaped value, like STORAGE_KEY: `session=<44 base64>` was visible, but `SESSION=dev` or `session=1` must not be hidden.
 const GLUED_SECRET_NAME = /[a-z0-9](password|passwd|passphrase)$/
-const EXTRA_SECRET_NAME = /^(SSHPASS|REDISCLI_AUTH|identitytoken|registrytoken)$/
+const EXTRA_SECRET_NAME = /^(SSHPASS|REDISCLI_AUTH)$/
 const SESSION_STRONG_NAME = /^(session|sessionid|sessid)$/
 
 function isSecretName(name: string): boolean {
@@ -1758,18 +1758,18 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>, isWalk
   out = applyAfterEscapes(out, hits, found)
   out = applyBesideMasks(out, hits, found)
   // WHY behind every other pass: its strings can stand inside a longer secret (`token='<a>&token="<b>"'`). Hidden first, `<b>` left a marker there, the pass for the longer one does not read such a value again, and `<a>` stayed visible. Here it can only add.
-  return hasTools ? redactCredentialFiles(redactDefaults(out, hits, found), hits, found, isWalked) : out
+  return hasTools ? redactDefaults(out, hits, found) : out
 }
 
-/** The values that only the format of a file marks (core/credential-files.ts). WHY last: it can only add, and no value that it leaves in part goes back to another rule. */
-function redactCredentialFiles(text: string, hits: Hits, found: Map<string, string>, isWalked: boolean): string {
+/** Each value of `text` that only the format of a file marks (core/credential-files.ts) replaced by its mark. */
+function markByFormat(text: string, hits: Hits, found: Map<string, string>, isWalked: boolean): string {
   let out = text
   // From the end, so the places of the spans before stay right.
   for (const { start, end, kind, isPassword } of credentialSpans(text, isSecretName, looksSecret, isWalked).reverse()) {
     const value = text.slice(start, end)
     if (!Object.is(value.replace(MARKS, ""), value)) continue
     hits[kind] = (hits[kind] ?? 0) + 1
-    // WHY no copies of a login or a key: hidden right in front of a word (`<login>mysql -p<v>curl -u a:<w>`), a mark made `mysql` the start of a command, and `<w>` showed.
+    // WHY no copies of a login or a key: they stand where the format names them, and the copies of a short login would be ordinary text.
     if (isPassword && propagates(value)) found.set(value, kind)
     out = out.slice(0, start) + mark(kind) + out.slice(end)
   }
@@ -2092,7 +2092,51 @@ export function redact(text: string): { text: string; hits: Hits } {
 export function redactAsText(text: string): { text: string; hits: Hits } {
   const hits: Hits = {}
   const found = new Map<string, string>()
-  return { text: readPastCodes(text, hits, found, readPieceAndKnown), hits }
+  const out = readPastCodes(text, hits, found, readPieceAndKnown)
+  const typed = new Map<string, string>()
+  const done = hideByFormat(out, hits, typed)
+  return { text: typed.size > 0 ? hideKnown(done, typed) : done, hits }
+}
+
+/**
+ * What only the format of a file marks (core/credential-files.ts), hidden in `text`, which is what every other reading left of a string. The passwords among it go into `found`.
+ * WHY over the finished result and not among the rules (secrets-shield-core#110): there a mark in front of `mysql` made that the start of a command, and a login took the `curl` glued to it along. The readings that follow then missed a
+ * password that the rules alone had hidden. Here no reading follows, so a mark can only take the place of text.
+ */
+function hideByFormat(text: string, hits: Hits, found: Map<string, string>): string {
+  if (!FORMAT_SIGN.test(text)) return text
+  return readPastCodes(text, hits, found, (piece, own, values, hasTools) => (hasTools ? markByFormat(piece, own, values, false) : piece))
+}
+
+/** hideByFormat for a string that can hold JSON: the string as text, then each string of a JSON line in it. */
+function hideByFormatInLines(text: string, hits: Hits, found: Map<string, string>): string {
+  if (!FORMAT_SIGN.test(text)) return text
+  const own: Hits = {}
+  const out = keepDocuments(text, hideByFormat(text, own, found))
+  if (!Object.is(out, text)) addHits(hits, own)
+  const split = jsonLines(out)
+  return split === undefined ? out : split.lines.map((line, i) => (split.json[i] ? hideByFormatInDocument(line, 0, hits, found) : line)).join("\n")
+}
+
+/** hideByFormat for each decoded string of the JSON document `doc`, the value of a member then with its name. */
+function hideByFormatInDocument(doc: string, depth: number, hits: Hits, found: Map<string, string>): string {
+  return mapStringTokens(doc, (decoded, key) => {
+    if (depth < JSON_NESTING_DEPTH && isJsonDocument(decoded)) return hideByFormatInDocument(decoded, depth + 1, hits, found)
+    return hideByFormatOfMember(key, hideByFormat(decoded, hits, found), hits)
+  })
+}
+
+/** The value of a member that only its name marks, as in `"auth": "<login>"`. */
+function hideByFormatOfMember(key: string | undefined, value: string, hits: Hits): string {
+  if (key === undefined || !FORMAT_NAME.test(key)) return value
+  const pair = `${JSON.stringify(key)}:${JSON.stringify(value)}`
+  const hidden = markByFormat(pair, hits, new Map(), true)
+  if (Object.is(hidden, pair)) return value
+  try {
+    const [only] = Object.values(JSON.parse(`{${hidden}}`) as Record<string, unknown>)
+    if (typeof only === "string") return only
+  } catch {}
+  return mark("assignment")
 }
 
 // What stands where a character of a reading has no place in the text.
@@ -2761,6 +2805,16 @@ const JUDGED_NAME = /secret|token|pass|pwd|key|cred|auth|sess|cookie/i
  * Walks 3 and 4 then read each JSON line of a string as JSON (readJsonLines, TRDD-CAZIKQVH).
  */
 export function redactDeep(value: unknown): { value: unknown; hits: Hits } {
+  const { value: read, hits } = deepByRules(value)
+  const typed = new Map<string, string>()
+  const done = mapStrings(read, (node, key) => hideByFormatOfMember(key, hideByFormatInLines(node, hits, typed), hits))
+  if (typed.size === 0) return { value: done, hits }
+  const known = [prepareKnown(typed)]
+  return { value: mapStrings(done, node => hideKnownText(node, known)), hits }
+}
+
+/** redactDeep without what only the format of a file marks. */
+function deepByRules(value: unknown): { value: unknown; hits: Hits } {
   const hits: Hits = {}
   const found = new Map<string, string>()
   const originals: string[] = []
@@ -3112,6 +3166,9 @@ function readJsonLine(line: string, keep: typeof keepDocuments): { text: string;
       addHits(hits, more)
     }
   }
+  const typed = new Map<string, string>()
+  out = hideByFormatInDocument(Object.is(out, line) ? line : parseable(out), 0, hits, typed)
+  if (typed.size > 0) out = mapJsonStrings(out, 0, s => hideKnown(s, typed))
   if (Object.is(out, line)) return { text: line, hits }
   return { text: parseable(out), hits }
 }
@@ -3250,6 +3307,16 @@ const mapBlockTexts = (content: readonly Block[], f: (text: string) => string): 
  * Walks 3 and 4 then read each JSON line of a text as JSON (readJsonLines, TRDD-CAZIKQVH).
  */
 export function redactBlocks(content: readonly Block[]): { content: Block[]; hits: Hits } {
+  const { content: read, hits } = blocksByRules(content)
+  const typed = new Map<string, string>()
+  const done = mapBlockTexts(read, text => hideByFormatInLines(text, hits, typed))
+  if (typed.size === 0) return { content: done, hits }
+  const known = [prepareKnown(typed)]
+  return { content: mapBlockTexts(done, text => hideKnownText(text, known)), hits }
+}
+
+/** redactBlocks without what only the format of a file marks. */
+function blocksByRules(content: readonly Block[]): { content: Block[]; hits: Hits } {
   const hits: Hits = {}
   const found = new Map<string, string>()
   const originals: string[] = []

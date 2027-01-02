@@ -26,8 +26,10 @@ function readable(value: string): string | undefined {
 const isLogin = (value: string): boolean => /^[^:]*:(?!\/\/).{3,}$/.test(readable(value) ?? "")
 
 // `"auth": "<base64>"`, also in JSON that stands in a string, and with the slashes written `\/`. WHY the decoded text decides: `"auth": "required"` is ordinary.
+// WHY `identitytoken` and `registrytoken` here and not among the names of secrets: there the value was hunted for everywhere, and a mark in front of `mysql` made that the start of a command, which took the next one with it.
 // WHY up to the next quote, and the letters checked afterwards: with the letters and the backslashes before the quote in the pattern, a long run of backslashes was read again from each of its places.
-const DOCKER_AUTH = /"auth\\*"\s{0,8}:\s{0,40}\\*"([^"\s\\][^"\s]{7,4000})"/g
+const DOCKER_AUTH = /"(auth|identitytoken|registrytoken)\\*"\s{0,8}:\s{0,40}\\*"([^"\s\\][^"\s]{5,4000})"/g
+const DOCKER_NAME = /"(?:auth|identitytoken|registrytoken)\\*"/
 const BASE64 = /^[A-Za-z0-9+/_\\-]+={0,2}$/
 // The whole config.json in base64, in a Kubernetes pull secret; its value is read by endOfBase64.
 const DOCKER_CONFIG = /\.dockerconfigjson\\*"?\s{0,8}:\s{0,40}\\*"?(?=[A-Za-z0-9+/]{40})/g
@@ -44,7 +46,7 @@ const PG_FIELDS = String.raw`${PG_HOST}:(\*|\d{1,5}):([A-Za-z0-9_.*$-]{1,63}):[A
 // A file can start with a byte order mark.
 const BOM = String.fromCharCode(0xfeff)
 // What each such line holds, and each head of a YAML block. WHY asked first: most texts hold neither, and the whole patterns cost several times as much.
-const PG_PORT = /:(?:\*|\d{1,5}):/
+const PG_SIGN = /:(?:\*|\d{1,5}):[\w.*$-]{1,63}:[\w.*$@+-]{1,63}:/
 const YAML_SIGN = /:[ \t]+[!&|>]/
 const PG_LINE = new RegExp(String.raw`^${BOM}?[ \t]*(?:\d{1,6}\t|[\w./~-]{0,200}pgpass[\w.-]{0,40}:(?:\d{1,6}:)?|echo[ \t]+)?${PG_FIELDS}([^\s\x00-\x1f\x7f-\x9f]{3,200})(?=[ \t]*(?:\r?$|>))`, "gm")
 // In quotes. WHY no backslash at the end of the password: in JSON that is read as text the quote behind it is an escaped one, and the line came back broken.
@@ -127,8 +129,13 @@ function onlyLine(text: string, at: number, lead: number): { start: number; line
   return found
 }
 
+/** Whether a text can hold any of these values. WHY: most texts hold none, and one question costs less than the patterns and a second look at each line of JSON. */
+export const FORMAT_SIGN = new RegExp([DOCKER_NAME.source, NPM_NAME.source, "npmAuthIdent", String.raw`\.dockerconfigjson`, KEY_START, PG_SIGN.source, YAML_SIGN.source].join("|"), "i")
+/** The name of a member whose value only the name marks. */
+export const FORMAT_NAME = /(?:^|_)(?:auth|password)$|^(?:identitytoken|registrytoken|npmAuthIdent|\.dockerconfigjson)$/i
+
 /**
- * Every such value of `text`. `isSecretName` and `looksSecret` are the judges of patterns.ts. `isWalked`: a JSON document whose strings were read one by one before, so only a value that needs its key is left to find.
+ * Every such value of `text`. `isSecretName` and `looksSecret` are the judges of patterns.ts. `isWalked`: a member written as `"name":"value"` whose value was read on its own before, so only a value that needs its name is left to find.
  */
 export function credentialSpans(text: string, isSecretName: (name: string) => boolean, looksSecret: (value: string, isQuoted: boolean) => boolean, isWalked = false): CredentialSpan[] {
   const spans: CredentialSpan[] = []
@@ -137,13 +144,11 @@ export function credentialSpans(text: string, isSecretName: (name: string) => bo
   }
   /** The place of group 1 or 2, which ends its match but for quotes and backslashes. */
   const placeOf = (m: RegExpMatchArray, value: string): number => m.index! + m[0].lastIndexOf(value)
-  if (text.includes("auth")) {
-    for (const m of text.matchAll(DOCKER_AUTH)) {
-      let end = m[1]!.length
-      while (Object.is(m[1]![end - 1], "\\")) end--
-      const value = m[1]!.slice(0, end)
-      if (BASE64.test(value) && isLogin(value)) add(placeOf(m, value), value)
-    }
+  for (const m of text.matchAll(DOCKER_AUTH)) {
+    let end = m[2]!.length
+    while (Object.is(m[2]![end - 1], "\\")) end--
+    const value = m[2]!.slice(0, end)
+    if (Object.is(m[1], "auth") ? value.length >= 8 && BASE64.test(value) && isLogin(value) : looksSecret(value, false)) add(placeOf(m, value), value)
   }
   if (NPM_NAME.test(text)) {
     for (const m of text.matchAll(NPM_LOGIN)) if (m[1]!.toLowerCase() === "auth" ? isLogin(m[2]!) : readable(m[2]!) !== undefined) add(placeOf(m, m[2]!), m[2]!)
@@ -156,7 +161,7 @@ export function credentialSpans(text: string, isSecretName: (name: string) => bo
     }
   }
   if (text.includes(".dockerconfigjson")) for (const m of text.matchAll(DOCKER_CONFIG)) add(m.index + m[0].length, text.slice(m.index + m[0].length, endOfBase64(text, m.index + m[0].length)))
-  if (!isWalked && PG_PORT.test(text)) {
+  if (!isWalked && PG_SIGN.test(text)) {
     for (const m of text.matchAll(PG_LINE)) if (isPgEntry(m[1]!, m[2]!, m[3]!, m[4]!) && looksSecret(m[4]!, true)) add(placeOf(m, m[4]!), m[4]!, true)
     for (const m of text.matchAll(PG_QUOTED)) if (isPgEntry(m[2]!, m[3]!, m[4]!, m[5]!) && looksSecret(m[5]!, true)) add(placeOf(m, m[5]!), m[5]!, true)
   }

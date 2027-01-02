@@ -57,7 +57,7 @@ Behaviour a consumer can rely on:
 
 ### Credentials that only the format of a file marks
 
-From v0.6.0 a last pass (`core/credential-files.ts`, secrets-shield-core#110) hides these, counted as `assignment`, a private key as `private-key`:
+From v0.6.0 a last pass (`core/credential-files.ts`, secrets-shield-core#110) hides these in `redact`, `redactText`, `redactJsonLine`, `redactDeep` and `redactBlocks`. It reads what all other rules left and only puts marks in the place of text. They are counted as `assignment`, a private key as `private-key`:
 
 - **`.pgpass`**: the password of `host:port:database:user:password`, alone on a line (also indented, behind `echo`, or as `cat -n` and a search in a file named `pgpass` print it) or whole in quotes. The port is `*`, 5430 to 5439, one of these with a digit before it, or 6432. With any other port of four or five digits the host needs a dot or is `localhost`, and the password 12 characters with a digit and letters of both cases. A host that ends like a source file and a database named like a log level are left.
 - **Docker**: a quoted `"auth"` whose value is base64 of `user:password`, `identitytoken`, `registrytoken`, and the whole `.dockerconfigjson` of a Kubernetes pull secret.
@@ -295,7 +295,9 @@ These names are exported by the source files but are not described elsewhere in 
 
 The reader behind the values that only the format of a file marks (from v0.6.0). It says where they stand and hides nothing; `core/patterns.ts` decides.
 
-- `credentialSpans`: Returns every such value of a text, sorted and without overlaps. It takes the two judges of `core/patterns.ts` for a name and for a value, and `isWalked` for a JSON document whose strings were read one by one before.
+- `credentialSpans`: Returns every such value of a text, sorted and without overlaps. It takes the two judges of `core/patterns.ts` for a name and for a value, and `isWalked` for a member written as `"name":"value"` whose value was read on its own before.
+- `FORMAT_SIGN`: `RegExp`. Whether a text can hold such a value at all; `core/patterns.ts` asks it first.
+- `FORMAT_NAME`: `RegExp`. The names of members whose value only the name marks, as `auth` of a Docker `config.json`.
 - `CredentialSpan`: The type of one such value: its start and end, the kind it is counted under, and `isPassword`, which is true when its copies are worth hunting for.
 
 ### core/tool-contexts.ts, core/tool-commands.ts and core/shell-words.ts
