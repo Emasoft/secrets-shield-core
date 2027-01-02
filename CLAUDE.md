@@ -14,7 +14,7 @@ The library hides secrets, payment cards, email addresses and home paths in text
 |---|---|
 | `v0.4.3` | the release marked Latest. `v041` is its branch, for patches that change no output |
 | `v0.5.0-rc11` (on `v050`) | the candidate of 0.5.0. rc8, rc9 and rc10 must not be used |
-| `v050` at d16e885d | rc11, two changed comments, one more pinned known miss and the repair of #41. A change for 0.5.0 goes here first and is then merged into `next` |
+| `v050` at 832b6f55 | rc11, two changed comments, one more pinned known miss and the repair of #41. A change for 0.5.0 goes here first and is then merged into `next` |
 | `next` | 0.6.0 |
 | `main` at ffa3b46d | the code of 0.3.0 and a pointer to this file. A rule on GitHub asks for a pull request for each change of `main`: use one. Moving it to a released version is the owner's decision |
 
@@ -73,10 +73,10 @@ Some of these tools may be missing on a new machine. Install them, or say in the
 
 ## Next steps
 
-1. **#41 (Node 20 and 22)** is repaired on `v050` (d16e885d), on `next` and in release 0.4.3. The issue is closed. The consumers were not told of 0.4.3 yet: none of their sessions ran on 2027-01-02. Before each release run the bridge test on an older Node too: `SSC_OLD_NODE=<path of node 22> bun test tools/tests/old-node.test.ts`.
+1. **#41 (Node 20 and 22)** is repaired on `v050` (d16e885d), on `next` and in release 0.4.3. The issue is closed. The consumers were told of 0.4.3 by an issue in each of their repositories on 2027-01-02. Before each release run the bridge test on an older Node too: `SSC_OLD_NODE=<path of node 22> bun test tools/tests/old-node.test.ts`.
 2. **#29:** built on `next` (e4d5b0d7, ae98308a, fb2348d1, 0a98d783). Post `reports/release-0.6.0/comment-29.md` on the issue once `next` is pushed.
-3. **#40 and #42 to #109, 69 reports of false hits**, are sorted (2027-01-02). #59 and #69, a list of URL beginnings read as a password, are repaired on `next` (0.6.0). #60 is left alone by 0.5.0. The other 66 are hidden on purpose: the owner ruled for 0.4.0 that this library hides everything that the janitor's own copy hides, and that took the same exemptions back (#3, #11, #12, #14, #15). `docs/API.md`, "Hidden on purpose, though it is often no secret", says so. A new exemption of this kind needs the owner.
-4. **0.5.0:** #41 is in, so it needs a new candidate (rc12) or goes out directly. On 2026-12-27, the last contact, the janitor had not tested rc11 and did not ask to wait. Ask again. It decides on its side whether its two callers need a check of their own for JSON lines that rc11 no longer refuses. Then close #7, #16, #17, #19, #20, #21, #22 (no comment), #23, #24, #25, #28 and #37 with the texts in `reports/release-0.5.0/`, each run again on the release first.
+3. **#40 and #42 to #109, 69 reports of false hits**, are sorted (2027-01-02). #59 and #69, a list of URL beginnings read as a password, are repaired on `next` (0.6.0). #60 is left alone by 0.5.0. The other 66 are hidden on purpose: the owner ruled for 0.4.0 that this library hides everything that the janitor's own copy hides, and that took the same exemptions back (#3, #11, #12, #14, #15). `docs/API.md`, "Hidden on purpose, though it is often no secret", says so, and they were closed as intended. A new exemption of this kind needs the owner.
+4. **0.5.0:** #41 is in, so it needs a new candidate (rc12) or goes out directly. On 2026-12-27, the last contact, the janitor had not tested rc11 and did not ask to wait. Ask again. It decides on its side whether its two callers need a check of their own for JSON lines that rc11 no longer refuses. Then close #7, #16, #17, #19, #20, #21, #22 (no comment), #23, #24, #25, #28, #37 and #60 (no text needed, it has its answer) with the texts in `reports/release-0.5.0/`, each run again on the release first.
 5. **0.6.0** closes #26 (partly), #29 (partly), #31, #32, #35, #36, #39, #59 and #69. They pass their own reproducers on `next`; `reg.io/a@latest.stable` of #32 stays hidden on purpose. Before the release: more independent comparisons with 0.5.0. The release text and the janitor must be told that `redactJsonLine` of `next` returns lines that rc11 refuses, some of them with a readable value that no rule finds (8 of 106 random lines), and that consumers get `keepsDocuments`.
 6. Cards: 4W9L14BF (the list of small faults; its item 13 is solved in part by #29), WCBH51UV (all Emasoft plugins use this library), V6AGQ5DC (half a link code stays as text). The cards in `testing` wait for 0.5.0.
 
