@@ -80,7 +80,7 @@ Some of these tools may be missing on a new machine. Install them, or say in the
 5. **0.6.0** closes #26 (partly), #29 (partly), #31, #32, #35, #36 and #39. They pass their own reproducers on `next`; `reg.io/a@latest.stable` of #32 stays hidden on purpose. Before the release: more independent comparisons with 0.5.0. The release text and the janitor must be told that `redactJsonLine` of `next` returns lines that rc11 refuses, some of them with a readable value that no rule finds (8 of 106 random lines), and that consumers get `keepsDocuments`.
 6. Cards: 4W9L14BF (the list of small faults; its item 13 is solved in part by #29), WCBH51UV (all Emasoft plugins use this library), V6AGQ5DC (half a link code stays as text). The cards in `testing` wait for 0.5.0.
 
-7. Not in any issue, card or known miss yet, seen on `next` on 2027-01-02 with made-up values: the password of a `.pgpass` line (`host:port:db:user:<v>`), the value of `auth` in a Docker `config.json`, and `_auth=<v>` in an `.npmrc` stay visible. Check older versions, then open an issue.
+7. Three forms that #7 names only as not probed, and that no card or known miss names. Seen on `next` on 2027-01-02 with made-up values: the password of a `.pgpass` line (`host:port:db:user:<v>`), the value of `auth` in a Docker `config.json`, and `_auth=<v>` in an `.npmrc` stay visible. Check older versions, then open an issue of their own before #7 is closed.
 
 Issues that stay as they are:
 
