@@ -18,7 +18,7 @@ The library hides secrets, payment cards, email addresses and home paths in text
 | `next` | 0.6.0 |
 | `main` at ffa3b46d | the code of 0.3.0 and a pointer to this file. A rule on GitHub asks for a pull request for each change of `main`: use one. Moving it to a released version is the owner's decision |
 
-The states 2e8eb19a to 013d5e64 of `next` must not be used: a rule ran too early there and uncovered secrets.
+The states 2e8eb19a to 013d5e64 of `next` must not be used: a rule ran too early there and uncovered secrets. The same holds for 52a4e7a9, in rare glued texts.
 
 ## Orders of the owner
 

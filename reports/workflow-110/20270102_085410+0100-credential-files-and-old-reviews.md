@@ -1,14 +1,14 @@
 # Issue #110 and the second run of the old reviews
 
-State of 2027-01-02, on `next` at 451221c8. Two workflows of agents did two things: they attacked the first version of the rules for credential files (#110), and they ran the findings of the 19 independent reviews in `reports/reviews/` again on today's code. The main agent then rewrote the rules, ran all programs again on the new code and wrote this report. All values are made up. `<v>` is such a value, `<name>` the name of a secret.
+State of 2027-01-02, on `next` at 23a39215. Two workflows of agents did two things: they attacked the first version of the rules for credential files (#110), and they ran the findings of the 19 independent reviews in `reports/reviews/` again on today's code. The main agent then rewrote the rules, ran all programs again on the new code and wrote this report. All values are made up. `<v>` is such a value, `<name>` the name of a secret.
 
 Versions: `next`, **0.5.0** (branch `v050`, 832b6f55) and **0.4.0**.
 
 ## Result in short
 
-- #110 is built. Every planned form is hidden, with one exception: a short password without a digit in a YAML block.
+- #110 is built, in its third version. Every planned form is hidden, with one exception: a short password without a digit in a YAML block. The second version, 52a4e7a9, must not be used: in rare glued texts it shows a password that 0.5.0 hides.
 - Of the 169 items of the old reviews 102 are repaired, 33 are still there and written down, 24 were open, 6 could not be reproduced, 4 were not checked.
-- Of the 24 open ones 2 are repaired since (both new faults of `next`). Of the other 22, **one shows a value that 0.5.0 hides** (number 1 below). 0.4.0 hides none of the values that the open ones show.
+- Of the 24 open ones 3 are repaired since: two new faults of `next`, and a wrong entry in KNOWN-MISSES.md. Of the other 21, **one shows a value that 0.5.0 hides** (number 1 below). 0.4.0 hides none of the values that the open ones show.
 - Found on the way: a value of about 6 million characters makes every version throw under Node (#111).
 
 ## Issue #110: the targets, set before the work
@@ -16,13 +16,19 @@ Versions: `next`, **0.5.0** (branch `v050`, 832b6f55) and **0.4.0**.
 | Target | Result |
 |---|---|
 | Every planned form is hidden through `redact`, `redactText`, `redactJsonLine` and, as a member, `redactDeep`, strong and weak | Met but for one: in a YAML block a password of fewer than 16 characters without a digit stays. It is judged like the same value on the line of its name, which stays too |
-| Nothing that was hidden becomes visible, no JSON breaks, 500,000 random calls | 520,000 calls: 0 lost, 0 broken. The rules hid something more in 358,448 of them |
-| At most 1 false hit in 20,000 real files, 0 in the output of `grep -n` | Met. 0 false hits in 20,859 files of sources, packages and plugins, 0 in 5,142 files written as `grep -n` prints them. Six planted secrets were found in files, 3 of them in the form of `grep -n`, where a value on the next line cannot be read |
-| At most 5% more CPU time on source text, and time in step with the length | Met after a repair. Counted in processor instructions on five folders: 0.6 to 2.5% more. The first count said 11 to 26%, because three patterns were tried at every character. 35 shapes made to be slow grow in step with the length |
+| Nothing that was hidden becomes visible, no JSON breaks, 500,000 random calls | Met. 1,063,860 calls through seven functions, over texts that hold every form, glued to commands, URLs and each other: 0 lost, 0 broken. The rules hid something more in 778,200 of them |
+| At most 1 false hit in 20,000 real files, 0 in the output of `grep -n` | Met. 29,499 files of sources, packages and plugins: 3 hits, all of them lines of a `.pgpass` in the tests of a PostgreSQL driver, and no false hit. 3,787 files written as `grep -n` prints them: 0 |
+| At most 5% more CPU time on source text, and time in step with the length | Met after a repair. Counted in processor instructions on five folders: 0.90 to 1.05 times as many as before the rules. An earlier state (d68726ac) took 1.11 to 1.26 times as many, because three patterns were tried at every character. `redact` as a whole got faster too: a text with a backslash no longer goes through the whole pattern for terminal codes. 37 shapes made to be slow grow in step with the length in three functions |
 
-The 520,000 calls ran on cc689aaf and the files on d68726ac. Between these states and 451221c8 random calls (15,081 and 356,028) gave no difference.
+How the rules came to this state:
 
-What the attack changed: the first version lost values that the version before it hid (the new marks changed how a later command was read), broke JSON at a written quote, hid 40 of 82 ordinary texts, and its time grew with the square of a run of backslashes. The version on `next` has none of these faults. 10 of the 82 ordinary texts change, all with a value that looks like a secret. Spellings that stay visible are in KNOWN-MISSES.md, entry `credential-file-forms`.
+1. The first version (c938f4b8) lost values that the version before it hid, broke JSON at a written quote, hid 40 of 82 ordinary texts, and its time grew with the square of a run of backslashes. A random comparison found the losses and the broken JSON, the attack of the first workflow the slow texts, the false hits and many spellings that were missed.
+2. The second version was pushed on 2027-01-02 as 52a4e7a9. 520,000 random calls found no loss, but the texts of that comparison did not hold all forms. The second workflow named a loss with the name `identitytoken`, and a wider comparison found one more, with a command glued to a login. Both stand in glued texts that no program writes.
+3. Both came from the same cause: the rules ran among the other rules, and the marks they wrote changed what the next reading saw. In the version of 23a39215 they run behind all other readings. Nothing reads the text after them, so a mark can only take the place of text.
+
+The numbers come from three states: 593,061 calls from 40113a3a and 470,799 from 23a39215, the files from 40113a3a and d8da8b47. In 181,363 calls 23a39215 gave the same result as d8da8b47. The suite has 2,117 tests, all pass.
+
+10 of the 82 ordinary texts change, all with a value that looks like a secret. Spellings that stay visible are in KNOWN-MISSES.md, entry `credential-file-forms`.
 
 ## The old reviews
 
@@ -61,7 +67,7 @@ Repaired since: the error of Node on a run of letters without a name in front (c
 | 16 | faf6-S2a | The count of `redactJsonLine` is 2 where the plan of the scanner has 1 | 1 and 1 | 1 and 1 |
 | 17 | d997684b-F10 | A second run turns a marker for a private key into one for an assignment. Nothing shows | stable, but its JSON is broken | as 0.5.0 |
 | 18 | 3370-F7d and B-F7c (one fault, two items) | A copy takes the `;` behind it along | the same | keeps it, and shows the value |
-| 19 | 4ce3c25e-Q5 | KNOWN-MISSES.md, `quoted-value-with-a-space`, is partly wrong: behind `sshpass -p` a value with a blank only at the end is hidden, and some forms it calls hidden show | | |
+| 19 | 4ce3c25e-Q5 | KNOWN-MISSES.md, `quoted-value-with-a-space`, was partly wrong: behind `sshpass -p` a value with a blank only at the end is hidden, and some forms it called hidden show. Corrected with this report | | |
 | 20 | R1-5.2 | 3,200 members take about 300 ms. In step with the length | 98 ms | 54 ms |
 | 21 | D-time | `redactText` with 500 places, 500 kB: 2.3 to 3.0 s. In step with the length | 2.1 to 2.6 s | 0.7 to 1.0 s |
 
@@ -73,14 +79,14 @@ Repaired since: the error of Node on a run of letters without a name in front (c
 | 5242-S1, 5242-S2, c96 F4 (15 digits), c96 N1 | A number behind a string that ends in the name of a secret, or its copy | 0.4.0 hides it, and breaks the JSON in most of these forms |
 | 7569a6ff-B2 | A cookie value with an old marker glued to it, in a document inside a string | 0.4.0 |
 | faf6 D2a, D2b, D3, d997684b-F11 | A document in a line with other text no longer parses | 0.5.0 keeps it whole |
-| all rules of `next` together | 12 to 31% more processor instructions on sources | 0.5.0 |
+| all rules of `next` together | 14 to 26% more processor instructions on sources | 0.5.0 |
 | d997684b-F3 | 700,000 lines take 2.0 to 4.6 s of CPU time | 0.5.0: 0.5 to 0.65 s |
 | 4ce3c25e-Q2 | A path in the middle of a line, and a file name with a digit in backticks, are hidden behind the name of a secret | 0.5.0 and 0.4.0 leave them |
 
 ## Not checked
 
 - fc661667 Fault 1 (an old marker counted twice), 0892e6fa F5 (the function is not exported), one sentence of a commit message, and B-H5b (the review gives no input).
-- The worker and the vault of the scanner were not run, only its planner. The bridge was not run in this comparison; its own tests pass.
+- The worker and the vault of the scanner were not run on these findings, only its planner. The bridge was not run in this comparison; its own tests pass.
 - Linux. Everything ran on macOS with bun 1.3.14 and Node 22.24 and 26.15.
 - The machine was under load, so times are CPU times of single runs.
 
@@ -89,9 +95,8 @@ Repaired since: the error of Node on a run of letters without a name in front (c
 1. Decide on number 1. It is the only value that 0.5.0 hides and `next` shows. Recommended: write it down as a known miss. The form is a value glued to the word `curl`, and 0.5.0 hides it only when an XML element with the same value stands above it.
 2. Repair 2, 4, 5 and 6. Real programs write these forms.
 3. Look at the four documents that 0.5.0 keeps whole, before a consumer finds them.
-4. Correct the entry `quoted-value-with-a-space`.
-5. Put 3, 7 to 18, 20 and 21 into card 4W9L14BF.
-6. #111 needs a decision of its own.
+4. Put 3, 7 to 18, 20 and 21 into card 4W9L14BF.
+5. #111 needs a decision of its own.
 
 ## How to run it again
 
