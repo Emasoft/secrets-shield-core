@@ -31,7 +31,7 @@ Each release, from v0.4.4 on, has these files, and for each of them a `.sha256` 
 
 To ship a copy of the sources inside another repository, with a checksum for each file, see "Vendoring" below.
 
-Under bun the package runs its TypeScript sources. Under Node it runs the JavaScript in `dist/`, which is built from them. The scanner in `scan/` needs bun and is run by its path: `bun node_modules/secrets-shield-core/scan/scan.ts <folder>`.
+Under bun the package runs its TypeScript sources. Under Node it runs the JavaScript in `dist/`, which is built from them. `dist/` is in the release file and not in git, so an install from a git address (`github:Emasoft/secrets-shield-core#...`) works under bun only. The package has no dependencies and no install script. The scanner in `scan/` needs bun and is run by its path: `bun node_modules/secrets-shield-core/scan/scan.ts <folder>`.
 
 ## What it exports
 

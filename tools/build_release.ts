@@ -55,7 +55,7 @@ export function buildRelease(folder: string): string[] {
   // WHY: tsc writes into dist/ and clears nothing there, so the file of a module that was removed or renamed would be packed as if it still existed.
   const stale = [...new Bun.Glob("**/*").scanSync(join(ROOT, "dist"))].filter((file) => !existsSync(join(ROOT, file.replace(/(\.d\.ts|\.js)$/, ".ts"))))
   if (stale.length > 0) throw new Error(`dist/ holds files without a source, empty it first: ${stale.join(", ")}`)
-  run("bun", "pm", "pack", "--ignore-scripts", "--destination", out)
+  run("bun", "pm", "pack", "--destination", out)
   for (const [entry, name] of [["index", "secrets-shield-core"], ["redact_bridge", "redact_bridge"]] as const) run("bun", "build", `core/${entry}.ts`, "--target=node", "--format=esm", "--outfile", join(out, `${name}.mjs`))
   writeFileSync(join(out, "secrets-shield-core.d.mts"), joinTypes((module) => readFileSync(join(ROOT, "dist/core", `${module}.d.ts`), "utf8")))
   const files = readdirSync(out).sort()
