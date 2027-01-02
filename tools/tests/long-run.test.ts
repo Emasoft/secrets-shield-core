@@ -39,7 +39,7 @@ test("every entry point reads a text with a secret and 8 million letters under n
     for (const node of ["node", process.env.SSC_OLD_NODE ?? "node"]) {
       const done = Bun.spawnSync([node, join(import.meta.dir, "long-run-entries.mjs"), built])
       expect(done.stderr.toString().split("\n").find(line => line.includes("Error")) ?? "").toBe("")
-      const { plain, escaped, redactUnlabeled, ...entries } = JSON.parse(done.stdout.toString())
+      const { plain, escaped, redactUnlabeled, repeating, ...entries } = JSON.parse(done.stdout.toString())
       // Two marks: the key at the cut is hidden together with a part of what stands for the middle, and the run is left in two halves.
       const good = { shown: [], keepsEnd: true, unread: 2 }
       expect(entries).toEqual({ redact: good, redactText: good, redactAll: good, redactAnsi: good, redactJsonLine: good, redactDeep: good, redactBlocks: good })
@@ -47,6 +47,9 @@ test("every entry point reads a text with a secret and 8 million letters under n
       const header = ["Authoriz", "ation: Basic "].join("")
       expect(plain).toEqual({ text: `${header}${mark("bearer-token")}\nfile=${mark("unread-run")}\nlast line`, hits: { "bearer-token": 1, "unread-run": 1 } })
       expect(escaped).toBe(`x\n${mark("unread-run")}`)
+      expect(repeating.end).toBe(`\n${["pass", "word="].join("")}${mark("assignment")}\nthe end`)
+      // Time of the processor, so that a busy machine does not fail it. It took about 1 s when this was written.
+      expect(repeating.seconds).toBeLessThan(30)
     }
   } finally {
     rmSync(folder, { recursive: true, force: true })

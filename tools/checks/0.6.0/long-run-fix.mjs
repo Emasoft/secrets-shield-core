@@ -1,14 +1,14 @@
-// node long-run-fix.mjs <lib> <shard> <shards> [<entry>] : every entry point on texts that throw without the second try (secrets-shield-core#111). <lib> as in long-run-heads.mjs.
+// node long-run-fix.mjs <lib> <shard> <shards> [<entry> [<unit>]] : every entry point on texts that throw without the second try (secrets-shield-core#111). <lib> as in long-run-heads.mjs.
 // Each text holds a run of 1.2 million characters with a made-up key where the shortened run is cut, a key in front of it, one behind it, and then a run of 8 million behind a name, the one that throws.
 // Prints one line per text; anything but "ok" is a fault. "ok 2" needed the second try, which leaves the run of 1.2 million unread and counts it; "ok 1" shows no sign of one.
-// 320 texts of up to 20 s each: count the lines, a time limit cuts texts off.
+// 400 texts of up to 20 s each: count the lines, a time limit cuts texts off.
 const [lib, shard, shards] = [process.argv[2], Number(process.argv[3]), Number(process.argv[4])]
 const L = await import(lib)
 const j = (...p) => p.join("")
 const W = j("pa", "ss", "wo", "rd")
 const heads = { none: "", assign: W + "=", quoted: W + ' = "', sk: j("s", "k-"), basic: j("Authoriz", "ation: Basic "), curl: j("curl -u a", ":"), jwt: j("ey", "JhbGciOiJIUzI1NiJ9.eyJ"), flag: "deploy --" + W + " " }
-const N = 8_000_000, KEPT = 65_536
-// WHY the base64 does not repeat itself: a hidden value that does is looked for again at each of its periods, in a long line of JSON for minutes (card 4W9L14BF, item 30).
+const N = 8_000_000, KEPT = 65_536, REPEATS = "QmFzZTY0LXRleHQx/9+b"
+// WHY base64 that does not repeat itself and base64 that does (REPEATS): until item 30 of card 4W9L14BF was repaired, a hidden value that repeats itself took minutes in a long line of JSON.
 const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 let state = 7
 const base64 = n => { const out = Buffer.alloc(n); for (let i = 0; i < n; i++) out[i] = A.charCodeAt(((state = (state * 48271) % 2147483647) >> 8) % 64); return out.toString("latin1") }
@@ -22,8 +22,8 @@ const entries = {
   deep: t => { const r = L.redactDeep({ a: [t], b: key(3) }); return { text: deepText(r.value), hits: r.hits } }, blocks: t => { const r = L.redactBlocks([{ type: "text", text: t }, { type: "tool_result", content: key(3) }]); return { text: deepText(r.content), hits: r.hits } }, ansi: t => L.redactAnsi(t),
 }
 let i = 0
-for (const [e, run] of Object.entries(entries)) for (const [h, head] of Object.entries(heads)) for (const unit of ["a", "0123456789abcdef", "base64", "a.b-c_d/"]) {
-  if ((process.argv[5] ?? e) !== e || i++ % shards !== shard) continue
+for (const [e, run] of Object.entries(entries)) for (const [h, head] of Object.entries(heads)) for (const unit of ["a", "0123456789abcdef", "base64", "a.b-c_d/", REPEATS]) {
+  if ((process.argv[5] ?? e) !== e || (process.argv[6] ?? unit) !== unit || i++ % shards !== shard) continue
   const text = `${key(0)}\n${rep(unit, KEPT - 20)}/${key(1)}/${rep(unit, 1_200_000)}\n${key(2)}\n${head}${rep(unit, N)}\nthe end`
   const t0 = performance.now()
   let r = "ok"

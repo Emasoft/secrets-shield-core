@@ -1905,8 +1905,8 @@ function knownForms(secret: string): Set<string> {
 type Form = { form: string; secret: string; order: number; nth: number }
 /** The order in which copies are hidden: the longest value first, so that a value that contains another is hidden whole, then as they were found. */
 const inOrder = (a: Form, b: Form): number => b.secret.length - a.secret.length || a.order - b.order || a.nth - b.nth
-/** The values of `found`, prepared once for many texts. `count` of them are read; `forms` are in order while there are few; past INDEX_FROM they stand in `index` by their first `key` characters, their length and their text. */
-type Known = { found: Map<string, string>; count: number; forms: Form[]; index: Map<string, Map<number, Map<string, Form>>> | undefined; key: number }
+/** The values of `found`, prepared once for many texts. `count` of them are read; `forms` are in order while there are few; past INDEX_FROM they stand in `index` by their first `key` characters, their length and their text. `long` are those of LONG_FORM characters or more, which are in neither. */
+type Known = { found: Map<string, string>; count: number; long: Form[]; forms: Form[]; index: Map<string, Map<number, Map<string, Form>>> | undefined; key: number }
 
 // WHY the values with a copy in a piece are picked before the piece is cut (TRDD-CAZIKQVH): cutting every piece by every form of every value grew with pieces times values; measured
 // 2026-11-18, 2,000 JSON lines carrying 4,000 values took 12 s in the JSON-line walks, over the 10 s that the host allows a live filter of tool results, and a filter that times out after the tool has run leaves the raw result. A form that is
@@ -1916,6 +1916,11 @@ type Known = { found: Map<string, string>; count: number; forms: Form[]; index: 
 // was faster than the index, which reads every position of the text in JavaScript; from 256 forms on the index was faster in both.
 const INDEX_FROM = 256
 const KEY_MAX = 12
+// WHY a form this long is looked for by placeOfLong and not by the engine: both engines compare a value that repeats itself almost whole at each of its periods when a run of the same letters stands beside it, so the time grew with the
+// square of the length (a password of 1 million characters in a line of JSON took 10 s under Node, TRDD-4W9L14BF, item 30). WHY not every form: for short ones the engine is faster, and what it compares in vain is bounded by their length.
+const LONG_FORM = 8192
+// What placeOfLong lets the engine look for.
+const LONG_HEAD = 64
 /**
  * `found` prepared. WHY the prepared values grow with the map: a walk calls this once per string, and a string with a new value had all of them prepared again, so the time grew with strings times values. Values are only added to a map
  * and stand in it in the order they were added, so the count tells which are new.
@@ -1923,14 +1928,14 @@ const KEY_MAX = 12
  */
 function prepareKnown(found: Map<string, string>, from = 0): Known {
   let known = preparedFor.get(found)
-  if (known === undefined) preparedFor.set(found, (known = { found, count: 0, forms: [], index: undefined, key: KEY_MAX }))
+  if (known === undefined) preparedFor.set(found, (known = { found, count: 0, long: [], forms: [], index: undefined, key: KEY_MAX }))
   if (known.count === found.size) return known
   const added: Form[] = []
   let order = 0
   for (const secret of found.keys()) {
     if (order++ < known.count) continue
     let nth = 0
-    for (const form of knownForms(secret)) added.push({ form, secret, order: from + order, nth: nth++ })
+    for (const form of knownForms(secret)) (form.length < LONG_FORM ? added : known.long).push({ form, secret, order: from + order, nth: nth++ })
   }
   known.count = found.size
   // WHY a loop, not push(...added) or Math.min(...): thousands of arguments can exceed the engine's limit and throw.
@@ -1963,9 +1968,44 @@ function addForm(index: Map<string, Map<number, Map<string, Form>>>, key: number
   if (same === undefined || inOrder(each, same) < 0) byForm.set(each.form, each)
 }
 
-/** Adds to `places` the forms of `known` with a copy in `piece`, each with the places where a copy starts, in order, or with undefined when hidePiece has to look for them. */
+const bordersFor = new WeakMap<Form, Int32Array>()
+/** For each place in `text` the length of the longest beginning of `text` that ends there and is not all of it (Knuth, Morris and Pratt). */
+function bordersOf(text: string): Int32Array {
+  const borders = new Int32Array(text.length)
+  for (let i = 1, size = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i)
+    while (size > 0 && text.charCodeAt(size) !== code) size = borders[size - 1]!
+    if (text.charCodeAt(size) === code) size++
+    borders[i] = size
+  }
+  return borders
+}
+
+/** piece.indexOf(form, from) for a long form, in a time that grows with the length of `piece` only: no character of it is read twice. The engine looks for the first characters, so a text without a copy takes no longer than before. */
+function placeOfLong(piece: string, each: Form, from: number): number {
+  const { form } = each
+  const head = form.slice(0, LONG_HEAD)
+  const next = (at: number): number => (at + form.length > piece.length ? -1 : piece.indexOf(head, at))
+  let at = next(from)
+  if (at < 0) return -1
+  let borders = bordersFor.get(each)
+  if (borders === undefined) bordersFor.set(each, (borders = bordersOf(form)))
+  let same = 0
+  while (at < piece.length) {
+    const code = piece.charCodeAt(at)
+    while (same > 0 && form.charCodeAt(same) !== code) same = borders[same - 1]!
+    if (form.charCodeAt(same) === code) same++
+    at++
+    if (same === form.length) return at - same
+    if (same === 0 && (at = next(at)) < 0) return -1
+  }
+  return -1
+}
+
+/** Adds to `places` the forms of `known` with a copy in `piece`, each with the places where a copy starts, in order, or with undefined when hidePiece has to look for them. A long form is added when its first characters stand in `piece`. */
 function findCopies(piece: string, known: Known, places: Map<Form, number[] | undefined>): void {
-  const { index, key, forms } = known
+  const { index, key, forms, long } = known
+  for (const each of long) if (each.form.length <= piece.length && piece.includes(each.form.slice(0, LONG_HEAD))) places.set(each, undefined)
   if (index === undefined) {
     for (const each of forms) if (piece.includes(each.form)) places.set(each, undefined)
     return
@@ -2057,8 +2097,10 @@ function hidePiece(piece: string, known: readonly Known[]): string {
       copies.push({ at, form })
       return at + size
     }
-    if (starts === undefined) for (let at = piece.indexOf(form.form); at >= 0; ) at = piece.indexOf(form.form, take(at))
-    else {
+    if (starts === undefined) {
+      const find = (from: number): number => (size < LONG_FORM ? piece.indexOf(form.form, from) : placeOfLong(piece, form, from))
+      for (let at = find(0); at >= 0; ) at = find(take(at))
+    } else {
       let from = 0
       for (const at of starts) if (at >= from) from = take(at)
     }

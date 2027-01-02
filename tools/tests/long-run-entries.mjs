@@ -40,4 +40,10 @@ out.redactUnlabeled = L.redactUnlabeled(`a ${fill("0123456789abcdef", 8_000_000)
 const path = fill("a.b/", 8_000_000)
 out.plain = L.redactText(`${basic}${letters(8_000_000)}\nfile=${path}\nlast line`)
 out.escaped = JSON.parse(L.redactText(JSON.stringify({ a: `x\n${path}`, b: basic + letters(8_000_000) })).text).a
+// A hidden value that repeats itself, in a line of JSON beside a shorter run of the same letters (TRDD-4W9L14BF, item 30): a value of 1.6 million took 36 s, and the time grew with the square of the length.
+const name = ["pass", "word="].join("")
+const before = process.cpuUsage()
+const repeating = JSON.parse(L.redactJsonLine(JSON.stringify({ a: `${letters(2_000_000)}\n${name}${letters(4_000_000)}\nthe end` })).text).a
+const used = process.cpuUsage(before)
+out.repeating = { end: repeating.slice(2_000_000), seconds: (used.user + used.system) / 1e6 }
 console.log(JSON.stringify(out))
