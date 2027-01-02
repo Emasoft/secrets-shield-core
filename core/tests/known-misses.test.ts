@@ -1005,8 +1005,10 @@ describe("known miss: a link that another code breaks off", () => {
     const name = ["pass", "word"].join("")
     const key = btoa(["-----BEGIN ", "PRIVATE", " KEY-----\n", "MIIEvQIBADANBgkq".repeat(8)].join(""))
     const lines = key.match(/.{1,64}/g)!
-    for (const text of [`db.io:5432:app:joe:a ${v}`, `::1:5432:app:joe:${v}`, `/var/run/postgresql:5432:app:joe:${v}`, `db:5555:app:joe:${v}`, `${name}s:\n  - |\n    ${v}\n`, `${name}: |\n  ${v} b\n`, `${name}: |\n  sunflower\n`, `+${name}: |\n+  ${v}\n`]) expect(redact(text)).toEqual({ text, hits: {} })
+    for (const text of [`db.io:5432:app:joe:a ${v}`, `db.io:5432:app:DOM\\\\joe:${v}`, `::1:5432:app:joe:${v}`, `/var/run/postgresql:5432:app:joe:${v}`, `db:5555:app:joe:${v}`, `${name}s:\n  - |\n    ${v}\n`, `${name}: |\n  ${v} b\n`, `${name}: |\n  sunflower\n`, `+${name}: |\n+  ${v}\n`]) expect(redact(text)).toEqual({ text, hits: {} })
     expect(redact(`auth: ${btoa(`joe:${v}`)}`).text).toContain(btoa(`joe:${v}`))
+    const inFront = btoa(`Bag Attributes\n${atob(key)}`)
+    expect(redact(inFront).text).toBe(inFront)
     for (const text of [lines.join("\\\n"), lines.map(line => `+${line}`).join("\n")]) expect(redact(text).text).toContain(lines[1]!)
     for (const text of [`db.io:5432:app:joe:${v}`, `${name}: |\n  ${v}\n`]) expect(redact(text).text).not.toContain(v)
     expect(redact(lines.join("\n")).hits).toEqual({ "private-key": 1 })

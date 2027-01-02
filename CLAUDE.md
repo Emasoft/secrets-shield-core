@@ -81,6 +81,7 @@ Some of these tools may be missing on a new machine. Install them, or say in the
 6. Cards: 4W9L14BF (the list of small faults; its item 13 is solved in part by #29), WCBH51UV (all Emasoft plugins use this library), V6AGQ5DC (half a link code stays as text). The cards in `testing` wait for 0.5.0.
 
 7. **#110: credentials that only the format of a file marks**, is built on `next` (`core/credential-files.ts`) and closes with 0.6.0. The branch `wip-110` is an outdated state and must not be used.
+8. **#111: a value of about 6 million characters makes `redact` throw under Node**, in 0.4.0 and 0.5.0 too. Not repaired. A run of that length with no name in front of it is repaired on `next`, with a test (`tools/tests/long-run.test.ts`).
 
 Issues that stay as they are:
 
