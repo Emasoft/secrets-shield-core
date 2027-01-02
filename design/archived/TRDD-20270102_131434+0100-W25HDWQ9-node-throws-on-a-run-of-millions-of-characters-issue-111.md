@@ -1,10 +1,10 @@
 ---
 trdd-id: W25HDWQ9
 title: Node throws on a run of millions of characters, issue 111
-column: todo
-status: tasked
+column: complete
+status: archived
 created: 2027-01-02T13:14:34+0100
-updated: 2027-01-02T13:15:34+0100
+updated: 2027-01-02T14:01:32+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -24,6 +24,7 @@ secrets-shield-core#111. Under Node `redact` throws a RangeError (the other entr
 ## Approval log
 
 - 2027-01-02T13:14:34+0100 — MANDATE issued by main-agent@secrets-shield-core (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2027-01-02T14:01:32+0100 — COMPLETE by main-agent@secrets-shield-core. archived as complete (from column todo).
 
 ## Measured on 2027-01-02, Node 26.15.1, redact on next
 
@@ -44,3 +45,15 @@ secrets-shield-core#111. Under Node `redact` throws a RangeError (the other entr
 ## Values that must be reached, set before the work
 
 1. Every text of the two programs works at 8 million characters through redact, redactText, redactJsonLine, redactDeep, redactBlocks, redactAnsi, redactAll and the bridge, under Node 20 and 26. 2. A made-up key in front of the run, behind it and across the cut never shows. 3. A JSON line stays JSON. 4. For texts under the limit the result is the same as before, byte for byte, on 100,000 generated texts. 5. A test under Node pins it (tools/tests/long-run.test.ts).
+
+## Progress
+
+2027-01-02: built in d4692432 (core/long-runs.ts). Differences from the design: `=` belongs to the characters of a run, because a run with it throws too, and the name of an assignment in front of the run stays; a long run beside a mark is marked as well, because a rule of fixed length can take a part of the stand-in; the opt-in pass for unlabeled tokens gets the second try too, because it threw on hex digits alone. The passes for cards, email and home paths did not throw on any of 54 texts.
+
+## Acceptance
+
+- [x] 320 texts of 9 million characters, ten ways in (redact, redactText, redactAll, with unlabeled, redactJsonLine with plain and with written slashes, JSON lines in redactText, redactDeep, redactBlocks, redactAnsi), Node 26: none throws, and no half of the four made-up keys shows, one of them across the cut (tools/checks/0.6.0/long-run-fix.mjs). Of the 64 that were tried on the code before, 15 threw; all 15 are read now
+- [x] The bridge built for Node answers the same kind of text in the ops without a name, both, all, jsonl and ansi
+- [x] A JSON line stays JSON
+- [x] 100,000 generated texts of up to 9 pieces through 7 entry points: the same result as before; a planted difference was found
+- [x] tools/tests/long-run.test.ts pins it under Node 26 and Node 20.20.2; the whole suite passes on a clean clone of d4692432: 2,132 pass, 0 fail

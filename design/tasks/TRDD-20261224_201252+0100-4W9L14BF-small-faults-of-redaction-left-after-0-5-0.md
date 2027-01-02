@@ -4,7 +4,7 @@ title: Small faults of redaction left after 0.5.0
 column: backburner
 status: tasked
 created: 2026-12-24T20:12:52+0100
-updated: 2027-01-02T13:16:52+0100
+updated: 2027-01-02T14:01:27+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -60,3 +60,4 @@ Found by the reviews of 0.5.0-rc8 and by the janitor on 2026-12-24. All of them 
 27. The cookie pass hides a placeholder in single braces (`session={sid}` in a Cookie header, as an f-string writes it) as if it were a value. `${SID}` and `<sid>` stay. docs/API.md says that the pass leaves placeholders. A false hit, nothing shows.
 28. Names that glue token, secret or pwd to another word (APITOKEN, JWTSECRET, DBPWD) are not read as names of a secret: secrets-shield-core#113.
 29. redactAnsi leaves the whole body of a private key visible when a colour code with no end (ESC [, also with a blank or digits behind it, or the 8-bit CSI) stands right before its BEGIN line: SEQUENCE in core/ansi.ts takes the five dashes and the B for the rest of the code. redact hides the same text, and so does redactAnsi behind a whole colour code. The known miss ansi-escape-eats-first-letter names keys of one word, not this. Repair this one first: a whole key shows.
+30. A hidden value that repeats itself (a period of 20 characters, say) beside another long run of the same letters costs time with the square of the length in a line of JSON under Node: 2.4 s for 500,000 characters, 9.7 s for 1 million, 45 s for 2 million. 0.5.0 takes as long. findCopies and hidePiece look at each period. Base64 that does not repeat itself takes 2 s for 8 million. Found while checking secrets-shield-core#111.
