@@ -65,6 +65,8 @@ bun tools/checks/reviews/recheck/verify.ts light       # and: scan, speed <f1|f2
 bun tools/checks/reviews/recheck/attack-110/a.ts       # 82 ordinary texts, 10 of them change; b.ts: 108 forms of credential files
 ```
 
+`recheck/notes/` holds the smaller programs of the same day, as they were: those that traced the losses of the first version of #110 (`cause`, `verify-cause`), its attack (`attack`) and single probes. They name their versions with the word `VERSIONS` in the path. Replace it by your folder before you run one; `c938f4b8` is the first version.
+
 `NEW` in the outputs is this checkout, `BEFORE` is `next` without the rules of #110, `V050` and `V040` are the two release lines. `verify.ts node` needs the four versions of `core/patterns.ts` built for Node (`bun build --target=node --format=esm`) in the folder that `BUILT` names.
 
 ## Changed copies of the library

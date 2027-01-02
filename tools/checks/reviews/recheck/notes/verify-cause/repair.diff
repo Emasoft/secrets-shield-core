@@ -1,0 +1,157 @@
+--- a/core/patterns.ts
++++ b/core/patterns.ts
+@@ -218,12 +218,46 @@
+   return name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase().replace(/[-.]/g, '_')
+ }
+ 
++// The pass of core/credential-files.ts runs inside redactInto, so its marks and the values it records change what later readings see: a mark in front of `mysql` made it the start of a word, and a value that
++// took a terminal code left no second reading. Both showed a value that the version before the pass hid. So where the pass changes a reading, the text is read a second time without it, and what either reading
++// hides is hidden (secrets-shield-core#110).
++// Set while the reading without the pass of the credential files runs: that reading is the one of the version before the pass.
++let isFilesOff = false
++// Counts the places where the pass changed a reading. Where it did not move, the two readings are the same and the second one is not made.
++let filesSeen = 0
++function without<T>(run: () => T): T {
++  const was = isFilesOff
++  isFilesOff = true
++  try {
++    return run()
++  } finally {
++    isFilesOff = was
++  }
++}
++
++/** One string of two readings of `original`: what either hides, line by line, a JSON line string by string. `first` stays when the two cannot be joined. */
++function joinReadings(original: string, first: string, second: string, hits: Hits): string {
++  if (first === second) return first
++  const [lines, one, two] = [original.split("\n"), first.split("\n"), second.split("\n")]
++  if (lines.length !== one.length || lines.length !== two.length) return keepDocuments(original, hideBoth(original, first, second, hits))
++  const joined = lines.map((line, i) => (isJsonDocument(line) && isJsonDocument(one[i]!) ? hideBothStrings(line, one[i]!, two[i]!, hits) : hideBoth(line, one[i]!, two[i]!, hits)))
++  return keepDocuments(original, joined.join("\n"))
++}
++
+ // WHY three more name regexes (TRDD-0UVFDPQP, secrets-shield-core#7), matched on snakeName(name) except EXTRA:
+ // GLUED: `PGPASSWORD`, `MYSQLPASSWORD` and `newpassword` write the secret word with no joiner, so SECRET_NAME (which wants `_`, `.`, `-` or an edge before it) missed them and `PGPASSWORD=...` stayed visible even as a whole line.
+ // EXTRA: `SSHPASS` (read by `sshpass -e`) and `REDISCLI_AUTH` (read by `redis-cli`) are password variables that hold no secret word; `identitytoken` and `registrytoken` stand in a Docker config.json (secrets-shield-core#110). WHY the RAW name, exact upper case: on snakeName a JSON pair `"sshpass": "1.10-1"` (the version of the npm package sshpass) was hidden.
+ // SESSION: a bare `session`, `sessionid` or `sessid` is a secret only with a key-shaped value, like STORAGE_KEY: `session=<44 base64>` was visible, but `SESSION=dev` or `session=1` must not be hidden.
+ const GLUED_SECRET_NAME = /[a-z0-9](password|passwd|passphrase)$/
+-const EXTRA_SECRET_NAME = /^(SSHPASS|REDISCLI_AUTH|identitytoken|registrytoken)$/
++const DOCKER_NAME = /^(identitytoken|registrytoken)$/
++const EXTRA_SECRET_NAME = {
++  test: (name: string): boolean => {
++    if (/^(SSHPASS|REDISCLI_AUTH)$/.test(name)) return true
++    if (isFilesOff || !DOCKER_NAME.test(name)) return false
++    filesSeen++
++    return true
++  },
++}
+ const SESSION_STRONG_NAME = /^(session|sessionid|sessid)$/
+ 
+ function isSecretName(name: string): boolean {
+@@ -1736,11 +1770,13 @@
+ 
+ /** The values that only the format of a file marks (core/credential-files.ts). WHY last: it can only add, and no value that it leaves in part goes back to another rule. */
+ function redactCredentialFiles(text: string, hits: Hits, found: Map<string, string>, isWalked: boolean): string {
++  if (isFilesOff) return text
+   let out = text
+   // From the end, so the places of the spans before stay right.
+   for (const { start, end, kind } of credentialSpans(text, isSecretName, looksSecret, isWalked).reverse()) {
+     const value = text.slice(start, end)
+     if (!Object.is(value.replace(MARKS, ""), value)) continue
++    filesSeen++
+     hits[kind] = (hits[kind] ?? 0) + 1
+     if (propagates(value)) found.set(value, kind)
+     out = out.slice(0, start) + mark(kind) + out.slice(end)
+@@ -2062,6 +2098,15 @@
+ 
+ /** redact without keepDocuments: `text` with each secret replaced by its mark and nothing else changed, also when a JSON document in it is broken by that. For a caller that has to find the place of each mark (scan/redact.ts). */
+ export function redactAsText(text: string): { text: string; hits: Hits } {
++  const seen = filesSeen
++  const on = textByRules(text)
++  if (isFilesOff || filesSeen === seen) return on
++  const off = without(() => textByRules(text))
++  const hits: Hits = { ...off.hits }
++  return { text: hideBoth(text, off.text, on.text, hits), hits }
++}
++
++function textByRules(text: string): { text: string; hits: Hits } {
+   const hits: Hits = {}
+   const found = new Map<string, string>()
+   return { text: readPastCodes(text, hits, found, readPieceAndKnown), hits }
+@@ -2733,6 +2778,27 @@
+  * Walks 3 and 4 then read each JSON line of a string as JSON (readJsonLines, TRDD-CAZIKQVH).
+  */
+ export function redactDeep(value: unknown): { value: unknown; hits: Hits } {
++  const seen = filesSeen
++  const on = deepByRules(value)
++  if (isFilesOff || filesSeen === seen) return on
++  const off = without(() => deepByRules(value))
++  const originals: string[] = []
++  const wider: string[] = []
++  mapStrings(value, node => (originals.push(node), node))
++  mapStrings(on.value, node => (wider.push(node), node))
++  const hits: Hits = { ...off.hits }
++  let i = 0
++  let isChanged = false
++  const joined = mapStrings(off.value, node => {
++    const at = i++
++    const next = joinReadings(originals[at]!, node, wider[at]!, hits)
++    if (!Object.is(next, node)) isChanged = true
++    return next
++  })
++  return { value: isChanged ? joined : off.value, hits }
++}
++
++function deepByRules(value: unknown): { value: unknown; hits: Hits } {
+   const hits: Hits = {}
+   const found = new Map<string, string>()
+   const originals: string[] = []
+@@ -3058,6 +3124,27 @@
+ }
+ 
+ function readJsonLine(line: string, keep: typeof keepDocuments): { text: string; hits: Hits } {
++  const seen = filesSeen
++  const on = lineByRules(line, keep)
++  if (isFilesOff || filesSeen === seen) return on
++  // A line that is not JSON goes through redact(), which joins the two readings itself.
++  try {
++    JSON.parse(line)
++  } catch {
++    return on
++  }
++  const off = without(() => lineByRules(line, keep))
++  const hits: Hits = { ...off.hits }
++  const both = hideBothStrings(line, off.text, on.text, hits)
++  try {
++    JSON.parse(both)
++  } catch {
++    return off
++  }
++  return { text: both, hits }
++}
++
++function lineByRules(line: string, keep: typeof keepDocuments): { text: string; hits: Hits } {
+   try {
+     JSON.parse(line)
+   } catch {
+@@ -3222,6 +3309,20 @@
+  * Walks 3 and 4 then read each JSON line of a text as JSON (readJsonLines, TRDD-CAZIKQVH).
+  */
+ export function redactBlocks(content: readonly Block[]): { content: Block[]; hits: Hits } {
++  const seen = filesSeen
++  const on = blocksByRules(content)
++  if (isFilesOff || filesSeen === seen) return on
++  const off = without(() => blocksByRules(content))
++  const originals: string[] = []
++  const wider: string[] = []
++  mapBlockTexts(content, text => (originals.push(text), text))
++  mapBlockTexts(on.content, text => (wider.push(text), text))
++  const hits: Hits = { ...off.hits }
++  let i = 0
++  return { content: mapBlockTexts(off.content, text => { const at = i++; return joinReadings(originals[at]!, text, wider[at]!, hits) }), hits }
++}
++
++function blocksByRules(content: readonly Block[]): { content: Block[]; hits: Hits } {
+   const hits: Hits = {}
+   const found = new Map<string, string>()
+   const originals: string[] = []

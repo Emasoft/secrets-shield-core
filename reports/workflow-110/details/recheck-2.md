@@ -1,6 +1,6 @@
 # Recheck 2: the findings of three reviews, run again today
 
-> Working report of an agent, 2027-01-02. NEW is the first version of the rules for credential files (c938f4b8), BEFORE is 62f197ed, V050 is 832b6f55, V040 is v0.4.0. What holds today is in the report one folder up. The programs are in `tools/checks/reviews/recheck/`.
+> Working report of an agent, 2027-01-02. NEW is the first version of the rules for credential files (c938f4b8), BEFORE is 62f197ed, V050 is 832b6f55, V040 is v0.4.0. What holds today is in the report one folder up. The programs that still serve are in `tools/checks/reviews/recheck/`, the others that this report names in `notes/` there. The exact input of an item stands in its program, not always here.
 
 Reviews: A = c1b4f396 and e00e0906 (ids R1-), B = 1474769d (R2-), C = 290c585f (R3-).
 Trees: NEW NEW, BEFORE BEFORE, V050, V040. Bun 1.3.14.

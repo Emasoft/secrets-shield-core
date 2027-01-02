@@ -1,6 +1,6 @@
 # Attack on core/credential-files.ts (frozen copy NEW), secrets-shield-core#110
 
-> Working report of an agent, 2027-01-02. NEW is the first version of the rules for credential files (c938f4b8), BEFORE is 62f197ed, V050 is 832b6f55, V040 is v0.4.0. What holds today is in the report one folder up. The programs are in `tools/checks/reviews/recheck/`.
+> Working report of an agent, 2027-01-02. NEW is the first version of the rules for credential files (c938f4b8), BEFORE is 62f197ed, V050 is 832b6f55, V040 is v0.4.0. What holds today is in the report one folder up. The programs that still serve are in `tools/checks/reviews/recheck/`, the others that this report names in `notes/` there. The exact input of an item stands in its program, not always here.
 
 `<v>` is a value made up at run time, `<mark>` is the redaction mark. NEW=NEW, BEFORE=BEFORE. Scripts are in `s/` next to this file:
 `a.ts` ordinary text, `b.ts` real forms, `c.ts` and `c2.ts` time, `d.ts` state, `p.ts` prototype on the copy `s/patched.ts`.
@@ -44,7 +44,7 @@ In the inputs `K` stands for a secret name and `/` for a line break.
 Only F4a was tried in the prototype.
 
 ### F5 broken output and miss: .pgpass
-- A quote in the password: [REDACTED] becomes `h:5432:d:u:<mark>"<b>`, so the tail shows behind a mark. Same with `'`.
+- A quote in the password (host `h`, port `5432`, database `d`, user `u`, password `<a>` and `<b>` with a quote between them) becomes `h:5432:d:u:<mark>"<b>`, so the tail shows behind a mark. Same with `'`.
 - Missed whole: `<a>\:<b>` (the escaped colon of the format), a trailing space, a BOM on line 1, an indented line (heredoc), a host with `_` (`db_primary`, usual in compose files), `/socket/dir`, bare or escaped IPv6, user `DOM\\admin`, `echo <line> >> ~/.pgpass` unquoted, `cat -n` and `grep -n` output, a ` # comment` behind (libpq would read that as part of the password, so low).
 - Change: two regular expressions. Bare line: `^[ \t]*HOST:PORT:DB:USER:((?:\\[^\r\n]|[^\s:\\]){3,200})(?=[ \t]*\r?$)` with `_` in HOST. Quoted string: the present one, closed by the same quote that opened it (`(?<=(["']))...(?=\1)`).
 - Prototype of the bare-line one: escaped colon, `"` and `'` taken whole; 4 ms at 400 KB. The quoted one, and its effect on ordinary text, were not tried.

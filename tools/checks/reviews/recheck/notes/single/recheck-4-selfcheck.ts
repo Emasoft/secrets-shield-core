@@ -1,0 +1,5 @@
+const m = await import('VERSIONS/c938f4b8/core/patterns.ts')
+const text = await Bun.file(process.argv[2]!).text()
+const out = m.redact(text)
+const a = text.split('\n'), b = out.text.split('\n')
+console.log('hits=' + JSON.stringify(out.hits), 'changed-lines=' + a.map((l, i) => (l !== b[i] ? i + 1 : 0)).filter(Boolean).join(','))

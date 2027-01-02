@@ -1,6 +1,6 @@
 # Issue 110: why the new pass showed values, and the repair
 
-> Working report of an agent, 2027-01-02. NEW is the first version of the rules for credential files (c938f4b8), BEFORE is 62f197ed, V050 is 832b6f55, V040 is v0.4.0. What holds today is in the report one folder up. The programs are in `tools/checks/reviews/recheck/`.
+> Working report of an agent, 2027-01-02. NEW is the first version of the rules for credential files (c938f4b8), BEFORE is 62f197ed, V050 is 832b6f55, V040 is v0.4.0. What holds today is in the report one folder up. The programs that still serve are in `tools/checks/reviews/recheck/`, the others that this report names in `notes/` there. The exact input of an item stands in its program, not always here.
 
 Code measured: `NEW` (next plus `core/credential-files.ts`). BEFORE = `BEFORE`. The repair is in `cause/core` (only `patterns.ts` differs from `NEW/core`). The full test suite was not run.
 
@@ -8,7 +8,7 @@ Code measured: `NEW` (next plus `core/credential-files.ts`). BEFORE = `BEFORE`. 
 
 `redactInto` calls the new pass last (`core/patterns.ts:1734`, function at 1737-1749, it records values in `found` at 1745). `redactInto` is not the last step of a redaction: later readings of the same text are compared with and built on its output. The marks of the pass change what those readings see.
 
-1. **A mark starts a new word.** Smallest text: `JSON.stringify({a: T, auth: <B>})`, T = `s://[REDACTED]@<B>mysql <w>curl -u:<v>`, through `redactText`. `<B>` is base64 of `u:<v>` without `=` padding. With `<B>` in front, `mysql` is glued to a word and is not read as a command. The mark in the place of `<B>` frees it, the reading takes `mysql` as a command and passes over the `curl` behind it (`core/tool-commands.ts:168`, by the trace of the interrupted run), so `curl -u` is not read. With a padded `<B>` (ends in `=`) BEFORE shows `<v>` too.
+1. **A mark starts a new word.** Smallest text: `JSON.stringify({a: T, auth: <B>})`, T = a URL with the scheme `s`, the user `u` and the password `<w>`, and right behind it `@<B>mysql <w>curl -u:<v>`, through `redactText`. `<B>` is base64 of `u:<v>` without `=` padding. With `<B>` in front, `mysql` is glued to a word and is not read as a command. The mark in the place of `<B>` frees it, the reading takes `mysql` as a command and passes over the `curl` behind it (`core/tool-commands.ts:168`, by the trace of the interrupted run), so `curl -u` is not read. With a padded `<B>` (ends in `=`) BEFORE shows `<v>` too.
 2. **The pass takes a terminal code with the value.** Smallest text: `JSON.stringify({a: T})`, T = `<v>mysql -p<w>"passwd":"<v>"h:9:a:b:<v>ESC[31m`, through `redactJsonLine`. The `.pgpass` span of the pass ends in the code (20 of 20 runs; `core/credential-files.ts:26`, the password class allows ESC). BEFORE keeps the code and therefore reads the string a second time (`hideRestPastCodes`), which hides `<w>`. NEW has no code left (by the trace of the interrupted run).
 
 Smallest texts on each version, 20 random rounds, number of rounds that show the value:

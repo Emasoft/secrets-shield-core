@@ -100,7 +100,7 @@ Repaired since: the error of Node on a run of letters without a name in front (c
 
 ## The working reports
 
-`details/` holds the nine reports of the agents: the attack, the cause of the losses with a second design, two verifications, and the five tables of the old reviews with each item, its input and what each version does. Read the row there before you repair a finding.
+`details/` holds the nine reports of the agents: the attack, the cause of the losses with a second design, two verifications, and the five tables of the old reviews with what each version does for each item. Read the row there before you repair a finding. Its exact input is in the program: search the id (for example `R1-2.2a`) in `tools/checks/reviews/recheck/verify.ts` and `recheck-1.ts` to `recheck-5.ts`.
 
 ## How to run it again
 
