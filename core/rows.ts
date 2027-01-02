@@ -1,6 +1,6 @@
 // Which conversation rows secret-shield scans, and the row it stores instead: no `$`.
 
-import { countOf, redactBlocks, withhold, type Hits } from './patterns'
+import { countOf, redactBlocks, withhold, type Hits } from './patterns.ts'
 
 type Block = { type: string; [field: string]: unknown }
 type Row = { door: string; message: { content: readonly Block[] } }

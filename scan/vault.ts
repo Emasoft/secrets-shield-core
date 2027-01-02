@@ -16,7 +16,7 @@ import { Database } from 'bun:sqlite'
 export const VAULT_DIR_ENV = 'SECRETS_SHIELD_VAULT_DIR'
 export const VAULT_FILE = 'vault.db'
 const BUSY_TIMEOUT_MS = 10_000
-// WHY a constant: CPV v5.23.1's skill audit flagged the template literal passed to db.exec() here as command injection (CRITICAL). The only variable part is the numeric constant BUSY_TIMEOUT_MS, so no input reaches the statement; building the text once outside the call satisfies the audit without suppressing it.
+// WHY a constant: a code scanner that some consumers run (version 5.23.1) flagged the template literal passed to db.exec() here as command injection (CRITICAL). The only variable part is the numeric constant BUSY_TIMEOUT_MS, so no input reaches the statement; building the text once outside the call satisfies that scanner without suppressing it.
 const BUSY_TIMEOUT_PRAGMA = `PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 

@@ -1,8 +1,8 @@
 // secrets-shield scan, increment 1a (TRDD-BAQB9SYO; redact mode, increment 3 step 3a-2): scans a project folder for secrets with the shield core and writes one JSON line per finding; with --redact it also replaces each secret in the files with a marker and keeps the value in the vault (vault.ts).
 // Run, from the Core root: bun run scan/scan.ts [options] [root]
-// Options: --all (gitignored and hidden files too, plus each repo .git/config) · --passes secrets,cards (default; email and home are opt-in; with --redact the home pass rewrites paths to ~ and is not restorable) · --jobs N · --out PATH · --max-file-mb N (64) · --max-large-mb N (1024, at least --max-file-mb; with --redact only) · --file-timeout-base S (30) · --file-timeout-per-mb S (5) · --redact · --min-age-minutes N (10; with --redact a file modified within N minutes is not written).
+// Options: --all (gitignored files too, hidden ones included, plus each repo .git/config; hidden files git does not ignore are scanned without it) · --passes secrets,cards (default; email and home are opt-in; with --redact the home pass rewrites paths to ~ and is not restorable) · --jobs N · --out PATH · --max-file-mb N (64) · --max-large-mb N (1024, at least --max-file-mb; with --redact only) · --file-timeout-base S (30) · --file-timeout-per-mb S (5) · --redact · --min-age-minutes N (10; with --redact a file modified within N minutes is not written).
 // Records (never a matched value or any text of a scanned file): {"type":"finding","path","kind","line"|null,"count"} · {"type":"skip","path","reason"} · with --redact {"type":"residual","path","kind","count"} (what the passes still find between the markers of a file that was written) · {"type":"summary",...} last.
-// Exit: 0 complete with no findings (with --redact: complete and every finding redacted, no residual) · 1 complete with findings (with --redact: findings_not_redacted or residual above 0) · 3 incomplete (a timeout, read-error, crash, git-error or unreadable-dir skip) · 2 usage or fatal error (with --redact also a vault failure).
+// Exit: 0 complete with no findings (with --redact: complete, nothing but home paths left unredacted, no residual) · 1 complete with findings (with --redact: findings_not_redacted or residual above 0; home hits are not in that count) · 3 incomplete (a timeout, read-error, crash, git-error or unreadable-dir skip) · 2 usage or fatal error (with --redact also a vault failure).
 // A .jsonl or .ndjson file is read JSON-aware in both modes (jsonl.ts, spec R6). The summary holds jsonl_lines_not_json, the number of non-blank lines of those files that are not JSON (they are read as text). A finding of kind json-unredactable is a JSON line the shield could not hide without breaking it; with --redact the file is then skipped as json-broken, as it is when the rewrite would leave a line that parsed before unparseable.
 // With --redact the worker sweeps the plan for copies of each redacted value that no pass matched, and runs the passes again over the text between the markers of the new file (redact.ts: sweepPlan, residualHits); while that re-scan finds something it runs another round (at most 3, summary rounds_used_max) and writes once after the last one. The summary then says residual_check "run" and holds the residual total of what is still found after the last round. A residual hit does not stop the write (the restore check passed); it makes the run exit 1.
 // With --redact a text file over --max-file-mb and up to --max-large-mb goes to the large lane (one such file at a time, one dedicated worker; summary large_lane_files); a text file over --max-large-mb is neither scanned nor redacted: a skip record not-scanned-too-large, counted in files_not_scanned, and the run is incomplete (exit 3). A binary file over --max-file-mb stays an ordinary binary skip. The home pass with --redact runs last on the final text and its rewrites are neither vaulted nor restorable (summary home_rewrites); home hits are findings of kind home and never count as findings_not_redacted.
@@ -18,10 +18,11 @@ import { fileURLToPath } from 'node:url'
 import { isPass, PASS_ORDER, type Pass } from '../core/pipeline.ts'
 import { findGitTop, newStats, noteSkip, SKIP_REASONS, walkFiles, type FileItem, type SetStats, type SkipReason } from './fileset.ts'
 import { HOME_KIND, WRITE_SKIP_REASONS, type RedactJob, type RedactReply, type WriteSkipReason } from './redact.ts'
+import { VERSION } from './version.ts'
 
 const MB = 1048576
 const HERE = dirname(fileURLToPath(import.meta.url))
-const PLUGIN_ROOT = resolve(HERE, '..')
+const ROOT = resolve(HERE, '..')
 const WORKER = join(HERE, 'worker.ts')
 // The skip reason of a text file over --max-large-mb (spec R8): a record of the findings file, counted in files_not_scanned.
 const NOT_SCANNED = 'not-scanned-too-large'
@@ -159,7 +160,7 @@ function insideWorkTree(outFile: string): boolean {
 
 // sha256 over the files of the shield core (core/*.ts and core/rules/*.ts) in sorted order of relative path; per file: the relative path, a NUL byte, the bytes, a NUL byte.
 function coreSha256(): string {
-  const core = join(PLUGIN_ROOT, 'core')
+  const core = join(ROOT, 'core')
   const rels = [...readdirSync(core).filter((name) => name.endsWith('.ts')), ...readdirSync(join(core, 'rules')).filter((name) => name.endsWith('.ts')).map((name) => `rules/${name}`)]
   rels.sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)))
   const hash = createHash('sha256')
@@ -172,17 +173,15 @@ function coreSha256(): string {
   return hash.digest('hex')
 }
 
-function pluginVersion(): string {
-  // WHY the environment variable is read first: a copy of scan.ts vendored byte-identical into another repo has no .claude-plugin/plugin.json under its PLUGIN_ROOT, so the manifest read alone exits 2 on every scan; that caller sets SHIELD_SCAN_VERSION instead. The value goes verbatim into the summary JSON, so a set value that is empty, longer than 64 characters, or contains whitespace or a control character fails fast, with no fallback to plugin.json.
-  // WHY the name has no SECRET in it: the CPV skillaudit rule CRED_ENV_READ matches env names that contain SECRET, so the former name SECRETS_SHIELD_SCAN_VERSION blocked the publish gate although this is a plain version string.
+function reportedVersion(): string {
+  // WHY the environment variable is read first: a caller that vendors these sources may need the summary to carry its own version. The value goes verbatim into the summary JSON, so a set value that is empty, longer than 64 characters, or contains whitespace or a control character fails fast, with no fallback.
+  // WHY the name has no SECRET in it: a code scanner reports the read of an env name that contains SECRET, so the former name SECRETS_SHIELD_SCAN_VERSION failed the checks of projects that hold a copy, although this is a plain version string.
   const override = process.env.SHIELD_SCAN_VERSION
   if (override !== undefined) {
     if (override === '' || override.length > 64 || /[\s\p{Cc}]/u.test(override)) throw new ScanError('SHIELD_SCAN_VERSION is set but empty or malformed')
     return override
   }
-  const version = (JSON.parse(readFileSync(join(PLUGIN_ROOT, '.claude-plugin', 'plugin.json'), 'utf8')) as { version?: unknown }).version
-  if (typeof version !== 'string') throw new ScanError('plugin.json holds no version')
-  return version
+  return VERSION
 }
 
 type Hits = Record<string, number>
@@ -314,8 +313,8 @@ async function main(): Promise<{ code: number; stdout: string }> {
   const started = performance.now()
   const opts = parseArgs(process.argv.slice(2))
   if (spawnSync('git', ['--version'], { stdio: 'ignore' }).status !== 0) return fatal('git is not installed or not on PATH')
-  // WHY both values are read here, after the arguments and the git check and before the findings file, the vault or any file is touched: a malformed SHIELD_SCAN_VERSION or an unreadable manifest must fail before a file is read or rewritten (a --redact run would otherwise rewrite files and only then exit 2 at the summary). A ScanError reaches the rejection handler at the end of this file, which prints its fixed text and exits 2.
-  const version = pluginVersion()
+  // WHY both values are read here, after the arguments and the git check and before the findings file, the vault or any file is touched: a malformed SHIELD_SCAN_VERSION must fail before a file is read or rewritten (a --redact run would otherwise rewrite files and only then exit 2 at the summary). A ScanError reaches the rejection handler at the end of this file, which prints its fixed text and exits 2.
+  const version = reportedVersion()
   const coreHash = coreSha256()
 
   const outFile = resolve(opts.out ?? join(homedir(), '.secrets_shield', 'scans', `${basename(opts.root) || 'root'}-${stamp(new Date())}.jsonl`))
@@ -477,6 +476,8 @@ async function main(): Promise<{ code: number; stdout: string }> {
   const total = findings.reduce((sum, f) => sum + f.count, 0)
   const summary = JSON.stringify({
     type: 'summary',
+    version,
+    // The same value under the name that the summary had before v0.4.4: callers read it.
     plugin_version: version,
     core_sha256: coreHash,
     passes: opts.passes,

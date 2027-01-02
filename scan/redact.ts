@@ -9,7 +9,7 @@ import type { VaultEntry } from './vault.ts'
 
 // The core exports the grammar of its own marker `mark(kind)` = [JANITOR-REDACTED:<kind>] only as MARK_BODY, with no capture group, so it is rebuilt here with the kind captured; the unit test pins the two against each other.
 export const CORE_MARKER = String.raw`\[JANITOR-REDACTED:([A-Za-z0-9_-]+)\]`
-// The marker this module writes, [REDACTED-BY-SECRET-SHIELD. Type: <kind>. ID: <uuid>], comes from the core (core/marker.ts), so the live mod and this scan write and read one grammar (TRDD-DSXC9MP9). Re-exported for restore.ts, jsonl.ts and the tests.
+// The marker this module writes, [REDACTED-BY-SECRET-SHIELD. Type: <kind>. ID: <uuid>], comes from the core (core/marker.ts), so a live filter and this scan write and read one grammar (TRDD-DSXC9MP9). Re-exported for restore.ts, jsonl.ts and the tests.
 export { SHIELD_MARKER, shieldMarker }
 
 // Why a file with findings was not written (spec R7), in the order the worker checks them. Each is a skip record of the findings file and the file's findings count as findings_not_redacted.

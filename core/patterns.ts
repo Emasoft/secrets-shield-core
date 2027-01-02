@@ -1,12 +1,13 @@
-// Pure secret detection and redaction: no `$`, so tests and other mods can import it.
+// Pure secret detection and redaction: no host API, so tests and any program can import it.
 
-import { anthropicKey, huggingfaceToken, openaiKey48, openaiLegacyKey, openaiProjectKey } from './rules/ai'
-import { awsAccessKey, awsSecretKeyAssignment, awsSecretKeyJson, awsSessionToken, digitaloceanOAuthToken, digitaloceanPat, digitaloceanRefreshToken, googleApiKey, googleOAuthAccessToken, googleOAuthClientSecret, googleOAuthRefreshToken } from './rules/cloud'
-import { githubTokenClassic, githubTokenFineGrained, gitlabAgentToken, gitlabCicdJobToken, gitlabDeployToken, gitlabFeatureFlagClientToken, gitlabFeedToken, gitlabIncomingMailToken, gitlabOAuthAppSecretRule, gitlabPat, gitlabRunnerRegistrationToken, gitlabRunnerToken, gitlabScimToken, gitlabSessionCookie, gitlabSessionCookieValueFirst, gitlabTriggerToken, gitlabWorkspaceTokenRule } from './rules/code-hosts'
-import { dockerPat, npmrcAuthToken, npmToken, pypiToken, sendgridKey, xmlPassword } from './rules/dev-services'
-import { bearerBare, bearerToken, jwt, jwtWide, privateKey, sshPublicKey } from './rules/key-material'
-import { slackAppToken, slackConfigAccessToken, slackConfigRefreshToken, slackToken, slackWebhook, stripeApiKey, stripeWebhookSecret } from './rules/messaging-payments'
-import type { Rule } from './rules/rule'
+import { anthropicKey, huggingfaceToken, openaiKey48, openaiLegacyKey, openaiProjectKey } from './rules/ai.ts'
+import { awsAccessKey, awsSecretKeyAssignment, awsSecretKeyJson, awsSessionToken, digitaloceanOAuthToken, digitaloceanPat, digitaloceanRefreshToken, googleApiKey, googleOAuthAccessToken, googleOAuthClientSecret, googleOAuthRefreshToken } from './rules/cloud.ts'
+import { githubTokenClassic, githubTokenFineGrained, gitlabAgentToken, gitlabCicdJobToken, gitlabDeployToken, gitlabFeatureFlagClientToken, gitlabFeedToken, gitlabIncomingMailToken, gitlabOAuthAppSecretRule, gitlabPat, gitlabRunnerRegistrationToken, gitlabRunnerToken, gitlabScimToken, gitlabSessionCookie, gitlabSessionCookieValueFirst, gitlabTriggerToken, gitlabWorkspaceTokenRule } from './rules/code-hosts.ts'
+import { dockerPat, npmrcAuthToken, npmToken, pypiToken, sendgridKey, xmlPassword } from './rules/dev-services.ts'
+import { bearerBare, bearerToken, jwt, jwtWide, privateKey, sshPublicKey } from './rules/key-material.ts'
+import { slackAppToken, slackConfigAccessToken, slackConfigRefreshToken, slackToken, slackWebhook, stripeApiKey, stripeWebhookSecret } from './rules/messaging-payments.ts'
+import { hasTerminalCode, stripTerminalCodes, TERMINAL_CODE } from './escape.ts'
+import type { Rule } from './rules/rule.ts'
 
 export type Hits = Record<string, number>
 
@@ -21,12 +22,12 @@ const MARKS = new RegExp(MARK_BODY, 'g')
 // Cuts a text at its markers; the capture group keeps each marker as an odd entry. Not global: String.split ignores lastIndex.
 const MARK_SPLIT = new RegExp('(' + MARK_BODY + ')')
 // Built from MARK_BODY so the marker grammar has one source.
-// WHY URL-password redaction reads the text by hand and no regex repeats a group over it (TRDD-AGV84UGC; the measurements are TRDD-HF7GNHNF and TRDD-AGOEWF2E): measured under claude plugin test, a greedy loop over a GROUP
+// WHY URL-password redaction reads the text by hand and no regex repeats a group over it (TRDD-AGV84UGC; the measurements are TRDD-HF7GNHNF and TRDD-AGOEWF2E): measured under an embedded bun runner, a greedy loop over a GROUP
 // (a group that repeats a character run and a colon or a marker, as the user part, the password and the port-skip query once did) has two iteration-count ceilings in that engine: the loop
 // runs about 35 times slower per character once one run passes about 63.8K iterations (last fast run 63,808, first slow 63,824; still linear), and it returns no match at all, silently,
 // from about 553K iterations (last hidden 552,896, first missed 552,960). A loop over a single character class has neither ceiling (hidden at 4 MB). Node (V8) and the system Bun 1.3.14
 // show no step (Bun misses from about 360K, Node throws a RangeError at 2^23), so the regex itself and backtracking are ruled out. The engine is inferred to be the JavaScriptCore inside
-// Claude Code, whose binary names Bun v1.4.4: not asserted. So the user part is walked as runs of user characters and whole markers, the password is the run up to PASSWORD_END, and the
+// the host of that runner, whose binary names Bun v1.4.4: not asserted. So the user part is walked as runs of user characters and whole markers, the password is the run up to PASSWORD_END, and the
 // port-skip query is read up to QUERY_STOP: every scan is one character class, and each ends at or before the next `://`, so the spans never overlap and the cost is linear.
 // WHY hasScheme is the only scheme gate and reads back from each `://`: a prefix that starts at every word boundary and scans the whole run of scheme characters (letters, digits, `+`, `.`, `-`) looking for
 // `://` is quadratic on a long run with none (base64, hex, a hyphenated blob; 16 KB of `A1-` took 0.5-1.4 s, 64 KB did not finish in 10 minutes). Reading back over the run once per `://` is
@@ -170,21 +171,14 @@ function strongValue(value: string): boolean {
   return /^[A-Za-z0-9+/]{40,}={0,2}$/.test(value) && /[A-Z]/.test(value) && /[a-z]/.test(value) && /\d/.test(value)
 }
 
-// WHY a value that is a whole digest with its algorithm prefix is not a secret (secrets-shield-core#11): a hash manifest maps a file name to `sha256:<64 hex digits>`, a public content hash, and a key such as
-// `secrets-allow.json` or `api_key` made the assignment pass hide it, so the manifest line could not be committed. The pattern takes the prefix and exactly the hex length of its algorithm, nothing before or after,
-// so a longer or shorter string, or one with other characters, is judged as before; a real credential is not shaped like that. A hex digest with no prefix is not covered here.
-const DIGEST_VALUE = /^(?:sha1:[0-9a-f]{40}|sha256:[0-9a-f]{64}|sha384:[0-9a-f]{96}|sha512:[0-9a-f]{128})$/i
-
 function looksSecret(value: string, isQuoted: boolean): boolean {
-  if (value === '' || MARK.test(value) || PLACEHOLDER.test(value) || DIGEST_VALUE.test(value)) return false
+  if (value === '' || MARK.test(value) || PLACEHOLDER.test(value)) return false
   // A value partly made of markers (a token inside it was hidden first) is judged on what is left, so a secret written next to a token is not shown just because the token was hidden.
   const rest = value.replace(MARKS, '')
   // WHY Object.is and not === or !== at the compares of this file that UBS flagged (javascript.ctcompare.unsafe_secret_compare): their operands are strings, integers or undefined, never NaN or signed zero, so Object.is behaves exactly like ===. Do not turn them back without re-running UBS.
   if (!Object.is(rest, value)) return looksSecret(rest, isQuoted)
   if (/^\d{1,7}$/.test(value)) return false
-  // WHY an escape pair counts as one character (secrets-shield-core#3): a quoted value is read as written, so `"k\n"` was the 3 characters k, backslash, n and passed the
-  // 3-character floor, which hid the one-character value of a Python test dict entry (a .pem file name mapped to the letter k plus a newline escape). The floor is about the value, and the newline escape is one character of it.
-  if (isQuoted) return value.replace(/\\[^]/g, '.').length >= 3 && !/\s/.test(value)
+  if (isQuoted) return value.length >= 3 && !/\s/.test(value)
   // Unquoted: a code expression (`get_token()`, `self.token`) is not a secret.
   if (/[\s()[\]{};,]/.test(value)) return false
   if (/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+$/.test(value)) return false
@@ -192,8 +186,8 @@ function looksSecret(value: string, isQuoted: boolean): boolean {
 }
 
 // WHY two flat checks and not one regex with a repeated group: the slug and dotted-name shapes were each written as a run, then a group of a joiner
-// and a run, repeated. That form was linear (each repeat starts on a joiner the run before it cannot take), but skillaudit's REGEX_DOS rule flags
-// every repeated group that holds a quantifier, and the CPV release gate blocks on it. These checks accept exactly the same strings (the exhaustive
+// and a run, repeated. That form was linear (each repeat starts on a joiner the run before it cannot take), but the REGEX_DOS rule of a code scanner that some consumers run flags
+// every repeated group that holds a quantifier, and the release checks of those consumers block on it. These checks accept exactly the same strings (the exhaustive
 // differential in tests/patterns.test.ts compares them with the old regexes) and use only flat class loops. Exported for that test.
 /** A lowercase-word slug (`my-app-db-credentials`, `secret/data/myapp`): runs of a-z joined by single `-`, `_`, `.` or `/`, at least one joiner. */
 export function isLowercaseSlug(value: string): boolean {
@@ -232,9 +226,15 @@ export function propagates(value: string): boolean {
 }
 /** Replaces each match of `rule` with its mark, counting into `hits`; a hidden value that propagates() accepts is recorded in `found`. Exported so tests can drive a synthetic rule. */
 export function applyRule(text: string, rule: Rule, hits: Hits, found?: Map<string, string>): string {
+  return applyRuleFrom(text, rule, hits, found)
+}
+
+function applyRuleFrom(text: string, rule: Rule, hits: Hits, found?: Map<string, string>, after?: string): string {
   // String.prototype.replace with a /g pattern sets lastIndex to 0 before it starts, so a lastIndex left behind by
   // anyone who ran .test() or .exec() on this shared RegExp cannot make it skip text. Keep it a replace (no exec loop).
   return text.replace(rule.pattern, (match: string, ...groups: unknown[]) => {
+    // With `after`, only a match that starts right behind that character counts (applyAfterEscapes).
+    if (after !== undefined && text[groups.find(value => typeof value === 'number') as number - 1] !== after) return match
     const group = rule.group ?? 0
     const secret = group === 0 ? match : String(groups[group - 1] ?? '')
     if (secret === '' || MARK.test(secret)) return match
@@ -364,7 +364,7 @@ function redactUrlPasswords(text: string, hits: Hits, found: Map<string, string>
 // generate_sid is `SecureRandom.hex(16)`, so a value is an optional `<prefix>-` followed by exactly 32 lowercase hex characters. The prefix is free text (empty by default,
 // `cell-<id>` with Cells), so it is any run of 1 to 40 of `[0-9A-Za-z_.-]` ending in a hyphen. Both old rules stay: they hide values of other shapes (any 16 or more characters).
 // WHY a window and not a syntax: the window is the text AFTER the name (up to the first `;` or `}`, the next name, or 512 characters) and the text BEFORE it (back to the nearest
-// `;`, `{` or `}`, the previous name, or 512 characters). It does NOT stop at a line break (the YAML form puts the value on the next line) and it does NOT stop at a JANITOR marker:
+// `;`, `{` or `}`, the previous name, or 512 characters). It does NOT stop at a line break (the YAML form puts the value on the next line) and it does NOT stop at a marker:
 // the old rules run first and, for the forms above, may have hidden the wrong text between the name and the value, so a marker there says nothing about where the value is.
 // `;` ends a cookie in a header, `{` and `}` end the object that holds the name, and 512 characters cover the widest real export (about 150 between name and value).
 // WHY the hex is lowercase only: Rails and Rack write lowercase, so an upper-case 32-hex run after the name is not a session id of GitLab (it is disclosed as a miss in
@@ -462,7 +462,7 @@ const jsonPair = (escapes: string, value: string): RegExp =>
 // first. The order does not decide what is hidden. Escaped pairs run first only to refine the count when the outer
 // key is itself secret-named: the inner secret is counted, then the outer value (swap measured 2026-11-04).
 // WHY JSON_ESCAPED is anchored on the opening quote and not on the backslash run (TRDD-U5O72MGA): the form `(\\+)"name"...` took the whole rest of a run of n backslashes
-// from every backslash of the run and backtracked it, O(n) per start and O(n^2) overall: measured under bun (JavaScriptCore, the engine of claude plugin test), this pass
+// from every backslash of the run and backtracked it, O(n) per start and O(n^2) overall: measured under bun (JavaScriptCore, the engine of the embedded bun runner named in the first WHY block of this file), this pass
 // alone took 278, 1,115 and 4,477 ms at 27K, 54K and 108K backslashes (ratio 4.0 per doubling) and was 99% of redact(), for a run of backslashes and for a quote followed by escaped pairs alike.
 // The escape run of a match is not free: the run after the key name must be exactly the run before its opening quote (`\1"`), and only the last `\1` backslashes of a longer run
 // before the quote are group 1 (a run of 2 before the quote and one after the name matches from the second backslash). So the match is found from the quote: the lookahead
@@ -472,16 +472,16 @@ const jsonPair = (escapes: string, value: string): RegExp =>
 // backslashes, quotes, escape pairs, JSON fragments and secrets in escaped JSON with 0 differences, and at 1 MB redact() takes about 16 ms on each shape, 57 ms with a secret after the run (the tests of TRDD-U5O72MGA).
 export const JSON_ESCAPED = new RegExp(String.raw`(?="[A-Za-z0-9_.-]+(\\+)")(?<=\1)"([A-Za-z0-9_.-]+)\1"(\s*:\s*)\1"([^"\\\r\n]{3,})(\1"|\\*$)`, 'gm')
 // WHY JSON_ESCAPE_BOUND (TRDD-AGOEWF2E): the escape loop of JSON_PLAIN, which takes one escape pair and the run of plain characters after it per iteration, repeats once per escape pair, so it has the iteration-count ceilings
-// described in the first WHY block of this file (URL-password redaction) in the engine of claude plugin test: about 35 times slower per character past about 63.8K iterations, and no match at all, silently, from
+// described in the first WHY block of this file (URL-password redaction) in the engine of that runner: about 35 times slower per character past about 63.8K iterations, and no match at all, silently, from
 // 589,823 iterations (measured), so a secret-named value with that many escapes was not hidden. The loop is bounded to `{0,JSON_ESCAPE_BOUND}` iterations. The bound sits below
-// the slow step: measured under claude plugin test (2026-11-13), the exact bounded regex took the same time per character at 16,384, 32,768 and 49,152 escape pairs
+// the slow step: measured under that runner (2026-11-13), the exact bounded regex took the same time per character at 16,384, 32,768 and 49,152 escape pairs
 // (ratio 1.00, 1.00, 0.99), and 41 times longer per character at 65,536. A value with more escapes than the bound is not read by this regex at all (redactOverBoundJson).
 export const JSON_ESCAPE_BOUND = 49152
 const JSON_PLAIN = jsonPair('', String.raw`[^"\\\r\n]*(?:\\.[^"\\\r\n]*){0,${JSON_ESCAPE_BOUND}}`)
 // The opening of a pair `"name": "`, found for every pair of the text: redactOverBoundJson then walks the value and counts its escape pairs itself.
-// WHY no lookahead for the escape count (TRDD-MC895I0A): this was `"(name)"(sep)"(?=(?:[^"\\\r\n]*\\.){JSON_ESCAPE_BOUND + 1})`. That lookahead is linear (measured under claude plugin test,
-// 2026-11-13: the same time per character at 16,385, 32,769 and 49,153 escape pairs) but it is a quantified group with an inner quantifier, a shape the CPV skillaudit REGEX_DOS
-// scanner refuses by design, so the gate blocked on it. Counting in the walk the function already does gives the same result with no such group, and the engine's own
+// WHY no lookahead for the escape count (TRDD-MC895I0A): this was `"(name)"(sep)"(?=(?:[^"\\\r\n]*\\.){JSON_ESCAPE_BOUND + 1})`. That lookahead is linear (measured under that runner,
+// 2026-11-13: the same time per character at 16,385, 32,769 and 49,153 escape pairs) but it is a quantified group with an inner quantifier, a shape that the REGEX_DOS rule of a code
+// scanner that some consumers run refuses by design, so their checks blocked on it. Counting in the walk the function already does gives the same result with no such group, and the engine's own
 // retry after a failed lookahead is written out in the function as `lastIndex = match.index + 1`.
 const JSON_OVER_BOUND = /"([A-Za-z0-9_.-]+)"(\s*:\s*)"/gm
 const JSON_RUN = /[^"\\\r\n]*/y
@@ -561,30 +561,79 @@ function redactOverBoundJson(text: string, hits: Hits, found: Map<string, string
   return parts.join('')
 }
 
-/**
- * A backtick value built only from ${...} parts and the separators - _ . : / and space (secrets-shield-core#15, case 1). A part may hold no quote or backtick, so a literal inside a part is still read, and text beside a part keeps the value hidden.
- * WHY no regex group with a quantifier: the skillaudit REGEX_DOS rule blocks the release of every plugin that vendors this core, so the parts are removed by one global replace and the rest is tested with a plain class.
- */
-function isRuntimeTemplate(quote: string, value: string): boolean {
-  return Object.is(quote, '`') && value.includes('${') && /^[-_.:/ ]*$/.test(value.replace(/\$\{[^}\x22\x27\x60]*\}/g, ''))
+/** A bare CONSTANT_NAME after a quoted file-name key and before a comma: a reference to another constant in a dict or object literal (secrets-shield-core#14). */
+function isConstantReference(lead: string, name: string, quote: string, value: string, tail: string): boolean {
+  // WHY the one reported key and no wider rule: under any other key (token, password, secret.json) a CONSTANT_CASE value was hidden before this exemption, and the consumers require that it stays hidden.
+  // WHY value.length <= 24: the figure comes from the only known instance, EMPTY_JSON_OBJECT (17 characters), plus a margin of 7; no corpus of such references exists (searches found none). The cap only narrows the exemption, so a longer CONSTANT_CASE value is hidden as before (agreed with a consumer).
+  return Object.is(quote, '') && /[\x22\x27]$/.test(lead) && Object.is(name, 'credentials.json') && tail.startsWith(',') && value.length <= 24 && /^[A-Z_]+$/.test(value) && value.includes('_')
 }
 
-/** A bare CONSTANT_NAME (capitals and underscores, at least one underscore) after a quoted key and before a comma: a reference to another constant in a dict or object literal (secrets-shield-core#14). */
-function isConstantReference(lead: string, quote: string, value: string, tail: string): boolean {
-  return Object.is(quote, '') && /[\x22\x27]$/.test(lead) && tail.startsWith(',') && /^[A-Z_]+$/.test(value) && value.includes('_')
+// The start of an assignment line up to its value: what may stand before the name, the name, and the sign with the blanks behind it.
+const ASSIGNMENT_HEAD = /^([ \t]*(?:export[ \t]+)?(?:(?:const|let|var|readonly|final|static|private|public)[ \t]+)*["']?)([A-Za-z_][A-Za-z0-9_.-]*)(["']?[ \t]*(?::[ \t]*[A-Za-z<>[\]|]+[ \t]*)?[=:][ \t]*)/gm
+const isBlank = (char: string | undefined): boolean => char === ' ' || char === '\t'
+const isLineEnd = (char: string | undefined): boolean => char === undefined || char === '\n' || char === '\r' || char === '\u2028' || char === '\u2029'
+/** Where the end of a value line that starts at `at` ends (a comma or a semicolon, a comment behind a blank, blanks), or -1 when something else stands there. */
+function endOfTail(text: string, at: number): number {
+  const from = text[at] === ',' || text[at] === ';' ? at + 1 : at
+  let i = from
+  while (isBlank(text[i])) i++
+  if (isLineEnd(text[i])) return i
+  if (i === from || (text[i] !== '#' && !text.startsWith('//', i))) return -1
+  while (!isLineEnd(text[i])) i++
+  return i
+}
+/**
+ * `text` with `replace` applied to each assignment line. WHY not one pattern with a lazy value, a closing quote and the end of the line behind it (secrets-shield-core#28): in `a='<10,000 blanks>z` it tried the blanks again from each
+ * of them and took seconds. Here each run of blanks is read once for the quote before it, and the result is the same (compared with that pattern on generated texts).
+ */
+function replaceAssignments(text: string, replace: (match: string, lead: string, name: string, sep: string, quote: string, value: string, tail: string) => string): string {
+  const head = new RegExp(ASSIGNMENT_HEAD.source, 'gm')
+  // For each quote the next place where it closes a value, or the end of the line. WHY kept: lines joined by U+2028 are one line for the search of the closing quote, and each of them read the rest of it again.
+  const closing = new Map<string, { at: number; isQuote: boolean }>()
+  const parts: string[] = []
+  let done = 0
+  for (let found = head.exec(text); found !== null; found = head.exec(text)) {
+    const from = head.lastIndex
+    const first = text[from]
+    let quote = ''
+    let start = from
+    let stop = -1
+    let end = -1
+    if (first === '"' || first === "'" || first === '`') {
+      let known = closing.get(first)
+      if (known === undefined || known.at < from + 1) {
+        let i = from + 1
+        while (i < text.length && text[i] !== '\n' && text[i] !== '\r' && (text[i] !== first || endOfTail(text, i + 1) < 0)) i++
+        closing.set(first, (known = { at: i, isQuote: text[i] === first }))
+      }
+      if (known.isQuote) {
+        quote = first
+        start = from + 1
+        stop = known.at
+        end = endOfTail(text, stop + 1)
+      }
+    }
+    // Without quotes the value ends at the first place behind which only the end of a line stands.
+    for (let i = from; stop < 0; ) {
+      end = endOfTail(text, i)
+      if (end >= 0) stop = i
+      else if (isBlank(text[i])) while (isBlank(text[i])) i++
+      else i++
+    }
+    parts.push(text.slice(done, found.index), replace(text.slice(found.index, end), found[1]!, found[2]!, found[3]!, quote, text.slice(start, stop), text.slice(stop + quote.length, end)))
+    done = head.lastIndex = end
+  }
+  return parts.length === 0 ? text : parts.join('') + text.slice(done)
 }
 
 /** `.env`, shell, YAML and TOML lines: `API_KEY=...`, `export TOKEN="..."`, `password: ...`. */
 function redactAssignments(text: string, hits: Hits, found: Map<string, string>): string {
-  const line = /^([ \t]*(?:export[ \t]+)?(?:(?:const|let|var|readonly|final|static|private|public)[ \t]+)*["']?)([A-Za-z_][A-Za-z0-9_.-]*)(["']?[ \t]*(?::[ \t]*[A-Za-z<>[\]|]+[ \t]*)?[=:][ \t]*)(["'`]?)([^\n\r]*?)\4([,;]?(?:[ \t]+(?:#|\/\/).*)?[ \t]*)$/gm
-  let out = text.replace(line, (match, lead: string, name: string, sep: string, quote: string, value: string, tail: string) => {
+  let out = replaceAssignments(text, (match, lead, name, sep, quote, value, tail) => {
     if (!isSecretName(name)) return match
     // `x == y` is a comparison, not an assignment.
     if (value.startsWith('=')) return match
-    // WHY (secrets-shield-core#15, case 1): a backtick string made only of ${...} runtime parts and separators (a lock holder id built from a pid, a time and a random number) holds no literal that could be a secret. Text beside a placeholder keeps the value hidden.
-    if (isRuntimeTemplate(quote, value)) return match
     // WHY (secrets-shield-core#14): in a dict or object literal a quoted key whose value is a bare CONSTANT_NAME followed by a comma names another constant, it is not the secret. The same value in a YAML or .env line has no comma and stays hidden.
-    if (isConstantReference(lead, quote, value, tail)) return match
+    if (isConstantReference(lead, name, quote, value, tail)) return match
     if (!looksSecret(value, quote !== '')) return match
     // WHY: a STRONG_NAME (`STORAGE_KEY`) is hidden only for a key-shaped value, not for `'todos-vuejs'` (TRDD-Q6LPJTPO).
     if (isStrongName(name) && !strongValue(value)) return match
@@ -662,9 +711,9 @@ function redactConnectionStrings(text: string, hits: Hits, found: Map<string, st
   })
 }
 
-// WHY this pass exists (TRDD-0UVFDPQP, janitor issue 383, core issue 7): redactAssignments anchors its line regex to the whole line, so `cd app; DB_PASSWORD=...`, `mysql --password ...`
+// WHY this pass exists (TRDD-0UVFDPQP, an issue of a consumer, core issue 7): redactAssignments anchors its line regex to the whole line, so `cd app; DB_PASSWORD=...`, `mysql --password ...`
 // and `echo user=bob password=...` left the secret visible. This pass reads a secret-name assignment anywhere in a line. The value classes below are single character classes and no
-// quantified group holds a quantifier (the skillaudit REGEX_DOS rule blocks the release of every plugin that vendors this core). \x22 is a double quote, \x27 a single quote, \x60 a backtick, \x5c a backslash.
+// quantified group holds a quantifier (the REGEX_DOS rule of a code scanner that some consumers run blocks their release on such a group). \x22 is a double quote, \x27 a single quote, \x60 a backtick, \x5c a backslash.
 // The boundary before a name is a negative lookbehind: start of text, a line break, whitespace, or one of ; | ( { [ , and the three quotes; NOT after & ? / . - $ : = @ # (the URL query forms are increment 2).
 // Group 1 is everything before the value, group 2 the name, groups 3 to 5 a double-, single- or backtick-quoted value, group 6 an unquoted value. An unquoted value ends at whitespace, a quote, a backslash or one of ; & | < > ( ) { } [ ] , #.
 const INLINE_NAME_VALUE = /(?<![^\s;|({\[,\x22\x27\x60])(([A-Za-z_][A-Za-z0-9_.-]*)(?:=|:[ \t]*))(?:\x22([^\x22\x5c\r\n]+)\x22|\x27([^\x27\x5c\r\n]+)\x27|\x60([^\x60\x5c\r\n]+)\x60|([^\s\x22\x27\x60\x5c;&|<>(){}\[\],#]+))/g
@@ -675,7 +724,7 @@ const BEARER_QUOTED: Rule = { kind: 'bearer-token', pattern: /\bBearer[ \t]+([\x
 
 // WHY these four exceptions (secrets-shield-core#7): on 6267 real files the mid-line pass hid 14 values that are code or prose. Each is as narrow as the lines that showed it; what they leave visible is the entry inline-code-shape of ../KNOWN-MISSES.md.
 // They apply to this pass only: the line pass already hides the same pairs when they open a line, and that behaviour is released.
-const FILE_OR_VERSION = /^(?:[A-Za-z0-9_-]+\.(?:py|sh|js|mjs|cjs|ts|tsx|json|yml|yaml|toml|md|txt|rs|go|rb|swift)|v?\d+\.[\d.]*\d)$/
+const FILE_OR_VERSION = /^(?:[A-Za-z0-9_-]+\.(?:sh|py|js|mjs|cjs|ts|tsx|json|yml|yaml|toml|md|txt|rs|go|rb|swift)|v?\d+\.[\d.]*\d)$/
 function isCodeShape(prefix: string, name: string, value: string, quote: string): boolean {
   // A test verdict label (`PASS: "PASS"`). `PASS=` is a variable and is still read.
   if (prefix.startsWith('PASS:')) return true
@@ -737,12 +786,165 @@ function hideInline(text: string, re: RegExp, hits: Hits, found: Map<string, str
   return out + text.slice(last)
 }
 
-/** Mid-line secret-name assignments and long flags, and a quoted bearer value (TRDD-0UVFDPQP, janitor issue 383, core issue 7). The bearer class holds no `[`, so its value never holds a marker. */
+/** Mid-line secret-name assignments and long flags, and a quoted bearer value (TRDD-0UVFDPQP, an issue of a consumer, core issue 7). The bearer class holds no `[`, so its value never holds a marker. */
 function redactInlineAssignments(text: string, hits: Hits, found: Map<string, string>): string {
   // WHY these three includes() checks: each pattern below cannot match without a literal it requires (BEARER_QUOTED the word Bearer, INLINE_NAME_VALUE an equals sign or a colon, INLINE_LONG_FLAG two hyphens), so a text without it takes no scan at all. The output is the same as without the checks; on 256 KB of one repeated letter the pass cost about half again as much as the code before it existed, and this brings that back.
   const bearer = text.includes('Bearer') ? applyRule(text, BEARER_QUOTED, hits, found) : text
   const named = bearer.includes('=') || bearer.includes(':') ? hideInline(bearer, INLINE_NAME_VALUE, hits, found, false) : bearer
   return named.includes('--') ? hideInline(named, INLINE_LONG_FLAG, hits, found, true) : named
+}
+
+// WHY a pass of its own for cookies: a cookie value is a credential by where it stands, so `session=<32 hex>`, which the assignment passes leave (a strong name wants a long key), is hidden in a
+// cookie context: (a) a `Cookie:` or `Set-Cookie:` header, (c) the pair `"Cookie": "..."` (the same pattern, with the quote of the key), and (b) the -b / --cookie argument of curl.
+// No pattern below repeats a group, and each repeat inside one is of a single character class or character (REGEX_DOS, a rule of a code scanner that some consumers run).
+const COOKIE_OPENER = /(?<![A-Za-z0-9_-])(?:set-)?cookie(?:\\*[\x22\x27])?[ \t]*:[ \t]*(?:[rfbu]?\\*[\x22\x27\x60])?/gi
+// Group 1 the name, 2 the quote that opens the value (also written `\"`), 3 the quoted value, 4 the unquoted one.
+const COOKIE_PAIR = /[ \t]*([A-Za-z0-9_.-]+)=(?:(\\*[\x22\x27])([^;\x22\x27\x60\x5c\s]*)(?:\2|(?=\r?$))|([^;\x22\x27\x60\x5c\s]+))/my
+// A quoted value with a space in it (`theme="dark mode"`): stepped over, so the pairs after it are still read.
+const COOKIE_SPACED = /[ \t]*[A-Za-z0-9_.-]+=(\\*[\x22\x27])[^;\x22\x27\x5c\r\n]*\1(?=[ \t]*;)/y
+const COOKIE_REST = /[^;\x22\x27\x60\x5c\r\n]*/y
+const COOKIE_KEY = /^(?:set-)?cookie$/i
+// Matched on the raw name: snakeName reads `sessionId` as `session_id`, which NOT_SECRET_NAME refuses.
+const COOKIE_SESSION_NAME = /^(?:session|sessionid|sessid|phpsessid|jsessionid)$/i
+// Pagination and continuation names are not secrets. WHY `token` must follow page/next/prev: `next-auth.session-token` is a session cookie.
+const PAGE_NAME = /(^|_)(page|next|prev|previous)(_page)?_?token(_|$)|(^|_)(cursor|continuation|pagination|paging)(_|$)/
+
+/** Reads the `;`-separated pairs at the start of `text` and adds `offset` + [start, end) of each value to hide to `spans`. */
+function cookiePairs(text: string, offset: number, spans: Array<[number, number]>): void {
+  for (let at = 0; ; at++) {
+    COOKIE_PAIR.lastIndex = at
+    const pair = COOKIE_PAIR.exec(text)
+    if (pair !== null) {
+      const name = pair[1]!
+      const value = pair[3] ?? pair[4] ?? ''
+      const start = offset + pair.index + pair[0].indexOf('=') + 1 + (pair[2]?.length ?? 0)
+      at = COOKIE_PAIR.lastIndex
+      if (
+        (COOKIE_SESSION_NAME.test(name) || isSecretName(name)) && !PAGE_NAME.test(snakeName(name)) && value.length >= 3 &&
+        value.replace(MARKS, '') === value && !value.startsWith('[REDACTED-BY-SECRET-SHIELD') && !PLACEHOLDER.test(value)
+      ) spans.push([start, start + value.length])
+    } else {
+      COOKIE_SPACED.lastIndex = at
+      if (COOKIE_SPACED.test(text)) at = COOKIE_SPACED.lastIndex
+    }
+    COOKIE_REST.lastIndex = at
+    COOKIE_REST.test(text)
+    at = COOKIE_REST.lastIndex
+    if (text[at] !== ';') return
+  }
+}
+
+/** `text` with each span (in order, not overlapping) replaced by the assignment mark. */
+function hideSpans(text: string, spans: Array<[number, number]>, hits: Hits, found: Map<string, string>): string {
+  let out = ''
+  let last = 0
+  for (const [start, end] of spans) {
+    const value = text.slice(start, end)
+    hits.assignment = (hits.assignment ?? 0) + 1
+    // As hideInline: an identifier-shaped value is hidden but its copies are not hunted for.
+    if (propagates(value) && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) found.set(value, 'assignment')
+    out += text.slice(last, start) + mark('assignment')
+    last = end
+  }
+  return out + text.slice(last)
+}
+
+/** The pairs after each cookie header or key. WHY the pairs of one opener are read only up to the next one: each character is read once, however many openers a line holds. */
+function redactCookieHeaders(text: string, hits: Hits, found: Map<string, string>): string {
+  // WHY: a text without the word takes no scan by the opener, whose lookbehind is tried at every position.
+  if (!/cookie/i.test(text)) return text
+  const spans: Array<[number, number]> = []
+  const openers = [...text.matchAll(COOKIE_OPENER)]
+  openers.forEach((opener, i) => {
+    const from = opener.index + opener[0].length
+    cookiePairs(text.slice(from, openers[i + 1]?.index ?? text.length), from, spans)
+  })
+  return hideSpans(text, spans, hits, found)
+}
+
+const CURL = /(?<![A-Za-z0-9_-])curl(?:\.exe)?(?=[ \t]|\\\r?\n)/g
+// -b and --cookie, also -b after short flags that take no value (`-sSb`). Not --cookie-jar.
+const CURL_COOKIE_FLAG = /^(?:--cookie(?:=|$)|-[sSLkvifgN46#]*b)/
+// A line that starts with a curl command, also after a shell prompt.
+const CURL_LINE = /[ \t]*(?:[$>#][ \t]+)?curl[ \t]/y
+
+/**
+ * How a walk reads a line end inside a quote that opens a word: `shell` goes on to the closing quote, as a shell does; `cut` ends the command there; `curl-line` ends it only before a line that
+ * starts a curl command. WHY all three: an apostrophe in prose or a cut log line makes a quote no text can tell from a real one, so every reading is taken and what any of them finds is hidden.
+ * Each reading is one walk over the text, its commands not overlapping.
+ */
+const QUOTE_READINGS = ['shell', 'cut', 'curl-line'] as const
+
+/**
+ * Walks the shell command that goes on at `from`, adds the spans of its cookie arguments to `spans` and returns where it ends: an unquoted line end (not after a backslash),
+ * `;`, `|`, `&` (not of a `>&` redirect), or `outer`, the quote the command name stands in. A quote that does not open a word ends with its line in every reading.
+ */
+function curlCommand(text: string, from: number, outer: string, reading: (typeof QUOTE_READINGS)[number], spans: Array<[number, number]>): number {
+  let at = from
+  let start = -1
+  let quote = ''
+  let multiline = false
+  let wantsCookie = false
+  const endWord = (): void => {
+    if (start < 0) return
+    const word = text.slice(start, at)
+    const flag = wantsCookie ? '' : CURL_COOKIE_FLAG.exec(word)?.[0]
+    wantsCookie = flag !== undefined && flag !== '' && flag.length === word.length && !flag.endsWith('=')
+    if (flag !== undefined && !wantsCookie) {
+      const skip = flag.length + (/^\$?\\*[\x22\x27]?/.exec(word.slice(flag.length))?.[0].length ?? 0)
+      cookiePairs(word.slice(skip), start + skip, spans)
+    }
+    start = -1
+  }
+  for (; at < text.length; at++) {
+    const char = text[at]!
+    if (quote !== '') {
+      if (char === '\\' && quote !== "'") at++
+      else if (char === quote) quote = ''
+      else if (char === '\n') {
+        CURL_LINE.lastIndex = at + 1
+        if (!multiline || (reading === 'curl-line' && CURL_LINE.test(text))) break
+      }
+      continue
+    }
+    if (char === outer) break
+    if (char === ' ' || char === '\t') endWord()
+    else if (char === '\n' || char === ';' || char === '|' || (char === '&' && text[at - 1] !== '>' && text[at + 1] !== '>')) break
+    else if (char === '\\' && (text[at + 1] === '\n' || text.startsWith('\r\n', at + 1))) {
+      endWord()
+      at += text[at + 1] === '\n' ? 1 : 2
+    } else {
+      if (start < 0) start = at
+      if (char === '\\') at++
+      else if (char === '"' || char === "'") {
+        quote = char
+        multiline = reading !== 'cut' && (start === at || text[at - 1] === '=')
+      }
+    }
+  }
+  endWord()
+  return at
+}
+
+/** The -b / --cookie argument of each curl command, also on a later line of a command split with trailing backslashes. */
+function redactCurlCookies(text: string, hits: Hits, found: Map<string, string>): string {
+  if (!text.includes('curl')) return text
+  const spans: Array<[number, number]> = []
+  for (const reading of QUOTE_READINGS) {
+    CURL.lastIndex = 0
+    for (let match = CURL.exec(text); match !== null; match = CURL.exec(text)) {
+      const before = text.charAt(match.index - 1)
+      CURL.lastIndex = curlCommand(text, CURL.lastIndex, Object.is(before, '"') || Object.is(before, "'") || Object.is(before, '`') ? before : '', reading, spans)
+    }
+  }
+  // The readings mostly find the same values: one span for those that overlap.
+  const merged: Array<[number, number]> = []
+  for (const [start, end] of spans.sort((a, b) => a[0] - b[0])) {
+    const last = merged.at(-1)
+    if (last !== undefined && start < last[1]) last[1] = Math.max(last[1], end)
+    else merged.push([start, end])
+  }
+  return hideSpans(text, merged, hits, found)
 }
 
 /** Every rule and pass over `text`, counting into `hits` and recording each hidden value that propagates() accepts in `found`. */
@@ -754,6 +956,9 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>): strin
   out = redactUrlPasswords(out, hits, found)
   out = redactAssignments(out, hits, found)
   out = redactConnectionStrings(out, hits, found)
+  // WHY before the mid-line pass: that pass ends an unquoted value at `&`, `,` or `#`, and a value that then holds a marker is not read again, so the rest of a cookie value stayed visible.
+  out = redactCookieHeaders(out, hits, found)
+  out = redactCurlCookies(out, hits, found)
   // WHY here (TRDD-0UVFDPQP, core issue 7): the mid-line assignments (`cd app; DB_PASSWORD=...`, `--password ...`) run after every pass that reads a whole line or a URL, so those keep their kinds, and before jwtWide, which must stay the last `out =` statement.
   out = redactInlineAssignments(out, hits, found)
   // WHY jwtWide is the LAST pass and not a TOKENS entry (TRDD-6A3XW3VO): measured over 39072 contextual inputs (22 contexts x 8 tails x 222 tokens), jwtWide in
@@ -761,10 +966,41 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>): strin
   // whole value, and leave the value's tail visible (an Authorization header holding `Bearer <jr-shape token>+/=xyz` became `Bearer [mark]+/=xyz`). As the last pass it only hides what
   // every other rule left, so those values keep their kind and their whole hide (0 regressions over the same inputs). The jwt rule keeps its TOKENS position; its own
   // pre-emption of current-shape tokens in those contexts is older and tracked separately.
-  // It must stay the final applyRule before return: a pass added below it would be pre-empted the same way and re-create the regression,
-  // pinned by tests/test_secret_shield_jwtwide_last_pass.py.
+  // It must stay the last of the passes above: a pass added between it and the escape run would be pre-empted the same way and re-create the regression,
+  // a test of a consumer guards this order in the copy of that consumer only, not in this file.
+  // The escape run below (applyAfterEscapes) keeps jwtWide as its last rule and changes only text that no pass above has hidden.
   out = applyRule(out, jwtWide, hits, found)
-  return out
+  return applyAfterEscapes(out, hits, found)
+}
+
+// WHY: a written escape (backslash-n, %22) ends in a word character, so a rule that starts with a word boundary or a lookbehind does not match right after it. This run reads a copy with a private-use character behind each escape and takes only the matches that start there. It runs after every other pass, so it can only hide more.
+// A colour code or an erase code (real escape byte, or written u001b / x1b in serialized text) ends in m or K, a word character, so it is read the same way. grep --color puts an erase code right before the match.
+const WRITTEN_ESCAPE = /\\[nrt]|%[0-9A-Fa-f]{2}|(?:\x1b|\\u001[bB]|\\x1[bB])\[[0-9;]*[mK]/g
+
+/**
+ * A character from the private-use area up that `text` does not hold. WHY one pass over the text and an end of the search (secrets-shield-core#34): the search went on for ever in a text made to hold every character, and read a long
+ * text again for each one it held. WHY U+FFFF when none is free: it stands for no character, so it can only be in a text made on purpose, and the callers may take it out there. Leaving the pass out would show a secret instead.
+ */
+function unusedCharacter(text: string): string {
+  if (!text.includes("\ue000")) return "\ue000"
+  const isUsed = new Uint8Array(0x2000)
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i)
+    if (code >= 0xe000) isUsed[code - 0xe000] = 1
+  }
+  const free = isUsed.indexOf(0)
+  return String.fromCharCode(free < 0 ? 0xffff : 0xe000 + free)
+}
+
+function applyAfterEscapes(text: string, hits: Hits, found: Map<string, string>): string {
+  if (text.search(WRITTEN_ESCAPE) === -1) return text
+  const sentinel = unusedCharacter(text)
+  let out = text.replace(WRITTEN_ESCAPE, escape => escape + sentinel)
+  // No rule of this run has a negated class or a dot, so a match, and a value recorded in `found`, cannot hold the marker (tests/escape-leaves.test.ts pins it).
+  for (const rule of [...TOKENS, jwtWide]) {
+    if (/^(\\b|\(\?<[!=])/.test(rule.pattern.source)) out = applyRuleFrom(out, rule, hits, found, sentinel)
+  }
+  return out.split(sentinel).join('')
 }
 
 /** The forms hideKnown looks for: the value, its JSON-escaped form and, when it can be URL-encoded, its URL-encoded form. */
@@ -784,7 +1020,7 @@ function knownForms(secret: string): Set<string> {
 type Known = { values: Array<{ kind: string; forms: string[] }>; present: (piece: string) => number[] }
 
 // WHY the values with a copy in a piece are picked before the piece is cut (TRDD-CAZIKQVH): cutting every piece by every form of every value grew with pieces times values; measured
-// 2026-11-18, 2,000 JSON lines carrying 4,000 values took 12 s in the JSON-line walks, over the 10 s a hook may take, and a hook that times out after next() leaves the raw result. A form that is
+// 2026-11-18, 2,000 JSON lines carrying 4,000 values took 12 s in the JSON-line walks, over the 10 s that the host allows a live filter of tool results, and a filter that times out after the tool has run leaves the raw result. A form that is
 // not in a piece is in none of the parts it is cut into, so leaving it out gives the same text. Past INDEX_FROM forms an index of the first `key` characters of each form finds them in one scan.
 // WHY `key` is the shortest form, at most KEY_MAX: every form is then indexed, so none can be missed, and a long key keeps values that share a prefix (every ghp_ token) in separate buckets.
 // WHY INDEX_FROM is 256 (measured 2026-11-18, redact() on 4 MB and redactDeep on 1.9 MB of JSON lines, 8 to 512 values): below about 256 forms one native includes() per form and piece
@@ -884,9 +1120,106 @@ export function redact(text: string): { text: string; hits: Hits } {
   const hits: Hits = {}
   const found = new Map<string, string>()
   const out = hideKnown(redactInto(text, hits, found), found)
-  return { text: out, hits }
+  return { text: hideAcrossCodes(out, hits, found), hits }
 }
 
+// WHY (TRDD-Z5T7IXAW): the rules read a secret as one run of characters, so a colour, erase or link code inside it or right before it kept it visible. This pass reads a copy of the
+// already redacted text with those codes removed, hides what the rules find there, and puts each new mark on the raw text. It only replaces stretches the first pass left visible and never
+// removes a code (a code inside a hidden stretch is moved to just after its mark), so text without a code, and everything hidden before, stays as it was. Any misalignment returns `out` unchanged.
+function hideAcrossCodes(out: string, hits: Hits, found: Map<string, string>): string {
+  if (!hasTerminalCode(out)) return out
+  const { clean, at } = stripTerminalCodes(out)
+  const hits2: Hits = {}
+  const found2 = new Map(found)
+  const result = hideKnown(redactInto(clean, hits2, found2), found2)
+  if (result === clean) return out
+  const spans = newSpans(clean, result)
+  // WHY not `return out` (TRDD-Z5T7IXAW, BAIL DEFECTS 2026-12-19 C and D): when the marks do not line up (two new marks with nothing between them), returning the first-pass output left every
+  // secret of the code-free pass visible. The fallback hides the values that pass recorded directly in the raw text instead; it is only reached when newSpans bails, so every other case is as before.
+  if (spans === undefined) return hideFoundAcrossCodes(out, clean, at, hits, found, found2)
+  let text = ''
+  let from = 0
+  for (const [s, e, markText] of spans) {
+    const rawStart = at[s]!
+    const rawEnd = at[e - 1]! + 1
+    text += out.slice(from, rawStart) + markText + [...out.slice(rawStart, rawEnd).matchAll(TERMINAL_CODE)].map(code => code[0]).join('')
+    from = rawEnd
+  }
+  addHits(hits, hits2)
+  return text + out.slice(from)
+}
+
+// WHY: marks that were already in `clean` look the same as new ones, so a mark that `clean` already holds at the cursor is skipped, and every other mark is a new hidden span: the plain pieces between marks occur in `clean` in order, so a span runs from the end of one piece to the start of the next. Returns undefined when the pieces do not line up (two new marks with nothing between them, a piece not found).
+function newSpans(clean: string, result: string): Array<[number, number, string]> | undefined {
+  const parts = result.split(MARK_SPLIT)
+  const spans: Array<[number, number, string]> = []
+  let at = 0
+  let open: { start: number; text: string } | undefined
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i]!
+    if (i % 2 === 1) {
+      if (open !== undefined) return undefined
+      if (clean.startsWith(part, at)) at += part.length
+      else open = { start: at, text: part }
+      continue
+    }
+    if (open === undefined) {
+      if (!clean.startsWith(part, at)) return undefined
+      at += part.length
+      continue
+    }
+    const last = i === parts.length - 1
+    // WHY an empty piece ends the span at the next mark when clean already holds that mark (an old mark glued after the new one); a next mark that clean does not hold gives -1, so two new marks with nothing between them still bail (TRDD-Z5T7IXAW, probed on the glued private-key case).
+    const end = last ? clean.length - part.length : part === '' ? clean.indexOf(parts[i + 1]!, at + 1) : clean.indexOf(part, at + 1)
+    if (end <= at || !clean.startsWith(part, end)) return undefined
+    spans.push([open.start, end, open.text])
+    at = end + part.length
+    open = undefined
+  }
+  return spans
+}
+
+// WHY (TRDD-Z5T7IXAW, BAIL DEFECTS 2026-12-19 C and D): the fallback of hideAcrossCodes when newSpans bails. Each value the code-free pass recorded in `found2` that the first pass did not
+// hold is looked up in `clean` and each copy is hidden on the raw text through `at`, with the codes the copy held put right after its mark, so no code is removed. Longest value first, as in
+// hideKnown, so a value that contains another is hidden whole; a copy that overlaps one already taken is skipped, and only the stretches of `clean` between marks are searched, so no mark is cut.
+// WHY indexOf on `clean` and no regex built from the value: a regex with a code group between every character threw "regular expression too large" on a 26 KB private key (probed
+// 2026-12-19), and redact must never throw. Hits: one per value hidden, of the kind the code-free pass gave it (copies are the same secret, as in hideKnown).
+// Known miss: a value that propagates() refused is not in `found2` and stays visible here.
+function hideFoundAcrossCodes(out: string, clean: string, at: number[], hits: Hits, found: Map<string, string>, found2: Map<string, string>): string {
+  const values = [...found2].filter(([value]) => !found.has(value)).sort((a, b) => b[0].length - a[0].length)
+  const pieces: Array<[number, string]> = []
+  let offset = 0
+  clean.split(MARK_SPLIT).forEach((piece, i) => {
+    if (i % 2 === 0) pieces.push([offset, piece])
+    offset += piece.length
+  })
+  const taken = new Uint8Array(clean.length)
+  const spans: Array<[number, number, string]> = []
+  for (const [value, kind] of values) {
+    let hidden = false
+    for (const [start, piece] of pieces) {
+      for (let i = piece.indexOf(value); i !== -1; i = piece.indexOf(value, i + 1)) {
+        const s = start + i
+        const e = s + value.length
+        if (taken.subarray(s, e).includes(1)) continue
+        taken.fill(1, s, e)
+        spans.push([s, e, mark(kind)])
+        hidden = true
+      }
+    }
+    if (hidden) hits[kind] = (hits[kind] ?? 0) + 1
+  }
+  spans.sort((a, b) => a[0] - b[0])
+  let text = ''
+  let from = 0
+  for (const [s, e, markText] of spans) {
+    const rawStart = at[s]!
+    const rawEnd = at[e - 1]! + 1
+    text += out.slice(from, rawStart) + markText + [...out.slice(rawStart, rawEnd).matchAll(TERMINAL_CODE)].map(code => code[0]).join('')
+    from = rawEnd
+  }
+  return text + out.slice(from)
+}
 export function countOf(hits: Hits): number {
   return Object.values(hits).reduce((sum, n) => sum + n, 0)
 }
@@ -897,14 +1230,15 @@ export function addHits(into: Hits, from: Hits): Hits {
 }
 
 // Maps every string of a plain JSON value through `f`, keeping its shape (nodes deeper than 12 levels are left as they are).
+// `key` is the object key that holds the string, also through arrays (Node gives `set-cookie` as an array).
 // Exported for known.ts, so both walks of a tool result treat every string the same way.
-export const mapStrings = (value: unknown, f: (text: string) => string): unknown => {
-  const walk = (node: unknown, depth: number): unknown => {
-    if (typeof node === 'string') return f(node)
+export const mapStrings = (value: unknown, f: (text: string, key?: string) => string): unknown => {
+  const walk = (node: unknown, depth: number, key?: string): unknown => {
+    if (typeof node === 'string') return f(node, key)
     if (depth > 12 || node === null || typeof node !== 'object') return node
-    if (Array.isArray(node)) return node.map(item => walk(item, depth + 1))
+    if (Array.isArray(node)) return node.map(item => walk(item, depth + 1, key))
     const out: Record<string, unknown> = {}
-    for (const [key, item] of Object.entries(node)) out[key] = walk(item, depth + 1)
+    for (const [name, item] of Object.entries(node)) out[name] = walk(item, depth + 1, name)
     return out
   }
   return walk(value, 0)
@@ -919,9 +1253,12 @@ export const mapStrings = (value: unknown, f: (text: string) => string): unknown
 export function redactDeep(value: unknown): { value: unknown; hits: Hits } {
   const hits: Hits = {}
   const found = new Map<string, string>()
-  const first = mapStrings(value, node => {
+  const first = mapStrings(value, (node, key) => {
     const done: Hits = {}
-    const out = redactInto(node, done, found)
+    // WHY the header is put in front: under a `Cookie` or `set-cookie` key the pairs arrive without the text that makes them a cookie context.
+    const header = key !== undefined && COOKIE_KEY.test(key) ? 'Cookie: ' : ''
+    // WHY the code-aware pass here (TRDD-Z5T7IXAW): redactText and the tool results reach the rules through this walk, which left a secret cut by or right after a terminal code visible; it returns its input when the text has no code. The header holds no code, so the slice still removes exactly it.
+    const out = hideAcrossCodes(redactInto(header + node, done, found), done, found).slice(header.length)
     if (countOf(done) === 0) return node
     addHits(hits, done)
     return out
@@ -943,7 +1280,7 @@ export function redactDeep(value: unknown): { value: unknown; hits: Hits } {
 // sits behind an escape (`\n`, `\t`, `\"`, `\/`, a backslash-u sequence, a JSON document inside a string) is left whole. redactJsonLine decodes each string of the line first,
 // so the rules see the text the model would read, and writes back only the strings that changed.
 
-// WHY exported: scan/jsonl.ts (TRDD-BAQB9SYO 3b-2) splits a line into string tokens with the same tokenizer redactJsonLine uses; report-sanitizer vendors this file and re-pins later.
+// WHY exported: scan/jsonl.ts (TRDD-BAQB9SYO 3b-2) splits a line into string tokens with the same tokenizer redactJsonLine uses; a consumer vendors this file and re-pins later.
 /** The spans [start, end) of every JSON string token of `doc` (keys and values, quotes included): a token ends at the next `"` that is not preceded by an odd run of backslashes. */
 export function stringSpans(doc: string): Array<[number, number]> {
   const spans: Array<[number, number]> = []
@@ -963,16 +1300,20 @@ export function stringSpans(doc: string): Array<[number, number]> {
 
 /**
  * `doc` with every string token passed through `f` as its decoded text; only a token whose decoded text changed is rewritten (JSON.stringify), every other byte, a number included, is kept.
- * `key` is the decoded text of the string token right before a `:` that leads to this token (the key of an object member), else undefined.
+ * `key` is the decoded text of the string token right before a `:` that leads to this token (the key of an object member), also for each string of an array under a cookie key, else undefined.
  */
 function mapStringTokens(doc: string, f: (decoded: string, key: string | undefined) => string): string {
   let out = ''
   let last = 0
   let previous: { decoded: string; end: number } | undefined
+  let cookieList: string | undefined
   for (const [start, end] of stringSpans(doc)) {
     const token = doc.slice(start, end)
     const decoded: string = token.includes('\\') ? JSON.parse(token) : token.slice(1, -1)
-    const key = previous !== undefined && /^\s*:\s*$/.test(doc.slice(previous.end, start)) ? previous.decoded : undefined
+    const gap = previous === undefined ? '' : doc.slice(previous.end, start)
+    if (previous !== undefined && /^\s*:\s*\[\s*$/.test(gap) && COOKIE_KEY.test(previous.decoded)) cookieList = previous.decoded
+    else if (!/^\s*,\s*$/.test(gap)) cookieList = undefined
+    const key = previous !== undefined && /^\s*:\s*$/.test(gap) ? previous.decoded : cookieList
     previous = { decoded, end }
     const next = f(decoded, key)
     if (next === decoded) continue
@@ -1058,6 +1399,8 @@ export function redactJsonLine(line: string): { text: string; hits: Hits } {
   let out = redactTokens(line, 0, hits, found)
   out = redactInto(parseable(out), hits, found)
   out = mapJsonStrings(parseable(out), 0, s => hideKnown(s, found))
+  // WHY a last walk with the code-aware pass (TRDD-Z5T7IXAW): a colour or link code in a JSON line is written as a backslash-u escape, so the pass of redact() runs on each decoded string, where the code is a real ESC; a string with no code comes back as it is.
+  out = mapJsonStrings(parseable(out), 0, s => hideAcrossCodes(s, hits, found))
   if (Object.is(out, line)) return { text: line, hits }
   return { text: parseable(out), hits }
 }
@@ -1087,13 +1430,14 @@ function readJsonLines(text: string, hits: Hits, found: Map<string, string>): st
     .map((line, i) => {
       if (!split.json[i]) return line
       // WHY its own hits and found, merged only when it succeeds: the walk can throw its fixed error after it counted part of the line, and the line then stays as the old walks left it.
-      // WHY the fixed error is caught here, when redactJsonLine lets it throw: redact, redactDeep and redactBlocks are written not to throw, and the tool.call hook calls redactDeep after next()
-      // resolved, where a throw makes Claude Code skip the hook and keep the raw result. Measured 2026-11-18 over 300,000 generated JSON lines (230,587 distinct): redactJsonLine threw on 8;
+      // WHY the fixed error is caught here, when redactJsonLine lets it throw: redact, redactDeep and redactBlocks are written not to throw, and a live filter calls redactDeep after the tool
+      // has run, where a throw makes the host skip the filter and keep the raw result. Measured 2026-11-18 over 300,000 generated JSON lines (230,587 distinct): redactJsonLine threw on 8;
       // this walk, run on what the old walks left, threw on none, so no known input reaches this branch. Any other error is not caught.
       const lineHits: Hits = {}
       const lineFound = new Map<string, string>()
       try {
-        const out = redactTokens(line, 0, lineHits, lineFound)
+        // WHY the code-aware pass on each decoded string (TRDD-Z5T7IXAW): in a JSON line a colour or link code is written as a backslash-u escape, so only the decoded string holds the real ESC; parseable turns a broken line into the fixed error caught below.
+        const out = mapJsonStrings(parseable(redactTokens(line, 0, lineHits, lineFound)), 0, s => hideAcrossCodes(s, lineHits, lineFound))
         addHits(hits, lineHits)
         for (const [value, kind] of lineFound) found.set(value, kind)
         return out
@@ -1123,7 +1467,7 @@ function hideKnownText(text: string, known: Known): string {
 
 /**
  * Every secret in `text` replaced by its mark, and how many of each kind, as redactDeep hides a string: the old walks, then each JSON line read as JSON. The bridge op "both" and the dry-run command use
- * it, so they hide what the live hooks hide. redact() stays the plain pass of the pipeline (pipeline.ts), which scan/ uses to redact files in place.
+ * it, so they hide what a live filter hides. redact() stays the plain pass of the pipeline (pipeline.ts), which scan/ uses to redact files in place.
  */
 export function redactText(text: string): { text: string; hits: Hits } {
   const done = redactDeep(text)

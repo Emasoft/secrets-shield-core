@@ -2,10 +2,10 @@
 // WHY it exists: under the vault design an agent runs commands with secrets it never reads (the shield resolves a uuid to its value inside the command). The value then shows up where no rule recognises it: a process list, a curl -v trace, a file the command wrote. Matching the exact values of the vault hides each such copy, so the agent reads the uuid, never the value.
 // WHY Aho-Corasick and no RegExp: one pass over the text whatever the number of values, so the time is linear in the text plus the matches found. A RegExp alternation of many literals is tried literal by literal at each position, and loops in this kit stall on long input (PROJECT memory page secret-shield: rules must run in linear time).
 // Pure: no `$`, no I/O, nothing printed. The index holds plaintext values in memory; whoever builds it keeps them out of every output, and every error thrown here is fixed text that never holds a value.
-// Not wired: register.ts does not call it yet (a later increment of TRDD-DSXC9MP9 does).
+// Not wired: neither pipeline.ts nor a live filter calls it yet (a later increment of TRDD-DSXC9MP9 makes a live filter call it).
 
-import { SHIELD_MARKER, shieldMarker, UUID_V4 } from './marker'
-import { addHits, countOf, mapStrings, MARK_BODY, type Hits } from './patterns'
+import { SHIELD_MARKER, shieldMarker, UUID_V4 } from './marker.ts'
+import { addHits, countOf, mapStrings, MARK_BODY, type Hits } from './patterns.ts'
 
 /** One row of the vault as the index needs it: its uuid, the kind written in its marker, and the value. */
 export type KnownSecret = { readonly uuid: string; readonly kind: string; readonly value: string }

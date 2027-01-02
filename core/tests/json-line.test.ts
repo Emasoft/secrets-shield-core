@@ -2,14 +2,14 @@
 // document inside a string) is hidden like a plain one. The table below is the measured outcome of 134 cases (13 kinds x the forms of the escape measurement, reports_dev/sonnet-worker/json-line/): each cell
 // asserts the outcome measured for the shipped function, three generated values per kind, on every view of the output line a reader could decode.
 // The fakes are built at run time from generated bodies; a vendor prefix or a PEM marker is split in the source, and no assertion prints a value.
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../test-support/testing.ts'
 
 import { countOf, mapJsonLineStrings, propagates, redact, redactJsonLine } from '../patterns'
 
 const j = (...parts: string[]) => parts.join('')
 const BASE62 = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
 
-/** A deterministic stream of 32-bit numbers from a seed (a string hash feeding mulberry32): a hooks module may import nothing but relative files and "claude-code", so no crypto module. */
+/** A deterministic stream of 32-bit numbers from a seed (a string hash feeding mulberry32): the module loader of a host may allow no import but relative files and the host's own module, so no crypto module. */
 function stream(seed: string): () => number {
   let h = 2166136261
   for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619)
@@ -197,8 +197,9 @@ describe('redactJsonLine hides a secret behind each escape form', () => {
 })
 
 describe('the detector of this file can see a leak', () => {
-  test('the plain-text pass redact() leaves a github token whole after an escaped newline and when written as backslash-u escapes; redactJsonLine hides both', () => {
-    for (const form of ['2n', '5b'] as const) {
+  // The escaped-newline form (2n) left this list with TRDD-3NELS1QH: redact() now hides a token behind a written newline.
+  test("the plain-text pass redact() leaves a github token whole when written as backslash-u escapes; redactJsonLine hides it", () => {
+    for (const form of ["5b"] as const) {
       const k = kindNamed('control', 'github-token')
       const line = lineFor(build(k, form)!, 7000)
       expect(outcomeOf(k.units, redact(line).text)).toBe('fully left')

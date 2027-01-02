@@ -1,5 +1,5 @@
 // Tests of the home-directory rewrite (home.ts), one test per rule and form, the known misses pinned as they are today, and a timing pin. Made-up names only.
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../test-support/testing.ts'
 
 import { redactHome } from '../home'
 
@@ -58,7 +58,7 @@ describe('home rewrite: Unix and Git Bash', () => {
   test('a slash after a name character or ~ never starts a home', () => {
     for (const s of ['/usr/Users/user', '~/Users/user']) expect(h(s).text).toBe(s)
   })
-  test('a slash after } or ) starts a home: the name after a variable or a command substitution is hidden (parity with the report sanitizer)', () => {
+  test('a slash after } or ) starts a home: the name after a variable or a command substitution is hidden (parity with an earlier report tool)', () => {
     // Built from pieces (made-up name, see the note above the helpers): the privacy scan has no allow marker.
     expect(h('${HOME}' + unix('', 'Users', 'runner', 'p')).text).toBe('${HOME}~/p')
     expect(h('$(pwd)' + unix('', 'home', 'runner', 'p')).text).toBe('$(pwd)~/p')
@@ -74,7 +74,7 @@ describe('home rewrite: Unix and Git Bash', () => {
     // Built from pieces (made-up name, see the note above the helpers): no generic name starts with Shared, and a trailing separator keeps the original form.
     expect(h(unix('', 'Users', 'Shared-x', 'y')).text).toBe('~/y')
   })
-  test('a sentence-final period belongs to the name (accepted, as the report sanitizer does)', () => {
+  test('a sentence-final period belongs to the name (accepted, as an earlier report tool does)', () => {
     expect(h('see /Users/runner.').text).toBe('see ~')
   })
   test('a PATH list or a file: URL puts a letter and a colon before /Users and is not a drive', () => {
@@ -333,7 +333,7 @@ describe('home rewrite: timing', () => {
     const wordy = (raw`C:\Users` + BS + 'abcdefgh '.repeat(25000)).slice(0, 200000)
     // WHY a fourth input with mixed separators and @ or $ in the name: the Windows rule gained SEP and WIN_N (TRDD-L1I0FP5T), and the linear claim must be measured on them too.
     const mixed = (raw`C:\\Users/a@b$ a a a ` + 'C:/Users').repeat(Math.ceil(200000 / 20)).slice(0, 200000)
-    // WHY these three inputs: SEP became a backslash run of any length, so long backslash runs must stay linear in the engine this file runs in. They do NOT pin the drive guard of DRIVE_START: without it the long-path lookbehind is superlinear, about quadratic, in bun 1.3.14 run standalone (5,000 / 10,000 / 20,000 backslashes took 1.2 / 3.7 / 8.9 s, 2026-11-17) but not in the runner of claude plugin test (the unguarded mutant passed the timing test in 61 ms, 2026-11-17), so the guard needs a timing test that runs the core in standalone bun; report-sanitizer runs it there, and TRDD-L1I0FP5T tracks adding that test.
+    // WHY these three inputs: SEP became a backslash run of any length, so long backslash runs must stay linear in the engine this file runs in. They do NOT pin the drive guard of DRIVE_START: without it the long-path lookbehind is superlinear, about quadratic, in bun 1.3.14 run standalone (5,000 / 10,000 / 20,000 backslashes took 1.2 / 3.7 / 8.9 s, 2026-11-17) but not in an embedded bun runner (the unguarded mutant passed the timing test in 61 ms, 2026-11-17), so the guard needs a timing test that runs the core in standalone bun; an earlier report tool runs it there, and TRDD-L1I0FP5T tracks adding that test.
     const bsRun = BS.repeat(200000)
     const bsRunDrive = BS.repeat(200000) + raw`C:\Users\runner\x`
     const bsRunPrefix = (BS.repeat(50) + '?' + BS + 'C:').repeat(Math.ceil(200000 / 53)).slice(0, 200000)

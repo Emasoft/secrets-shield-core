@@ -1,6 +1,6 @@
 // Tests of the pass pipeline (pipeline.ts): the pass order, the pass subset, the fixed-text failure on an unknown pass, the merged hits, idempotence and a linear-growth pin. Made-up names only.
 // WHY every token and card number is built at run time: the privacy and secret scans read source text, so no credential-shaped or 13-digit literal may stand in a tracked file. The home paths are joined from pieces for the same reason (see tests/home.test.ts).
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../test-support/testing.ts'
 
 import { redactCards } from '../cards'
 import { redactEmails } from '../email'

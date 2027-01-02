@@ -1,6 +1,6 @@
 // Tests of the payment-card pass (cards.ts), one test per rule and form, the known misses pinned as they are today, and a timing pin.
 // WHY every card-shaped number is built at run time: the privacy and secret scans read source text, so no 13-digit-or-longer literal may stand in a tracked file. cardNumber() starts from a short issuer prefix, pads with a filler and appends the Luhn check digit; luhnValid() below is a second, differently written check that the fixtures really are valid.
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../test-support/testing.ts'
 
 import { findCards, redactCards } from '../cards'
 import { mark } from '../patterns'
@@ -175,7 +175,7 @@ describe('card pass: forms that are not hidden', () => {
   test('a run of 12 digits is not hidden', () => {
     unchanged(`card ${cardNumber('4', 12, '6137')}`)
   })
-  test('a report-sanitizer parked sentinel is unchanged', () => {
+  test('a parked sentinel of an earlier report tool is unchanged', () => {
     unchanged('[REDACTED-' + 'a1b2c3d4e5f6' + '-12]')
     unchanged('[REDACTED-' + '123456789012' + '-12]')
     unchanged('[JANITOR-REDACTED:rs' + 'a1b2c3d4e5f6' + 'x12]')

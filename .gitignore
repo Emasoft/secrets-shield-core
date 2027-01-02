@@ -1,2 +1,7 @@
 node_modules/
 *_dev/
+# Built files of tools/build_release.ts and of the package.
+dist/
+*.tgz
+redact_bridge.mjs
+redact_bridge.mjs.sha256

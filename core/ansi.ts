@@ -4,7 +4,7 @@
 // WHY a function of its own and not a change to redact(): redact() writes a marker whose length is not the length of the
 // secret, which breaks a drawn layout, and consumers already depend on its output.
 
-import { MARK_BODY, redact, type Hits } from './patterns'
+import { MARK_BODY, redact, type Hits } from './patterns.ts'
 
 // One escape sequence or control character. In order: CSI (colours, cursor moves, erase); the string sequences that end
 // in BEL or ST (OSC: links, titles, clipboard; DCS, SOS, PM, APC); every other escape; a lone control character. Tab,
@@ -178,7 +178,7 @@ export function hiddenRanges(before: string, after: string): Array<[number, numb
 
 // Line breaks, tabs and box lines hold a layout together and are no part of a secret, so they are never masked.
 const LAYOUT = /^[\n\r\t─-▟]$/
-const NO_COLUMN = /^[\p{Mn}\p{Me}​-‏⁠︀-️]$/u
+const NO_COLUMN = /^[\p{Mn}\p{Me}\u200b-\u200f\u2060\ufe00-\ufe0f]$/u
 const TWO_COLUMNS = /^[ᄀ-ᅟ⺀-〾ぁ-㏿㐀-䶿一-鿿ꀀ-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦\u{20000}-\u{3fffd}\p{Emoji_Presentation}]$/u
 
 /** What one character of a secret becomes: as many `*` as it takes columns on screen. */
@@ -263,5 +263,61 @@ export function redactAnsi(text: string): { text: string; hits: Hits } {
       return i => line || (i === end - 1 && borders.has(i) && !borders.has(i - 1))
     })
   }
+  // An escape that is no real control can take the first letters of a secret with it (`ESC s` before an `sk-` key, TRDD-EIQVEAD9). One more
+  // reading keeps what such a sequence took, so the rules see the whole value. The sequence itself is never painted.
+  const extra = swallowedReading(text)
+  if (extra !== undefined) {
+    const done = redact(extra.reading)
+    const ranges = hiddenRanges(extra.reading, done.text)
+    const index = new Map(at.map((place, i) => [place, i]))
+    // As in scan(): a find with no known place masks everything and says so.
+    if (ranges === undefined) hits['ansi-unlocated'] = 1
+    let masks = false
+    for (const [start, end] of ranges ?? [[0, extra.reading.length]]) {
+      for (let i = start; i < end; i++) {
+        const seen = index.get(extra.at[i] ?? -1)
+        if (seen === undefined || (extra.at[i] ?? -1) < 0 || hidden[seen] === 1 || letters.has(seen) || borders.has(seen)) continue
+        hidden[seen] = 1
+        masks = true
+      }
+    }
+    if (masks) for (const [kind, n] of Object.entries(done.hits)) hits[kind] = Math.max(hits[kind] ?? 0, n)
+  }
   return { text: paint(text, at, hidden), hits }
+}
+
+// ESC, ESC [ or the 8-bit CSI with no parameters; m, K, H and J after a CSI are everyday controls and are left as controls, and so are the character set switches `ESC ( x` and `ESC ) x`.
+const SWALLOWS = /^(?:(?:\x1b\[|\x9b)(?![mKHJ])[A-Za-z]|\x1b(?![\[()])[ -/]*[0-~])$/
+
+/** The text with every escape removed but what a sequence matching SWALLOWS took kept (place -1); undefined when the text holds none. */
+function swallowedReading(text: string): { reading: string; at: number[] } | undefined {
+  const parts: string[] = []
+  const at: number[] = []
+  let done = 0
+  let swallowed = false
+  const show = (end: number): void => {
+    if (end <= done) return
+    parts.push(text.slice(done, end))
+    for (let i = done; i < end; i++) at.push(i)
+  }
+  for (const match of text.matchAll(SEQUENCE)) {
+    show(match.index)
+    const sequence = match[0]
+    done = match.index + sequence.length
+    if (SWALLOWS.test(sequence)) {
+      swallowed = true
+      const taken = sequence.slice(sequence.startsWith('\x1b[') ? 2 : 1)
+      // WHY the line break: a byte kept from a later control (`ESC 8`) must not glue onto the end of the value before it.
+      parts.push('\n' + taken)
+      for (let i = 0; i <= taken.length; i++) at.push(-1)
+    } else {
+      const gap = cursorGap(sequence)
+      if (gap !== '') {
+        parts.push(gap)
+        at.push(-1)
+      }
+    }
+  }
+  show(text.length)
+  return swallowed ? { reading: parts.join(''), at } : undefined
 }
