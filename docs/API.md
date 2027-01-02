@@ -1,6 +1,6 @@
 # secrets-shield-core: API reference
 
-This is the reference for the exports a consumer may import. Signatures are copied from the source at the version in `package.json`: this is the 0.5.0 line (`package.json` 0.5.0, `VERSION` in `scan/version.ts` 0.5.0). The compatibility rule that governs them is in the README, section "Public API and compatibility". `import ... from "secrets-shield-core"` gives the names that the README lists; each module can also be imported by its path, such as `secrets-shield-core/core/patterns.ts`.
+This is the reference for the exports a consumer may import. Signatures are copied from the source at the version in `package.json`: this is the 0.5.0 line (`package.json` 0.5.0, `VERSION` in `scan/version.ts` 0.5.0). The compatibility rule that governs them is in the README, section "Compatibility". `import ... from "secrets-shield-core"` gives the names that the README lists; each module can also be imported by its path, such as `secrets-shield-core/core/patterns.ts`.
 
 Conventions that hold for every function below:
 
