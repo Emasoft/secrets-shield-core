@@ -1494,7 +1494,31 @@ export function openKeyChars(value: unknown): number {
 
 // Where a provider key starts, wherever it stands in a run of key characters. WHY a lookahead: names can overlap; the last letters of one key and `sk-` read as a GitLab name (`glsk-`), which took the start of the next key.
 const KEY_NAME = /(?=gh[pousr]_|github_pat_|xox[abposr]-|xapp-\d|xoxe[.-]|eyJ|(?:sk|rk)_(?:live|test)_|whsec_|sk-|hf_|AKIA|ASIA|AIza|GOCSPX-|ya29\.|do[opr]_v1_|npm_|dckr_(?:pat|oat)_|pypi-AgE|SG\.|gl[a-z]{2,6}-)/g
-const KEY_RUN = /[A-Za-z0-9_.-]{40,}/g
+const KEY_LETTER = /[A-Za-z0-9_.-]/
+const SHORTEST_KEY_RUN = 40
+/**
+ * `text` with each run of 40 or more characters of a key that holds the names of two keys replaced by what `change` makes of it.
+ * WHY by hand, from the names, and not with a pattern for the run: the engine of Node gives up with a RangeError on a run of 5.6 million letters (the base64 of a file), and then nothing of the text is hidden.
+ */
+function replaceKeyRuns(text: string, change: (run: string, at: number) => string): string {
+  const parts: string[] = []
+  let done = 0
+  let end = 0
+  for (const name of text.matchAll(KEY_NAME)) {
+    if (name.index < end) continue
+    let start = name.index
+    while (start > end && KEY_LETTER.test(text[start - 1]!)) start--
+    end = name.index + name[0].length
+    while (end < text.length && KEY_LETTER.test(text[end]!)) end++
+    if (end - start < SHORTEST_KEY_RUN) continue
+    const run = text.slice(start, end)
+    const changed = change(run, start)
+    if (Object.is(changed, run)) continue
+    parts.push(text.slice(done, start), changed)
+    done = end
+  }
+  return parts.length === 0 ? text : parts.join("") + text.slice(done)
+}
 
 // The rules of the keys, matching at one place only, so a rule for another kind of key fails on its first letter.
 const KEYS_AT = TOKENS.filter(rule => !/^(?:private-key|ssh-public-key|xml-password|bearer-token)$/.test(rule.kind)).map(rule => ({ ...rule, pattern: new RegExp(rule.pattern.source, rule.pattern.flags.replace("g", "y")) }))
@@ -1543,7 +1567,7 @@ function keysFrom(run: string, names: readonly number[], at: number, known: Map<
  * WHY only when each part is a complete key and they reach as far as the first rule alone does: the body of a key can hold the letters of another name, and a wrong cut would leave a piece that no rule takes.
  */
 function hideGluedKeys(text: string, hits: Hits, found: Map<string, string>): string {
-  return text.replace(KEY_RUN, (run, at: number) => {
+  return replaceKeyRuns(text, (run, at) => {
     // A trade-off: a run with no digit is taken for words or a placeholder (`sk-sk-sk-`), which costs time for nothing. Two keys without one digit between them are very rare and are left to the other rules.
     if (!/\d/.test(run)) return run
     const names = [...run.matchAll(KEY_NAME)].map(m => m.index)

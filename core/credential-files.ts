@@ -29,8 +29,8 @@ const isLogin = (value: string): boolean => /^[^:]*:(?!\/\/).{3,}$/.test(readabl
 // WHY up to the next quote, and the letters checked afterwards: with the letters and the backslashes before the quote in the pattern, a long run of backslashes was read again from each of its places.
 const DOCKER_AUTH = /"auth\\*"\s{0,8}:\s{0,40}\\*"([^"\s\\][^"\s]{7,4000})"/g
 const BASE64 = /^[A-Za-z0-9+/_\\-]+={0,2}$/
-// The whole config.json in base64, in a Kubernetes pull secret.
-const DOCKER_CONFIG = /\.dockerconfigjson\\*"?\s{0,8}:\s{0,40}\\*"?([A-Za-z0-9+/]{40,}={0,2})/g
+// The whole config.json in base64, in a Kubernetes pull secret; its value is read by endOfBase64.
+const DOCKER_CONFIG = /\.dockerconfigjson\\*"?\s{0,8}:\s{0,40}\\*"?(?=[A-Za-z0-9+/]{40})/g
 // `_auth=<base64>` and `_password=<base64>` at the start of a word, behind a registry, `npm config set`, `--` or NPM_CONFIG_. WHY no other letter and no dot before the name: `self._password = value` is code.
 const NPM_LOGIN = /(?:(?<![\w.$-])|(?<=npm_config_)|(?<=(?<![\w-])--))_(auth|password)[ \t=:"'\\]{1,12}([A-Za-z0-9+/_-]{8,4000}={0,2})(?![A-Za-z0-9+/_=([.-])/gi
 const YARN_LOGIN = /(?<![\w.$-])npmAuthIdent[ \t=:"'\\]{1,12}([^\s"'\\]{5,4000})/g
@@ -57,11 +57,20 @@ function isPgEntry(host: string, port: string, database: string, password: strin
 
 // `-----BEGIN ` in base64 is always the same, because the block starts the value; the kind of key decides what follows. A certificate begins differently. WHY `ENCRYPTED` without the words behind it: a line of 40 characters ends before them.
 const KEY_START = "LS0tLS1CRUdJTi"
-const KEY_HEAD = /(?<![A-Za-z0-9+/])LS0tLS1CRUdJTi(?:BQUklWQVRFIEtFW|BSU0EgUFJJVkFURSBLRV|BFQyBQUklWQVRFIEtFW|BEU0EgUFJJVkFURSBLRV|BPUEVOU1NIIFBSSVZBVEUgS0VZ|BFTkNSWVBURUQg|BQR1AgUFJJVkFURSBLRV)[A-Za-z0-9+/]*={0,2}/g
+const KEY_HEAD = /(?<![A-Za-z0-9+/])LS0tLS1CRUdJTi(?:BQUklWQVRFIEtFW|BSU0EgUFJJVkFURSBLRV|BFQyBQUklWQVRFIEtFW|BEU0EgUFJJVkFURSBLRV|BPUEVOU1NIIFBSSVZBVEUgS0VZ|BFTkNSWVBURUQg|BQR1AgUFJJVkFURSBLRV)/g
 // The next line of the same value, when the base64 is wrapped, with a line end as a character or written `\n`.
 const KEY_LINE = /(?:\r?\n|(?:\\+r)?\\+n)([ \t]*)([A-Za-z0-9+/]{1,4000}={0,2})(?=[ \t]*(?:\r?\n|\\|["']|$))/y
 // WHY: the beginning alone stands in scripts that look for such keys.
 const SHORTEST_KEY = 80
+
+const BASE64_LETTER = /[A-Za-z0-9+/]/
+/** Where the base64 at `at` ends, its padding included. WHY by hand: the engine of Node gives up with a RangeError on a pattern that takes some millions of letters. */
+function endOfBase64(text: string, at: number): number {
+  let end = at
+  while (end < text.length && BASE64_LETTER.test(text[end]!)) end++
+  for (let i = 0; i < 2 && text[end] === "="; i++) end++
+  return end
+}
 
 /** The end of the key that starts at `start` and whose first stretch ends at `end`. */
 function endOfKey(text: string, start: number, end: number): number {
@@ -137,7 +146,7 @@ export function credentialSpans(text: string, isSecretName: (name: string) => bo
       if (colon < 0 ? isLogin(m[1]!) : looksSecret(m[1]!.slice(colon + 1), true)) add(placeOf(m, m[1]!), m[1]!)
     }
   }
-  if (text.includes(".dockerconfigjson")) for (const m of text.matchAll(DOCKER_CONFIG)) add(placeOf(m, m[1]!), m[1]!)
+  if (text.includes(".dockerconfigjson")) for (const m of text.matchAll(DOCKER_CONFIG)) add(m.index + m[0].length, text.slice(m.index + m[0].length, endOfBase64(text, m.index + m[0].length)))
   if (!isWalked && text.includes(":")) {
     for (const m of text.matchAll(PG_LINE)) if (isPgEntry(m[1]!, m[2]!, m[3]!, m[4]!) && looksSecret(m[4]!, true)) add(placeOf(m, m[4]!), m[4]!, true)
     for (const m of text.matchAll(PG_QUOTED)) if (isPgEntry(m[2]!, m[3]!, m[4]!, m[5]!) && looksSecret(m[5]!, true)) add(placeOf(m, m[5]!), m[5]!, true)
@@ -153,7 +162,7 @@ export function credentialSpans(text: string, isSecretName: (name: string) => bo
     let done = 0
     for (const m of text.matchAll(KEY_HEAD)) {
       if (m.index < done) continue
-      const end = endOfKey(text, m.index, m.index + m[0].length)
+      const end = endOfKey(text, m.index, endOfBase64(text, m.index + m[0].length))
       if (end === m.index) continue
       spans.push({ start: m.index, end, kind: "private-key", isPassword: false })
       done = end
