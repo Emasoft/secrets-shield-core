@@ -62,8 +62,8 @@ describe("a password behind an operator of an assignment", () => {
       for (const out of [redact(text).text, redactText(text).text, (JSON.parse(redactJsonLine(JSON.stringify({ c: text })).text) as { c: string }).c]) expect(out).toBe(`${before}${M}${after}`)
     }
   })
-  test("a passphrase of three or more lower-case words is hidden under the name of a password (secrets-shield-core#29)", () => {
-    for (const phrase of ["orange lantern seven", "orange lantern seven marbles", "blue-whale 42 kettle drum", "amber fox river stone kite lamp"]) {
+  test("a passphrase of four or more lower-case words is hidden under the name of a password (secrets-shield-core#29)", () => {
+    for (const phrase of ["orange lantern seven marbles", "blue-whale 42 kettle drum", "amber fox river stone kite lamp"]) {
       for (const [before, after] of [['db_password="', '"'], ["password = '", "' foo"], ['const passphrase = "', '";'], ['{"a":1,"password":"', '","b":2}'], ['x passwd: " ', ' " y'], ['password = ("', '")']] as const) {
         const text = `${before}${phrase}${after}`
         for (const out of [redact(text).text, redactText(text).text, (JSON.parse(redactJsonLine(JSON.stringify({ c: text })).text) as { c: string }).c]) expect(out).toBe(`${before}${M}${after}`)

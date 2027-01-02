@@ -1580,8 +1580,8 @@ const FIRST_BETWEEN_BLANKS = /^[\s(]*(["'`])[ \t]*((?![+,;:.)\]}&|?])[^"'`\\\s]{
 // A string of lower-case letters, digits, hyphens and blanks; isPassphrase judges it.
 const FIRST_WORDS = /^[\s(]*(["'`])([a-z0-9 -]{9,120})\1/
 const PASSWORD_NAME = /pass(?:word|phrase|wd)$/i
-// Words of a message about a password (`password: "is too short"`, `"please enter your password"`), which stands under the same names.
-const MESSAGE_WORDS = new Set("a am are at be been can cannot characters confirm contain do does empty enter for forgot has have incorrect invalid is least length long match min minimum missing must need needs new no not of old only or password passwords please required reset same should short than that the this to too type use was weak will with wrong you your".split(" "))
+// Words of a message or a description of a password (`password: "is too short"`, `"read from the system keychain"`, `"votre mot de passe"`), which stands under the same names.
+const MESSAGE_WORDS = new Set("a am an and are as at be been bitte by can cannot characters confirm contain das de del der die do does du el empty enter for forgot from has have ihr il in incorrect into invalid is it its la le least length les long match min minimum missing must need needs new no not of old on only or password passwords passwort please required reset same set short should than that the this to too type use via was weak will with wrong you your".split(" "))
 const FIRST_BEFORE_OPERATOR = /^[\s(]*\\*(["'`])([^"'`\\\s]{6,200})\\*\1[\s)]*(?:if\b|or\b|\|\||\?\?)/
 // How far the expression is read. It ends sooner at `;`, `,`, `{`, `}` or a line end, but goes on over a line end where the syntax makes it (goesOn): formatters wrap a long condition that way.
 const LONGEST_EXPRESSION = 300
@@ -1640,13 +1640,13 @@ function opensString(text: string, match: RegExpExecArray, quote: string, value:
 }
 
 /**
- * Whether `value` is a passphrase: three or more words of lower-case letters, digits and hyphens under a name that ends in password, passphrase or passwd, none of them a word of MESSAGE_WORDS.
- * WHY so narrow: 237 different texts with a blank stood under a secret name in 32,531 source files, and nearly all were sentences, code and labels. In 194,745 files read for this rule it hides one text, the well-known example of four words, which other redactors of the same owner hide too (secrets-shield-core#29).
+ * Whether `value` is a passphrase: four or more words of lower-case letters, digits and hyphens under a name that ends in password, passphrase or passwd, none of them a word of MESSAGE_WORDS.
+ * WHY so narrow: 237 different texts with a blank stood under a secret name in 32,531 source files, and nearly all were sentences, code and labels. WHY four words: descriptions of three are common (`mot de passe`, `managed by terraform`), and the usual generated passphrase has four or more. In 194,745 files read for this rule, then still with three words, it hid one text, the well-known example of four words (secrets-shield-core#29).
  */
 function isPassphrase(name: string, value: string): boolean {
   if (!PASSWORD_NAME.test(name)) return false
   const words = value.trim().split(/ +/)
-  return words.length >= 3 && words.every(word => /[a-z0-9]/.test(word) && !MESSAGE_WORDS.has(word)) && words.some(word => /[a-z]/.test(word))
+  return words.length >= 4 && words.every(word => /[a-z0-9]/.test(word) && !MESSAGE_WORDS.has(word)) && words.some(word => /[a-z]/.test(word))
 }
 
 /** Whether a string of an expression has the shape of a password; see redactDefaults. A value that holds a marker has not: another rule hid and counted what stood there. */
