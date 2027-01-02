@@ -1,6 +1,6 @@
 // node long-run-fix.mjs <lib> <shard> <shards> [<entry>] : every entry point on texts that throw without the second try (secrets-shield-core#111). <lib> as in long-run-heads.mjs.
 // Each text holds a run of 1.2 million characters with a made-up key where the shortened run is cut, a key in front of it, one behind it, and then a run of 8 million behind a name, the one that throws.
-// Prints one line per text; anything but "ok" is a fault. "ok 1" read the text at once, "ok 2" needed the second try.
+// Prints one line per text; anything but "ok" is a fault. "ok 2" needed the second try, which leaves the run of 1.2 million unread and counts it; "ok 1" shows no sign of one.
 // 320 texts of up to 20 s each: count the lines, a time limit cuts texts off.
 const [lib, shard, shards] = [process.argv[2], Number(process.argv[3]), Number(process.argv[4])]
 const L = await import(lib)
@@ -35,7 +35,7 @@ for (const [e, run] of Object.entries(entries)) for (const [h, head] of Object.e
     else if (!out.text.includes("end")) r = "the end is gone"
     else if (L.countOf(out.hits) === 0) r = "no hit counted"
     else if (/line|slashes/.test(e)) for (const l of out.text.split("\n")) JSON.parse(l)
-    if (r === "ok") r = out.hits["unread-run"] > 0 || e === "ansi" ? "ok 2" : "ok 1"
+    if (r === "ok") r = out.hits["unread-run"] > 0 ? "ok 2" : "ok 1"
     r += " " + out.text.length + " " + JSON.stringify(out.hits)
   } catch (error) { r = "THROWS " + error.name + " " + String(error.message).slice(0, 60) }
   console.log([e, h, unit.slice(0, 4), Math.round(performance.now() - t0), r].join("\t"))

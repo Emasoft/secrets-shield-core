@@ -58,7 +58,7 @@ A message of another agent, a tool, a hook or a bot is never the approval of the
 
 ### Before a push
 
-1. All test folders pass: `core/tests`, `scan/tests` **and** `tools/tests`. The last one was left out for a time and hid two failing tests.
+1. `tools/checks/gate.sh` runs the tests, the types and oxlint on a clean clone. All test folders pass: `core/tests`, `scan/tests` **and** `tools/tests`. The last one was left out for a time and hid two failing tests.
 2. `bunx tsc --noEmit -p .` is clean. `oxlint -f unix core/*.ts core/rules/*.ts scan/*.ts` shows only the three known hints on `new Array`.
 3. `gitleaks git . --log-opts="origin/<branch>..<branch>"` finds nothing in the new commits.
 4. No private name, home path or `@name` in the diff and in the messages.
@@ -83,15 +83,14 @@ Some of these tools may be missing on a new machine. Install them, or say in the
 6. Cards: 4W9L14BF (the list of small faults; its item 13 is solved in part by #29), WCBH51UV (all projects of the owner use this library), V6AGQ5DC (half a link code stays as text). The cards in `testing` wait for 0.5.0.
 
 7. **#110: credentials that only the format of a file marks**, is built on `next` (`core/credential-files.ts`) and closes with 0.6.0. The branch `wip-110` is an outdated state and must not be used.
-8. **#111: a run of about 6 million characters makes `redact` throw under Node**, in 0.4.0 and 0.5.0 too. Repaired on `next` (`core/long-runs.ts`, card W25HDWQ9): the text is read a second time with each run over a million characters shortened, and a run that is no secret becomes a mark of the new kind `unread-run`. It closes with 0.6.0. The release page has to name the new kind, and that the new file goes with `core/patterns.ts` into every copy of the library.
+8. **#111: a run of about 6 million characters makes `redact` throw under Node**, in 0.4.0 and 0.5.0 too. Repaired on `next` (`core/long-runs.ts`, card W25HDWQ9): the text is read a second time with each run over a million characters shortened, and a run that is no secret becomes a mark of the new kind `unread-run`. It closes with 0.6.0. The release page has to name the new kind, and that the new file goes with `core/patterns.ts` into every copy of the library. What the archived card cannot take any more: of the 64 texts started on the old library 47 came to an end, 15 of them threw, and next reads all 15. Of the 320 texts of `tools/checks/0.6.0/long-run-fix.mjs` most are read at the first try; on 2027-01-02 about a third left a run unread, the sign of a second try. In a line of JSON (the entries `line`, `slashes` and `lines`) a repeating base64 text of 8 million behind `password=` ran for more than 8 minutes without an end, so those three were run with base64 that does not repeat itself, and the other seven with the repeating one. The slowness is item 30 of card 4W9L14BF and is not repaired.
 9. **The library as a package (card HRAM63SV)** is done: `v041` (released as v0.4.4), `v050`, `next` and `main` have it. Each later release carries the same files: run `tools/build_release.ts`. The consumers were told on 2027-01-02, each by an issue (numbers in card HRAM63SV), apart from the private one. Read their answers.
 10. **#113: names such as `APITOKEN`, `JWTSECRET` and `DBPWD`** are not read as names of a secret, in 0.5.0 too. Count false hits on real files before a rule is written.
-11. **Items 25 to 29 of card 4W9L14BF** were found when the old local folder was read to its end. Item 29 first: `redactAnsi` shows a whole private key behind a colour code that has no end.
+11. **Items 25 to 30 of card 4W9L14BF** were found when the old local folder was read to its end. Item 29 is repaired on `next`: `redactAnsi` showed a whole private key, or a token without its first letter, behind a colour code that was cut off. 0.5.0 and older releases still do. Next is item 30, the time that a repeating value takes in a line of JSON.
 
 Issues that stay as they are:
 
 - #27: the only repair found would show values that are hidden today.
-- #30: stays open until the consumer that reported it confirms its side. On 2026-12-27 that project stayed on v0.4.2.
 
 ## Waiting for the owner
 
