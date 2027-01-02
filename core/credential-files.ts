@@ -32,7 +32,9 @@ const BASE64 = /^[A-Za-z0-9+/_\\-]+={0,2}$/
 // The whole config.json in base64, in a Kubernetes pull secret; its value is read by endOfBase64.
 const DOCKER_CONFIG = /\.dockerconfigjson\\*"?\s{0,8}:\s{0,40}\\*"?(?=[A-Za-z0-9+/]{40})/g
 // `_auth=<base64>` and `_password=<base64>` at the start of a word, behind a registry, `npm config set`, `--` or NPM_CONFIG_. WHY no other letter and no dot before the name: `self._password = value` is code.
-const NPM_LOGIN = /(?:(?<![\w.$-])|(?<=npm_config_)|(?<=(?<![\w-])--))_(auth|password)[ \t=:"'\\]{1,12}([A-Za-z0-9+/_-]{8,4000}={0,2})(?![A-Za-z0-9+/_=([.-])/gi
+// WHY the look back behind the `_`: a pattern that begins with one is tried at every character, which cost a tenth of the time of redact.
+const NPM_LOGIN = /_(?<=(?:(?<![\w.$-])|npm_config_|(?<![\w-])--)_)(auth|password)[ \t=:"'\\]{1,12}([A-Za-z0-9+/_-]{8,4000}={0,2})(?![A-Za-z0-9+/_=([.-])/gi
+const NPM_NAME = /_(?:auth|password)[ \t=:"'\\]/i
 const YARN_LOGIN = /(?<![\w.$-])npmAuthIdent[ \t=:"'\\]{1,12}([^\s"'\\]{5,4000})/g
 
 // The five fields of .pgpass: host, port, database, user, password.
@@ -41,9 +43,12 @@ const PG_FIELDS = String.raw`${PG_HOST}:(\*|\d{1,5}):([A-Za-z0-9_.*$-]{1,63}):[A
 // Alone on a line, also behind `echo`, the number of `cat -n`, or the name of the file and a number as search tools print them. The password can hold quotes, and a colon with a backslash before it.
 // A file can start with a byte order mark.
 const BOM = String.fromCharCode(0xfeff)
+// What each such line holds, and each head of a YAML block. WHY asked first: most texts hold neither, and the whole patterns cost several times as much.
+const PG_PORT = /:(?:\*|\d{1,5}):/
+const YAML_SIGN = /:[ \t]+[!&|>]/
 const PG_LINE = new RegExp(String.raw`^${BOM}?[ \t]*(?:\d{1,6}\t|[\w./~-]{0,200}pgpass[\w.-]{0,40}:(?:\d{1,6}:)?|echo[ \t]+)?${PG_FIELDS}([^\s\x00-\x1f\x7f-\x9f]{3,200})(?=[ \t]*(?:\r?$|>))`, "gm")
 // In quotes. WHY no backslash at the end of the password: in JSON that is read as text the quote behind it is an escaped one, and the line came back broken.
-const PG_QUOTED = new RegExp(String.raw`(?<=(["']))${PG_FIELDS}([^\s:"'\x00-\x1f\x7f-\x9f]{2,199}[^\s:"'\\\x00-\x1f\x7f-\x9f])(?=\1)`, "g")
+const PG_QUOTED = new RegExp(String.raw`(["'])${PG_FIELDS}([^\s:"'\x00-\x1f\x7f-\x9f]{2,199}[^\s:"'\\\x00-\x1f\x7f-\x9f])(?=\1)`, "g")
 // The ports of PostgreSQL and its poolers, with a digit before for a mapped one.
 const POSTGRES_PORT = /^(?:\*|\d?543\d|6432)$/
 const SOURCE_FILE = /^[^.]*\.(?:[cm]?[jt]sx?|py|go|rs|rb|java|kt|c|h|cc|cpp|hpp|cs|php|swift|scala|sh|bash|zsh|md|txt|log|ya?ml|json|toml|ini|cfg|conf|html?|s?css|vue|sql|xml|lock)$/i
@@ -132,14 +137,18 @@ export function credentialSpans(text: string, isSecretName: (name: string) => bo
   }
   /** The place of group 1 or 2, which ends its match but for quotes and backslashes. */
   const placeOf = (m: RegExpMatchArray, value: string): number => m.index! + m[0].lastIndexOf(value)
-  if (text.includes("auth") || /_(?:auth|password)|npmAuth/i.test(text)) {
+  if (text.includes("auth")) {
     for (const m of text.matchAll(DOCKER_AUTH)) {
       let end = m[1]!.length
       while (Object.is(m[1]![end - 1], "\\")) end--
       const value = m[1]!.slice(0, end)
       if (BASE64.test(value) && isLogin(value)) add(placeOf(m, value), value)
     }
+  }
+  if (NPM_NAME.test(text)) {
     for (const m of text.matchAll(NPM_LOGIN)) if (m[1]!.toLowerCase() === "auth" ? isLogin(m[2]!) : readable(m[2]!) !== undefined) add(placeOf(m, m[2]!), m[2]!)
+  }
+  if (text.includes("npmAuthIdent")) {
     for (const m of text.matchAll(YARN_LOGIN)) {
       // `user:password` or its base64. WHY the judge: `${NPM_USER}:${NPM_PASS}` names variables.
       const colon = m[1]!.indexOf(":")
@@ -147,9 +156,11 @@ export function credentialSpans(text: string, isSecretName: (name: string) => bo
     }
   }
   if (text.includes(".dockerconfigjson")) for (const m of text.matchAll(DOCKER_CONFIG)) add(m.index + m[0].length, text.slice(m.index + m[0].length, endOfBase64(text, m.index + m[0].length)))
-  if (!isWalked && text.includes(":")) {
+  if (!isWalked && PG_PORT.test(text)) {
     for (const m of text.matchAll(PG_LINE)) if (isPgEntry(m[1]!, m[2]!, m[3]!, m[4]!) && looksSecret(m[4]!, true)) add(placeOf(m, m[4]!), m[4]!, true)
     for (const m of text.matchAll(PG_QUOTED)) if (isPgEntry(m[2]!, m[3]!, m[4]!, m[5]!) && looksSecret(m[5]!, true)) add(placeOf(m, m[5]!), m[5]!, true)
+  }
+  if (!isWalked && YAML_SIGN.test(text)) {
     for (const m of text.matchAll(YAML_HEAD)) {
       // `app.io/password` is a name with the domain of its owner.
       if (!isSecretName(m[2]!.slice(m[2]!.lastIndexOf("/") + 1))) continue

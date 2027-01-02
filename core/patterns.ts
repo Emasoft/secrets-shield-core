@@ -1494,6 +1494,8 @@ export function openKeyChars(value: unknown): number {
 
 // Where a provider key starts, wherever it stands in a run of key characters. WHY a lookahead: names can overlap; the last letters of one key and `sk-` read as a GitLab name (`glsk-`), which took the start of the next key.
 const KEY_NAME = /(?=gh[pousr]_|github_pat_|xox[abposr]-|xapp-\d|xoxe[.-]|eyJ|(?:sk|rk)_(?:live|test)_|whsec_|sk-|hf_|AKIA|ASIA|AIza|GOCSPX-|ya29\.|do[opr]_v1_|npm_|dckr_(?:pat|oat)_|pypi-AgE|SG\.|gl[a-z]{2,6}-)/g
+// The same names in a search that only says whether one is there. WHY: nearly no text holds one, and this costs a third of the search for the places.
+const HAS_KEY_NAME = new RegExp(KEY_NAME.source.slice("(?=".length, -1))
 const KEY_LETTER = /[A-Za-z0-9_.-]/
 const SHORTEST_KEY_RUN = 40
 /**
@@ -1501,6 +1503,7 @@ const SHORTEST_KEY_RUN = 40
  * WHY by hand, from the names, and not with a pattern for the run: the engine of Node gives up with a RangeError on a run of 5.6 million letters (the base64 of a file), and then nothing of the text is hidden.
  */
 function replaceKeyRuns(text: string, change: (run: string, at: number) => string): string {
+  if (!HAS_KEY_NAME.test(text)) return text
   const parts: string[] = []
   let done = 0
   let end = 0
