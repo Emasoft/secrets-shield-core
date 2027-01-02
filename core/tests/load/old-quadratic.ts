@@ -6,7 +6,7 @@ const MARK_BODY = String.raw`\[JANITOR-REDACTED:[A-Za-z0-9_-]+\]`
 const MARKS = new RegExp(MARK_BODY, 'g')
 const PLACEHOLDER = /^(\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|\$\(.*\)|\{\{.*\}\}|<[^>]*>|\*+|x+|X+|\.{3}|…|changeme|change_me|password|passwd|secret|token|your[-_ a-z]*|example|dummy|test|none|null|nil|undefined|true|false|empty|redacted|process\.env\.\w+|os\.environ.*|env\(.*\))$/i
 
-// jwt as in 4970ff1f^ (hooks/secret-shield/rules/key-material.ts): \b start, greedy run, backtracks from every eyJ start.
+// jwt as in 4970ff1f^ (an older form of the jwt rule that is now in core/rules/key-material.ts): \b start, greedy run, backtracks from every eyJ start.
 export const oldJwt: Rule = { kind: 'jwt', pattern: /\b(eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})/g, group: 1 }
 
 // JSON_ESCAPED as in f38c30c8^ (patterns.ts jsonPair(String.raw`\\+`, String.raw`[^"\\\r\n]{3,}`)), which is also OLD_ESCAPED of patterns.test.ts.

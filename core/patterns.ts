@@ -1,4 +1,4 @@
-// Pure secret detection and redaction: no `$`, so tests and other mods can import it.
+// Pure secret detection and redaction: no host API, so tests and any program can import it.
 
 import { anthropicKey, huggingfaceToken, openaiKey48, openaiLegacyKey, openaiProjectKey } from './rules/ai.ts'
 import { awsAccessKey, awsSecretKeyAssignment, awsSecretKeyJson, awsSessionToken, digitaloceanOAuthToken, digitaloceanPat, digitaloceanRefreshToken, googleApiKey, googleOAuthAccessToken, googleOAuthClientSecret, googleOAuthRefreshToken } from './rules/cloud.ts'
@@ -27,12 +27,12 @@ const MARK_SPLIT = new RegExp('(' + MARK_BODY + ')')
 const QUOTED_MARK_SPLIT = new RegExp('("' + MARK_BODY + '"|' + MARK_BODY + ')')
 const withoutQuotes = (each: string): string => (each.startsWith('"') ? each.slice(1, -1) : each)
 // Built from MARK_BODY so the marker grammar has one source.
-// WHY URL-password redaction reads the text by hand and no regex repeats a group over it (TRDD-AGV84UGC; the measurements are TRDD-HF7GNHNF and TRDD-AGOEWF2E): measured under claude plugin test, a greedy loop over a GROUP
+// WHY URL-password redaction reads the text by hand and no regex repeats a group over it (TRDD-AGV84UGC; the measurements are TRDD-HF7GNHNF and TRDD-AGOEWF2E): measured under an embedded bun runner, a greedy loop over a GROUP
 // (a group that repeats a character run and a colon or a marker, as the user part, the password and the port-skip query once did) has two iteration-count ceilings in that engine: the loop
 // runs about 35 times slower per character once one run passes about 63.8K iterations (last fast run 63,808, first slow 63,824; still linear), and it returns no match at all, silently,
 // from about 553K iterations (last hidden 552,896, first missed 552,960). A loop over a single character class has neither ceiling (hidden at 4 MB). Node (V8) and the system Bun 1.3.14
 // show no step (Bun misses from about 360K, Node throws a RangeError at 2^23), so the regex itself and backtracking are ruled out. The engine is inferred to be the JavaScriptCore inside
-// Claude Code, whose binary names Bun v1.4.4: not asserted. So the user part is walked as runs of user characters and whole markers, the password is the run up to PASSWORD_END, and the
+// the host of that runner, whose binary names Bun v1.4.4: not asserted. So the user part is walked as runs of user characters and whole markers, the password is the run up to PASSWORD_END, and the
 // port-skip query is read up to QUERY_STOP: every scan is one character class, and each ends at or before the next `://`, so the spans never overlap and the cost is linear.
 // WHY hasScheme is the only scheme gate and reads back from each `://`: a prefix that starts at every word boundary and scans the whole run of scheme characters (letters, digits, `+`, `.`, `-`) looking for
 // `://` is quadratic on a long run with none (base64, hex, a hyphenated blob; 16 KB of `A1-` took 0.5-1.4 s, 64 KB did not finish in 10 minutes). Reading back over the run once per `://` is
@@ -137,10 +137,10 @@ export const TOKEN_ORDER: readonly (readonly [string, string, string])[] = TOKEN
 // WHY the bracketed `[redacted]` is one (secrets-shield-core#12): other sanitizers write it where they removed a value, so a test or a document that quotes their output was reported as a secret. Only the whole value counts.
 const PLACEHOLDER = /^(\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|\$\(.*\)|\{\{.*\}\}|<[^>]*>|\*+|x+|X+|\.{3}|…|changeme|change_me|password|passwd|secret|token|your[-_ a-z]*|example|dummy|test|none|null|nil|undefined|true|false|empty|redacted|\[redacted\]|process\.env\.\w+|os\.environ.*|env\(.*\))$/i
 
-// WHY alreadyMasked (secrets-shield-core#17, filed by the janitor quoting the owner: a token truncated or masked for more than 50 percent of its length counts as already redacted; owner ruling 2026-12-19, version A1):
+// WHY alreadyMasked (secrets-shield-core#17, filed by a consumer quoting the owner: a token truncated or masked for more than 50 percent of its length counts as already redacted; owner ruling 2026-12-19, version A1):
 // a value whose mask runs are strictly more than half of its length is left, unless a visible piece between the runs could be a whole secret (couldBeWhole): the issue asks to judge the visible part on its own,
 // because a complete password or key stays readable whatever stands beside it. A mask run is one or more U+2026 ellipsis, 3+ dots, 3+ stars, 3+ U+2022 bullets, 4+ x or X that stand apart (XXXX-XXXX-1234), or 8+ x or X.
-// WHY 8 beside other letters or digits: a short run of x can be part of the password itself, and a random base62 body can hold `xxx`. Each alternative is one flat class run, so no group repeats (skillaudit REGEX_DOS).
+// WHY 8 beside other letters or digits: a short run of x can be part of the password itself, and a random base62 body can hold `xxx`. Each alternative is one flat class run, so no group repeats (REGEX_DOS, a rule of a code scanner that some consumers run).
 // PLACEHOLDER keeps the whole-value masks; this is the partial case.
 // WHY only looksSecret and toolContextHides call it and applyRuleFrom does not (owner choice A1, 2026-12-19): a provider-shaped token whose body is x or X stays hidden by the owner decisions of 2026-11-05, pinned in
 // tests/patterns.test.ts (`hidden by decision: 20 upper-case X` and `20 lower-case x` for glpat-, `16 lower-case x` for the GitLab session cookie) and by the pypi fake of `finds each kind of token`.
@@ -165,11 +165,11 @@ function alreadyMasked(value: string): boolean {
   return masked * 2 > value.length && !value.split(MASK_RUN).some(couldBeWhole)
 }
 
-// WHY isPlainNumber and isBarGlyphs (secrets-shield-core#16, filed by the janitor: numeric constants and progress bars under a secret-looking name were hidden; owner answers 2026-12-19:
+// WHY isPlainNumber and isBarGlyphs (secrets-shield-core#16, filed by a consumer: numeric constants and progress bars under a secret-looking name were hidden; owner answers 2026-12-19:
 // variant B approved, a product of two operands only, the ascending eighth-block ramp included). Only the UNQUOTED path of looksSecret calls them, so a quoted value and a JSON pair stay hidden.
 // The bounds keep a PIN, an account number or an encoded key hidden: at most 9 characters and at most 3 significant digits (2 per operand of a product), a bar of at most 2 glyphs with one
 // change point (about 16 bits, no free order), and the fixed ramp U+2581..U+2588 repeated 1 to 4 times. Braille (U+2800-U+28FF, one glyph per byte) is never exempt; no slash or percent joins.
-// Flat character classes and split only, no repeated group holding a quantifier (skillaudit REGEX_DOS).
+// Flat character classes and split only, no repeated group holding a quantifier (REGEX_DOS, a rule of a code scanner that some consumers run).
 /** The digits of a numeric value with underscores and dots removed, then leading and trailing zeros removed: 1_000_000 has 1, 86_400 has 3. */
 function significantDigits(value: string): number {
   return value.replace(/[_.]/g, '').replace(/^0+/, '').replace(/0+$/, '').length
@@ -287,8 +287,8 @@ function looksSecret(value: string, isQuoted: boolean): boolean {
 }
 
 // WHY two flat checks and not one regex with a repeated group: the slug and dotted-name shapes were each written as a run, then a group of a joiner
-// and a run, repeated. That form was linear (each repeat starts on a joiner the run before it cannot take), but skillaudit's REGEX_DOS rule flags
-// every repeated group that holds a quantifier, and the CPV release gate blocks on it. These checks accept exactly the same strings (the exhaustive
+// and a run, repeated. That form was linear (each repeat starts on a joiner the run before it cannot take), but the REGEX_DOS rule of a code scanner that some consumers run flags
+// every repeated group that holds a quantifier, and the release checks of those consumers block on it. These checks accept exactly the same strings (the exhaustive
 // differential in tests/patterns.test.ts compares them with the old regexes) and use only flat class loops. Exported for that test.
 /** A lowercase-word slug (`my-app-db-credentials`, `secret/data/myapp`): runs of a-z joined by single `-`, `_`, `.` or `/`, at least one joiner. */
 export function isLowercaseSlug(value: string): boolean {
@@ -470,7 +470,7 @@ function redactUrlPasswords(text: string, hits: Hits, found: Map<string, string>
 // generate_sid is `SecureRandom.hex(16)`, so a value is an optional `<prefix>-` followed by exactly 32 lowercase hex characters. The prefix is free text (empty by default,
 // `cell-<id>` with Cells), so it is any run of 1 to 40 of `[0-9A-Za-z_.-]` ending in a hyphen. Both old rules stay: they hide values of other shapes (any 16 or more characters).
 // WHY a window and not a syntax: the window is the text AFTER the name (up to the first `;` or `}`, the next name, or 512 characters) and the text BEFORE it (back to the nearest
-// `;`, `{` or `}`, the previous name, or 512 characters). It does NOT stop at a line break (the YAML form puts the value on the next line) and it does NOT stop at a JANITOR marker:
+// `;`, `{` or `}`, the previous name, or 512 characters). It does NOT stop at a line break (the YAML form puts the value on the next line) and it does NOT stop at a marker:
 // the old rules run first and, for the forms above, may have hidden the wrong text between the name and the value, so a marker there says nothing about where the value is.
 // `;` ends a cookie in a header, `{` and `}` end the object that holds the name, and 512 characters cover the widest real export (about 150 between name and value).
 // WHY the hex is lowercase only: Rails and Rack write lowercase, so an upper-case 32-hex run after the name is not a session id of GitLab (it is disclosed as a miss in
@@ -570,7 +570,7 @@ const jsonPair = (escapes: string, value: string): RegExp =>
 // first. The order does not decide what is hidden. Escaped pairs run first only to refine the count when the outer
 // key is itself secret-named: the inner secret is counted, then the outer value (swap measured 2026-11-04).
 // WHY JSON_ESCAPED is anchored on the opening quote and not on the backslash run (TRDD-U5O72MGA): the form `(\\+)"name"...` took the whole rest of a run of n backslashes
-// from every backslash of the run and backtracked it, O(n) per start and O(n^2) overall: measured under bun (JavaScriptCore, the engine of claude plugin test), this pass
+// from every backslash of the run and backtracked it, O(n) per start and O(n^2) overall: measured under bun (JavaScriptCore, the engine of the embedded bun runner named in the first WHY block of this file), this pass
 // alone took 278, 1,115 and 4,477 ms at 27K, 54K and 108K backslashes (ratio 4.0 per doubling) and was 99% of redact(), for a run of backslashes and for a quote followed by escaped pairs alike.
 // The escape run of a match is not free: the run after the key name must be exactly the run before its opening quote (`\1"`), and only the last `\1` backslashes of a longer run
 // before the quote are group 1 (a run of 2 before the quote and one after the name matches from the second backslash). So the match is found from the quote: the lookahead
@@ -580,16 +580,16 @@ const jsonPair = (escapes: string, value: string): RegExp =>
 // backslashes, quotes, escape pairs, JSON fragments and secrets in escaped JSON with 0 differences, and at 1 MB redact() takes about 16 ms on each shape, 57 ms with a secret after the run (the tests of TRDD-U5O72MGA).
 export const JSON_ESCAPED = new RegExp(String.raw`(?="[A-Za-z0-9_.-]+(\\+)")(?<=\1)"([A-Za-z0-9_.-]+)\1"(\s*:\s*)\1"([^"\\\r\n]{3,})(\1"|\\*$)`, 'gm')
 // WHY JSON_ESCAPE_BOUND (TRDD-AGOEWF2E): the escape loop of JSON_PLAIN, which takes one escape pair and the run of plain characters after it per iteration, repeats once per escape pair, so it has the iteration-count ceilings
-// described in the first WHY block of this file (URL-password redaction) in the engine of claude plugin test: about 35 times slower per character past about 63.8K iterations, and no match at all, silently, from
+// described in the first WHY block of this file (URL-password redaction) in the engine of that runner: about 35 times slower per character past about 63.8K iterations, and no match at all, silently, from
 // 589,823 iterations (measured), so a secret-named value with that many escapes was not hidden. The loop is bounded to `{0,JSON_ESCAPE_BOUND}` iterations. The bound sits below
-// the slow step: measured under claude plugin test (2026-11-13), the exact bounded regex took the same time per character at 16,384, 32,768 and 49,152 escape pairs
+// the slow step: measured under that runner (2026-11-13), the exact bounded regex took the same time per character at 16,384, 32,768 and 49,152 escape pairs
 // (ratio 1.00, 1.00, 0.99), and 41 times longer per character at 65,536. A value with more escapes than the bound is not read by this regex at all (redactOverBoundJson).
 export const JSON_ESCAPE_BOUND = 49152
 const JSON_PLAIN = jsonPair('', String.raw`[^"\\\r\n]*(?:\\.[^"\\\r\n]*){0,${JSON_ESCAPE_BOUND}}`)
 // The opening of a pair `"name": "`, found for every pair of the text: redactOverBoundJson then walks the value and counts its escape pairs itself.
-// WHY no lookahead for the escape count (TRDD-MC895I0A): this was `"(name)"(sep)"(?=(?:[^"\\\r\n]*\\.){JSON_ESCAPE_BOUND + 1})`. That lookahead is linear (measured under claude plugin test,
-// 2026-11-13: the same time per character at 16,385, 32,769 and 49,153 escape pairs) but it is a quantified group with an inner quantifier, a shape the CPV skillaudit REGEX_DOS
-// scanner refuses by design, so the gate blocked on it. Counting in the walk the function already does gives the same result with no such group, and the engine's own
+// WHY no lookahead for the escape count (TRDD-MC895I0A): this was `"(name)"(sep)"(?=(?:[^"\\\r\n]*\\.){JSON_ESCAPE_BOUND + 1})`. That lookahead is linear (measured under that runner,
+// 2026-11-13: the same time per character at 16,385, 32,769 and 49,153 escape pairs) but it is a quantified group with an inner quantifier, a shape that the REGEX_DOS rule of a code
+// scanner that some consumers run refuses by design, so their checks blocked on it. Counting in the walk the function already does gives the same result with no such group, and the engine's own
 // retry after a failed lookahead is written out in the function as `lastIndex = match.index + 1`.
 const JSON_OVER_BOUND = /"([A-Za-z0-9_.-]+)"(\s*:\s*)"/gm
 const JSON_RUN = /[^"\\\r\n]*/y
@@ -696,7 +696,7 @@ function replacePairs(text: string, re: RegExp, hide: (match: string, esc: strin
 /** A bare CONSTANT_NAME after a quoted file-name key and before a comma: a reference to another constant in a dict or object literal (secrets-shield-core#14). */
 function isConstantReference(lead: string, name: string, quote: string, value: string, tail: string): boolean {
   // WHY the one reported key and no wider rule: under any other key (token, password, secret.json) a CONSTANT_CASE value was hidden before this exemption, and the consumers require that it stays hidden.
-  // WHY value.length <= 24: the figure comes from the only known instance, EMPTY_JSON_OBJECT (17 characters), plus a margin of 7; no corpus of such references exists (searches found none). The cap only narrows the exemption, so a longer CONSTANT_CASE value is hidden as before (agreed with the janitor).
+  // WHY value.length <= 24: the figure comes from the only known instance, EMPTY_JSON_OBJECT (17 characters), plus a margin of 7; no corpus of such references exists (searches found none). The cap only narrows the exemption, so a longer CONSTANT_CASE value is hidden as before (agreed with a consumer).
   return Object.is(quote, '') && /[\x22\x27]$/.test(lead) && Object.is(name, 'credentials.json') && tail.startsWith(',') && value.length <= 24 && /^[A-Z_]+$/.test(value) && value.includes('_')
 }
 
@@ -847,9 +847,9 @@ function redactConnectionStrings(text: string, hits: Hits, found: Map<string, st
   })
 }
 
-// WHY this pass exists (TRDD-0UVFDPQP, janitor issue 383, core issue 7): redactAssignments anchors its line regex to the whole line, so `cd app; DB_PASSWORD=...`, `mysql --password ...`
+// WHY this pass exists (TRDD-0UVFDPQP, an issue of a consumer, core issue 7): redactAssignments anchors its line regex to the whole line, so `cd app; DB_PASSWORD=...`, `mysql --password ...`
 // and `echo user=bob password=...` left the secret visible. This pass reads a secret-name assignment anywhere in a line. The value classes below are single character classes and no
-// quantified group holds a quantifier (the skillaudit REGEX_DOS rule blocks the release of every plugin that vendors this core). \x22 is a double quote, \x27 a single quote, \x60 a backtick, \x5c a backslash.
+// quantified group holds a quantifier (the REGEX_DOS rule of a code scanner that some consumers run blocks their release on such a group). \x22 is a double quote, \x27 a single quote, \x60 a backtick, \x5c a backslash.
 // The boundary before a name is a negative lookbehind: start of text, a line break, whitespace, or one of ; | < > ( { [ , and the three quotes (the angle brackets from 0.6.0, for a line of HTML or XML: `<b>password=<v></b>`); NOT after & ? / . - $ : = @ # (the URL query forms are increment 2).
 // Group 1 is everything before the value, group 2 the name, groups 3 to 5 a double-, single- or backtick-quoted value, group 6 an unquoted value. An unquoted value ends at whitespace, a quote, a backslash or one of ; & | < > ( ) { } [ ] , #.
 const INLINE_NAME_VALUE = /(?<![^\s;|<>({[,\x22\x27\x60])(([A-Za-z_][A-Za-z0-9_.-]*)(?:=|:[ \t]*))(?:\x22([^\x22\x5c\r\n]+)\x22|\x27([^\x27\x5c\r\n]+)\x27|\x60([^\x60\x5c\r\n]+)\x60|([^\s\x22\x27\x60\x5c;&|<>(){}[\],#]+))/g
@@ -1109,7 +1109,7 @@ function hideInline(text: string, re: RegExp, hits: Hits, found: Map<string, str
   return out + text.slice(last)
 }
 
-/** Mid-line secret-name assignments and long flags, and a quoted bearer value (TRDD-0UVFDPQP, janitor issue 383, core issue 7). The bearer class holds no `[`, so its value never holds a marker. */
+/** Mid-line secret-name assignments and long flags, and a quoted bearer value (TRDD-0UVFDPQP, an issue of a consumer, core issue 7). The bearer class holds no `[`, so its value never holds a marker. */
 function redactInlineAssignments(text: string, hits: Hits, found: Map<string, string>, isWalked: boolean): string {
   // WHY these three includes() checks: each pattern below cannot match without a literal it requires (BEARER_QUOTED the word Bearer, INLINE_NAME_VALUE an equals sign or a colon, INLINE_LONG_FLAG two hyphens), so a text without it takes no scan at all. The output is the same as without the checks; on 256 KB of one repeated letter the pass cost about half again as much as the code before it existed, and this brings that back.
   const bearer = text.includes('Bearer') ? applyRule(text, BEARER_QUOTED, hits, found) : text
@@ -1119,7 +1119,7 @@ function redactInlineAssignments(text: string, hits: Hits, found: Map<string, st
 
 // WHY a pass of its own for cookies: a cookie value is a credential by where it stands, so `session=<32 hex>`, which the assignment passes leave (a strong name wants a long key), is hidden in a
 // cookie context: (a) a `Cookie:` or `Set-Cookie:` header, (c) the pair `"Cookie": "..."` (the same pattern, with the quote of the key), and (b) the -b / --cookie argument of curl.
-// No pattern below repeats a group, and each repeat inside one is of a single character class or character (skillaudit REGEX_DOS).
+// No pattern below repeats a group, and each repeat inside one is of a single character class or character (REGEX_DOS, a rule of a code scanner that some consumers run).
 const COOKIE_OPENER = /(?<![A-Za-z0-9_-])(?:set-)?cookie(?:\\*[\x22\x27])?[ \t]*:[ \t]*(?:[rfbu]?\\*[\x22\x27\x60])?/gi
 // Group 1 the name, 2 the quote that opens the value (also written `\"`), 3 the quoted value, 4 the unquoted one.
 const COOKIE_PAIR = /[ \t]*([A-Za-z0-9_.-]+)=(?:(\\*[\x22\x27])([^;\x22\x27\x60\x5c\s]*)(?:\2|(?=\r?$))|([^;\x22\x27\x60\x5c\s]+))/my
@@ -1419,7 +1419,7 @@ function redactToolContexts(text: string, hits: Hits, found: Map<string, string>
 }
 
 // A call that names a secret in its first string argument and passes the value as the second one: `vi.stubEnv("API_KEY", "...")`, `monkeypatch.setenv(...)`,
-// and the calls of the Python os module that write an environment variable. The assignment pass needs `=` or `:` between name and value, so these were not read (janitor#443).
+// and the calls of the Python os module that write an environment variable. The assignment pass needs `=` or `:` between name and value, so these were not read (an issue of a consumer).
 // The name goes through isSecretName and the value through the checks of the line pass, so a name that is not secret and a placeholder stay as written.
 // Linear: the match starts at a `(` and reads it, a whitespace run, a quoted name, one comma and the value's opening quote with flat loops only; the value is
 // read by hand (quotedEnd) up to its own quote at most, which the next call quoting a value that way holds, so the walks of one quote kind never overlap.
@@ -1479,7 +1479,7 @@ function redactCallValues(text: string, hits: Hits, found: Map<string, string>):
 }
 
 /**
- * How many characters of the strings of `value` the private-key rule hides from a BEGIN line that has no END line, to the end of its string (janitor#453).
+ * How many characters of the strings of `value` the private-key rule hides from a BEGIN line that has no END line, to the end of its string (the function comes from an issue of a consumer).
  * It only counts, over the text as it was before redaction, so the caller can say how much is gone; the marker and the hidden span stay as they are.
  */
 export function openKeyChars(value: unknown): number {
@@ -1735,7 +1735,7 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>, isWalk
   out = redactUrlPasswords(out, hits, found)
   out = redactAssignments(out, hits, found)
   out = redactConnectionStrings(out, hits, found)
-  // After the line, JSON and connection-string passes, so what they hid stays theirs and their context checks read the text as before (janitor#443).
+  // redactCallValues (from an issue of a consumer) runs after the line, JSON and connection-string passes, so what they hid stays theirs and their context checks read the text as before.
   if (hasTools) out = redactCallValues(out, hits, found)
   // WHY before the mid-line pass: that pass ends an unquoted value at `&`, `,` or `#`, and a value that then holds a marker is not read again, so the rest of a cookie value stayed visible.
   out = redactCookieHeaders(out, hits, found)
@@ -1752,7 +1752,7 @@ function redactInto(text: string, hits: Hits, found: Map<string, string>, isWalk
   // every other rule left, so those values keep their kind and their whole hide (0 regressions over the same inputs). The jwt rule keeps its TOKENS position; its own
   // pre-emption of current-shape tokens in those contexts is older and tracked separately.
   // It must stay the last of the passes above: a pass added between it and the escape run would be pre-empted the same way and re-create the regression,
-  // tests/test_secret_shield_jwtwide_last_pass.py guards this order in the janitor copy only, not in this file.
+  // a test of a consumer guards this order in the copy of that consumer only, not in this file.
   // The escape run below (applyAfterEscapes) keeps jwtWide as its last rule and changes only text that no pass above has hidden.
   out = applyRule(out, jwtWide, hits, found)
   out = applyAfterEscapes(out, hits, found)
@@ -1908,7 +1908,7 @@ const inOrder = (a: Form, b: Form): number => b.secret.length - a.secret.length 
 type Known = { found: Map<string, string>; count: number; forms: Form[]; index: Map<string, Map<number, Map<string, Form>>> | undefined; key: number }
 
 // WHY the values with a copy in a piece are picked before the piece is cut (TRDD-CAZIKQVH): cutting every piece by every form of every value grew with pieces times values; measured
-// 2026-11-18, 2,000 JSON lines carrying 4,000 values took 12 s in the JSON-line walks, over the 10 s a hook may take, and a hook that times out after next() leaves the raw result. A form that is
+// 2026-11-18, 2,000 JSON lines carrying 4,000 values took 12 s in the JSON-line walks, over the 10 s that the host allows a live filter of tool results, and a filter that times out after the tool has run leaves the raw result. A form that is
 // not in a piece is in none of the parts it is cut into, so leaving it out gives the same text. Past INDEX_FROM forms an index of the first `key` characters of each form finds them in one scan.
 // WHY `key` is the shortest form, at most KEY_MAX: every form is then indexed, so none can be missed, and a long key keeps values that share a prefix (every ghp_ token) in separate buckets.
 // WHY INDEX_FROM is 256 (measured 2026-11-18, redact() on 4 MB and redactDeep on 1.9 MB of JSON lines, 8 to 512 values): below about 256 forms one native includes() per form and piece
@@ -2933,7 +2933,7 @@ const isForeignText = (value: string): boolean => /[^\x00-\x7f]/.test(value) && 
 // sits behind an escape (`\n`, `\t`, `\"`, `\/`, a backslash-u sequence, a JSON document inside a string) is left whole. redactJsonLine decodes each string of the line first,
 // so the rules see the text the model would read, and writes back only the strings that changed.
 
-// WHY exported: scan/jsonl.ts (TRDD-BAQB9SYO 3b-2) splits a line into string tokens with the same tokenizer redactJsonLine uses; report-sanitizer vendors this file and re-pins later.
+// WHY exported: scan/jsonl.ts (TRDD-BAQB9SYO 3b-2) splits a line into string tokens with the same tokenizer redactJsonLine uses; a consumer vendors this file and re-pins later.
 /** The spans [start, end) of every JSON string token of `doc` (keys and values, quotes included): a token ends at the next `"` that is not preceded by an odd run of backslashes. */
 export function stringSpans(doc: string): Array<[number, number]> {
   const spans: Array<[number, number]> = []
@@ -3209,8 +3209,8 @@ function readJsonLines(text: string, original: string, hits: Hits, found: Map<st
     .map((line, i) => {
       if (!split.json[i]) return line
       // WHY its own hits and found, merged only when it succeeds: the walk can throw its fixed error after it counted part of the line, and the line then stays as the old walks left it.
-      // WHY the fixed error is caught here, when redactJsonLine lets it throw: redact, redactDeep and redactBlocks are written not to throw, and the tool.call hook calls redactDeep after next()
-      // resolved, where a throw makes Claude Code skip the hook and keep the raw result. Measured 2026-11-18 over 300,000 generated JSON lines (230,587 distinct): redactJsonLine threw on 8;
+      // WHY the fixed error is caught here, when redactJsonLine lets it throw: redact, redactDeep and redactBlocks are written not to throw, and a live filter calls redactDeep after the tool
+      // has run, where a throw makes the host skip the filter and keep the raw result. Measured 2026-11-18 over 300,000 generated JSON lines (230,587 distinct): redactJsonLine threw on 8;
       // this walk, run on what the old walks left, threw on none, so no known input reaches this branch. Any other error is not caught.
       const lineHits: Hits = {}
       const lineFound = new Map<string, string>()
@@ -3274,7 +3274,7 @@ function hideCutCopies(text: string, original: string, found: Map<string, string
 
 /**
  * Every secret in `text` replaced by its mark, and how many of each kind, as redactDeep hides a string: the old walks, then each JSON line read as JSON. The bridge op "both" and the dry-run command use
- * it, so they hide what the live hooks hide. redact() stays the plain pass of the pipeline (pipeline.ts), which scan/ uses to redact files in place.
+ * it, so they hide what a live filter hides. redact() stays the plain pass of the pipeline (pipeline.ts), which scan/ uses to redact files in place.
  */
 export function redactText(text: string): { text: string; hits: Hits } {
   const done = redactDeep(text)

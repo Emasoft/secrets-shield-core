@@ -8,7 +8,7 @@ import { measureLinear } from './load/timing'
 // checked against the old behaviour and not against itself. Every expectation here was captured by running the real patterns.ts (the pre-change code) with Bun
 // 1.3.14 on 2026-11-15 at git HEAD 218001b7. The case inputs are hand-written; no expected output of the cases was typed by hand (the capture and generator scripts were scratch files and are not tracked).
 // The two scaling tests at the end are the exception: they are not captured, they assert a growth verdict (measureLinear from load/timing.ts: the time at 8 x the size must stay under 2.6 x 8 x the time at the small size; unlike over-bound-json.test.ts, which asserts none), and the limit was chosen by hand (TRDD-5J3ITQXY).
-// Nothing in it was run under the plugin test engine when it was written, so the first run there is the pre-push gate: a failure on the OLD code means the engine differs from Bun
+// Nothing in it was run under an embedded bun runner when it was written, so the first run there is the pre-push gate: a failure on the OLD code means the engine of that runner differs from standalone Bun 1.3.14
 // for that case, which is a finding to read, not a test to loosen.
 // Each case asserts the whole redacted text (or, over 2 KB, its length and SHA-256), the exact hit counts, and the redaction of the output again (the second pass must give the
 // same text). Cases with a copy also append a copy of the password after a newline: `redact` returns no `found` map, but a password recorded for propagation is hidden
@@ -16,7 +16,7 @@ import { measureLinear } from './load/timing'
 // Fake passwords are built at run time (PASS, PASS2) so no scanner mistakes this file for a leak; their values are named, never written, in the expectations.
 // One case, 'an @ only after whitespace' (the input ends ' mail @host'), was changed after the capture, so its expectation was not captured from the pre-change code like the rest; check it by running it.
 
-// SHA-256 of the UTF-8 bytes of a text, as lower-case hex. Written out so the test needs no node: import (the plugin test engine is not known to ship one).
+// SHA-256 of the UTF-8 bytes of a text, as lower-case hex. Written out so the test needs no node: import (the embedded bun runner named above is not known to ship one).
 function sha256Hex(text: string): string {
   const data = new TextEncoder().encode(text)
   const k: number[] = []

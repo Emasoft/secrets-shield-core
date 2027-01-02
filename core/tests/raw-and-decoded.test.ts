@@ -33,7 +33,7 @@ describe("a terminal code where a password is read", () => {
     expect(endOfCodes("abc", 1)).toBe(1)
   })
 
-  // Reported by the janitor on 0.5.0-rc7: the code was taken for the password of sshpass, looked for everywhere else, and its marker cut the second value in pieces.
+  // Reported by a consumer on 0.5.0-rc7: the code was taken for the password of sshpass, looked for everywhere else, and its marker cut the second value in pieces.
   test("is not the password, and the value of the next name stays hidden whole", () => {
     const reset = "\\u001b[0m"
     for (const depth of [1, 2, 3, 4]) {
@@ -76,7 +76,7 @@ describe("a value with a code right behind it", () => {
   })
 })
 
-// The janitor's pair check on 0.5.0-rc7: 1,446 rows where v0.4.0 hid a value and rc7 showed it.
+// The pair check of a consumer on 0.5.0-rc7: 1,446 rows where v0.4.0 hid a value and rc7 showed it.
 describe("a token, a code and the name of a secret in one run", () => {
   const TOKENS = [["AK", "IA", "4P6KYAJ5LFN4LWST"].join(""), ["gl", "pat-", "np4rgnecT38Tc6O49CDW"].join("")]
   const VALUE = ["gkZ", "TbWR5", "TrwAW", "vvjoCOj"].join("")

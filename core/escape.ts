@@ -3,7 +3,7 @@
 // so a password value after such a code stayed visible. They are matched like the real codes, so the pass strips and re-appends them the same way.
 // WHY links and the charset switch in written form too (TRDD-3NELS1QH): redactText reads a JSON line as plain text first. With `\u001b]8;;` or `\u001b(B` inside a token it hid the first piece and left the rest.
 // The text of a written link ends at a backslash or a double quote: the end code starts with the one, and the other ends the JSON string.
-// WHY the charset switch (TRDD-Z5T7IXAW, ISSUE 18 SPEC 2026-12-19): tput sgr0 in xterm prints ESC ( B, and jev-auto-allow measured a token right after it left visible,
+// WHY the charset switch (TRDD-Z5T7IXAW, ISSUE 18 SPEC 2026-12-19): tput sgr0 in xterm prints ESC ( B, and a second consumer measured a token right after it left visible,
 // because the B glues to the token and no word boundary is left. Only that measured shape is stripped and re-appended like a colour code;
 // other designators are not matched (scope set by the main agent 2026-12-19). A (B without ESC is ordinary text such as (B) and is never matched.
 // WHY up to sixteen backslashes: a JSON document inside a JSON string doubles each one, and the walk goes four documents deep. One left behind cuts the token again, or stands before the quote that ends the string: the quote
@@ -67,7 +67,7 @@ export function endOfCodes(text: string, at: number): number {
   }
 }
 /**
- * Whether `value` is terminal codes and nothing else. WHY (the janitor on 0.5.0-rc7): in `sshpass -p<code> <v>` the code stands where the password is read. Taken for one it was hidden, and in JSON inside JSON, where it is
+ * Whether `value` is terminal codes and nothing else. WHY (found by a consumer on 0.5.0-rc7): in `sshpass -p<code> <v>` the code stands where the password is read. Taken for one it was hidden, and in JSON inside JSON, where it is
  * written with ten characters, looked for everywhere else: the marker in its place cut the next secret in two pieces that no rule takes.
  */
 export function isOnlyCodes(value: string): boolean {

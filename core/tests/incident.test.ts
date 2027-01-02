@@ -164,7 +164,7 @@ describe('an unclosed JSON value is judged as unquoted', () => {
   }
 })
 
-describe("this repo's own code that names secrets without holding any", () => {
+describe("code of the first consumer that names secrets without holding any", () => {
   const samples: Array<[string, string]> = [
     // scripts/lib/usage_probe.py
     ['usage_probe.py', ['    token = oauth.get("accessToken")', '    return (token if isinstance(token, str) and token else None), exp_s'].join('\n')],

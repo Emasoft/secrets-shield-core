@@ -2,7 +2,7 @@ import { describe, expect, test } from '../../test-support/testing.ts'
 
 import { countOf, redact } from '../patterns'
 
-// WHY this file (secrets-shield-core#16, filed by the janitor; owner answers 2026-12-19: variant B, a product of two operands only, the ascending eighth-block ramp included):
+// WHY this file (secrets-shield-core#16, filed by a consumer; owner answers 2026-12-19: variant B, a product of two operands only, the ascending eighth-block ramp included):
 // an UNQUOTED secret-named value that is a small numeric constant (a grouped integer or a one-dot decimal of at most 3 significant digits, a product of two operands of at most
 // 2 significant digits each, at most 9 characters) or a block-glyph bar (one or two glyphs with one change point, 2 to 64 glyphs, or the ascending eighth-block ramp repeated
 // 1 to 4 times) is left. Each left case fails when its rule is removed; each hidden case fails when its bound is widened. Every fake is assembled at run time from fixed parts,

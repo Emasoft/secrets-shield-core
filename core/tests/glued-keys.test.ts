@@ -1,4 +1,4 @@
-// Keys that touch a run of x, and values whose quote never closes: found by the janitor on 0.5.0-rc3 (secrets-shield-core#7).
+// Keys that touch a run of x, and values whose quote never closes: found by a consumer on 0.5.0-rc3 (secrets-shield-core#7).
 import { describe, expect, test } from "../../test-support/testing.ts"
 
 import { mark, redact, redactJsonLine, redactText } from "../patterns"
@@ -93,7 +93,7 @@ describe("provider keys with nothing between them (TRDD-TAZDN7T1)", () => {
       }
     }
   })
-  // WHY keys that all differ (the janitor on 0.5.0-rc7): a repeated key is hidden as a copy of the first one, so a test with one body cannot see that the last key was missed.
+  // WHY keys that all differ (a consumer on 0.5.0-rc7): a repeated key is hidden as a copy of the first one, so a test with one body cannot see that the last key was missed.
   test("two to six different keys in a row", { timeoutMs: 120000 }, () => {
     let seed = 7
     const next = (n: number): number => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) % n

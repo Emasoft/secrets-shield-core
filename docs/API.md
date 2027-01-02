@@ -8,7 +8,7 @@ Conventions that hold for every function below:
 - **`hits`** is a `Record<string, number>`: the kind of each thing hidden and how many were hidden. `countOf(hits)` is the total. An empty `hits` means the text came back unchanged.
 - **Markers.** The secret rules in `core/patterns.ts` write `[JANITOR-REDACTED:<kind>]` (`mark(kind)`). The vault of `scan/` writes `[REDACTED-BY-SECRET-SHIELD. Type: <kind>. ID: <uuid>]` (`shieldMarker`). Both are plain text; neither contains the secret.
 - **Idempotent.** Running a function on its own output hides nothing more and counts nothing, except where an entry below says otherwise.
-- **Linear time.** Every pass is written to run in time linear in the text. A consumer that vendors this core is subject to the CPV `REGEX_DOS` rule, so the rules are written to avoid a repeated group that holds a quantifier (an optional group is not a repeated one).
+- **Linear time.** Every pass is written to run in time linear in the text. Some consumers run a code scanner with a `REGEX_DOS` rule on their copy of this core, so the rules are written to avoid a repeated group that holds a quantifier (an optional group is not a repeated one).
 - **What is not hidden** is listed in `KNOWN-MISSES.md`, each entry pinned by a test. A value the shield leaves visible is a documented limit, not an undefined behaviour.
 
 ## core/patterns.ts: secrets
@@ -69,7 +69,7 @@ Copies of such a password elsewhere in the text are hidden too, copies of a logi
 
 ### Hidden on purpose, though it is often no secret
 
-The rules judge the name and the shape of a value. They cannot tell a made-up value from a real one, and a text does not say whether it is source code. So these are hidden, and that is intended. The owner ruled for 0.4.0 that this library hides everything that the janitor's own copy hides. The owner approved four exceptions since then: small numeric constants and bars (#16), values masked by more than half (#17), paging positions (#24) and a closed list of plain words (#25). The lists of URL beginnings below are left from v0.6.0 on.
+The rules judge the name and the shape of a value. They cannot tell a made-up value from a real one, and a text does not say whether it is source code. So these are hidden, and that is intended. The owner ruled for 0.4.0 that this library hides everything that the copy of the first consumer hides. The owner approved four exceptions since then: small numeric constants and bars (#16), values masked by more than half (#17), paging positions (#24) and a closed list of plain words (#25). The lists of URL beginnings below are left from v0.6.0 on.
 
 - **Placeholders and made-up values of documents and tests** under a secret name or in the shape of a token: `GITHUB_TOKEN=ghp_your_token_here`, `password: 'correct'`, `const SECRET = 'test-secret-1'`, `Bearer` with a test token, a PEM block around test text. In quotes, only whole values of a closed list are left, such as `changeme`, `<your-token>` and `***`. Without quotes, short words are left too: the lengths are in the paragraph on assignments above.
 - **Code under a secret name**: the name of a variable, a type or a constant of 16 characters or more, or of 6 or more with a digit in it (`const pwd: string = effectivePassword`, `getToken: SudoTokenResolver`, `"access_token": ACCESS_TOKEN_VALUE`), a file name or a path (`CREDENTIALS_FILENAME = 'credentials.json'`, `PRIVATE_KEY="${DIR}/private.pem"`), a template or a shell default with text in it (`` `job_${process.pid}` ``, `"${API_KEY:-${OTHER:-}}"`).
@@ -78,7 +78,7 @@ The rules judge the name and the shape of a value. They cannot tell a made-up va
 
 What to do about one: in a file, `scan/release.ts` (from v0.5.0) puts the value back by the id of its marker and remembers it for that file. In a test, build the value from parts at run time, as the tests of this library do. A tool that only blocks, such as a commit hook, can have an allow list of its own.
 
-From v0.6.0 a list of URL beginnings in a shell or regex pattern (`http://*|https://*|git` and an at-sign, or `^(https://|ssh://|git` and an at-sign) is not read as a URL with a password any more (secrets-shield-core#59, #69). It is left only when nothing but `* | ( ) ? ^ . \\` and the names `http`, `https`, `git`, `ssh`, `ftp`, `ftps` and `file` stand where the password would be. The janitor's own copy still hides them. They were a URL read wrongly, not a value judged too strictly.
+From v0.6.0 a list of URL beginnings in a shell or regex pattern (`http://*|https://*|git` and an at-sign, or `^(https://|ssh://|git` and an at-sign) is not read as a URL with a password any more (secrets-shield-core#59, #69). It is left only when nothing but `* | ( ) ? ^ . \\` and the names `http`, `https`, `git`, `ssh`, `ftp`, `ftps` and `file` stand where the password would be. The copy of the first consumer still hides them. They were a URL read wrongly, not a value judged too strictly.
 
 ## core/ansi.ts: terminal output
 
@@ -122,7 +122,7 @@ In releases from v0.5.0. Nothing here runs unless a caller asks for it: `redact`
 
 | Export | Signature | What it does |
 |---|---|---|
-| `redactEmails` | `(text: string, options: EmailOptions = DEFAULT_EMAIL_OPTIONS) => { text: string; hits: Hits }` | Hides email addresses. Addresses at the GitHub no-reply domain, example.com and example.org, and `noreply` at the Anthropic domain stay visible. By default a git clone address over SSH also stays visible, which the report sanitizer does not do; pass `{ cloneAddresses: 'hidden' }` to hide it. From v0.6.0 an image name such as `icon` + `@2x.png` stays too: the domain is, whole, `1x`, `2x` or `3x` and `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp` or `.svg` (secrets-shield-core#32). |
+| `redactEmails` | `(text: string, options: EmailOptions = DEFAULT_EMAIL_OPTIONS) => { text: string; hits: Hits }` | Hides email addresses. Addresses at the GitHub no-reply domain, example.com and example.org, and `noreply` at the Anthropic domain stay visible. By default a git clone address over SSH also stays visible, while an earlier report tool hides it; pass `{ cloneAddresses: 'hidden' }` to hide it. From v0.6.0 an image name such as `icon` + `@2x.png` stays too: the domain is, whole, `1x`, `2x` or `3x` and `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp` or `.svg` (secrets-shield-core#32). |
 | `findEmails` | `(text: string, options: EmailOptions = DEFAULT_EMAIL_OPTIONS) => EmailSpan[]` | The spans `redactEmails` would hide. |
 | `EmailOptions`, `EmailSpan`, `DEFAULT_EMAIL_OPTIONS` | `{ cloneAddresses: 'visible' \| 'hidden' }`, `{ start; end }`, `{ cloneAddresses: 'visible' }` | |
 
@@ -152,11 +152,11 @@ The index holds plaintext values in memory. Whoever builds it keeps them out of 
 | Export | What it is |
 |---|---|
 | `UUID_V4`, `SHIELD_MARKER`, `shieldMarker(kind, uuid)` | The vault marker: the regex source of a v4 uuid, the regex source that reads a marker, and the function that writes one. |
-| `isScanned(door, scanPrompts)`, `shieldRow(row, scanPrompts)`, `withheldRow(row, scanPrompts)`, `WITHHELD` | Which conversation rows are scanned (tool results, tool messages, attachments, hook context, delivered messages, and prompts when `scanPrompts` is true), the row's redacted content, and the content kept for a row that could not be scanned. These serve the janitor's Claude Code mod. |
+| `isScanned(door, scanPrompts)`, `shieldRow(row, scanPrompts)`, `withheldRow(row, scanPrompts)`, `WITHHELD` | Which conversation rows are scanned (tool results, tool messages, attachments, hook context, delivered messages, and prompts when `scanPrompts` is true), the row's redacted content, and the content kept for a row that could not be scanned. These serve a live filter of a consumer. |
 
 ## core/redact_bridge.ts: line-JSON bridge
 
-Not a module: a script that reads one JSON request per stdin line and writes one JSON response per stdout line, in the same order. It lets a caller without TypeScript (the janitor's Python lanes) use the one rule set. The release carries a build for plain node, `redact_bridge.mjs`, with a `.sha256` file; the protocol is the same and a test compares the two byte for byte.
+Not a module: a script that reads one JSON request per stdin line and writes one JSON response per stdout line, in the same order. It lets a caller without TypeScript (for example the Python code of a consumer) use the one rule set. The release carries a build for plain node, `redact_bridge.mjs`, with a `.sha256` file; the protocol is the same and a test compares the two byte for byte.
 
 | Request | Calls |
 |---|---|
@@ -241,7 +241,7 @@ After a release `scan.ts --redact` leaves that value in that file, does not stor
 
 ### Environment
 
-`SHIELD_SCAN_VERSION` overrides the version written in the summary. Without it the version comes from `.claude-plugin/plugin.json` when that file exists, else from `scan/version.ts`. A set value must be non-empty, at most 64 characters, without whitespace or control characters.
+`SHIELD_SCAN_VERSION` overrides the version written in the summary. Without it the version comes from `scan/version.ts`. A set value must be non-empty, at most 64 characters, without whitespace or control characters. The summary holds the version as `version` and, with the same value, under the older name `plugin_version`.
 
 ## tools/vendor_into.py: vendoring
 
@@ -478,7 +478,7 @@ The readers behind the tool passwords of `redact` (from v0.5.0). They say where 
 
 ### scan/version.ts
 
-- `VERSION`: The fallback version written in the scan summary, used when `SHIELD_SCAN_VERSION` is unset and there is no plugin manifest.
+- `VERSION`: The version written in the scan summary when `SHIELD_SCAN_VERSION` is unset.
 
 ### scan/writeguard.ts
 

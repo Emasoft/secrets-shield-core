@@ -1,5 +1,5 @@
 // A value never goes past the end of the JSON string it starts in. A string or a key that stops in the middle of an assignment or a command closes with a quote that reads as an opening one: the value then took the
-// brackets or the next string, redactJsonLine refused the line, and redactText left the decoded strings of the line unread. A real transcript line and generated lines showed it on 2026-12-22, the janitor the key.
+// brackets or the next string, redactJsonLine refused the line, and redactText left the decoded strings of the line unread. A real transcript line and generated lines showed it on 2026-12-22, and a consumer showed the key.
 import { describe, expect, test } from "../../test-support/testing.ts"
 
 import { redact, redactDeep, redactJsonLine, redactText } from "../patterns"

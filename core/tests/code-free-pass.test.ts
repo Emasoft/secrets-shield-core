@@ -145,7 +145,7 @@ describe('the JSON-line and text entry points hide a secret next to terminal cod
     expect(redactText(coloured[0]).text.includes(VALUE)).toBe(false)
   })
 
-  // WHY through the bridge process: op jsonl is the path jev-auto-allow uses, and in a JSON line the colour code arrives written as a backslash-u escape, not as a raw ESC.
+  // WHY through the bridge process: op jsonl is the path a consumer uses, and in a JSON line the colour code arrives written as a backslash-u escape, not as a raw ESC.
   test('bridge op jsonl hides a password after a colour code written as an escape, and the line stays JSON', async () => {
     const line = JSON.stringify({ text: coloured[0] })
     expect(line.includes('\\u001b')).toBe(true)
@@ -206,7 +206,7 @@ describe('a password after a colour code written as text is hidden, the written 
   })
 })
 
-// WHY (TRDD-Z5T7IXAW, ISSUE 18 SPEC 2026-12-19): jev-auto-allow measured that the charset switch ESC ( B (tput sgr0 in xterm), alone or followed by ESC [ m,
+// WHY (TRDD-Z5T7IXAW, ISSUE 18 SPEC 2026-12-19): a consumer measured that the charset switch ESC ( B (tput sgr0 in xterm), alone or followed by ESC [ m,
 // left a token visible. The B glued to the token, so no word boundary was left. In a JSON line the ESC arrives written as a backslash-u escape.
 const SGR0_CASES: Array<[string, string]> = [
   ['ESC ( B', ESC + '(B'],
