@@ -137,6 +137,37 @@ describe('redactAnsi: only the characters of a secret change', () => {
     masked(secret => j(ESC, ']0;cut off\n', secret), token, 'github-token')
   })
 
+  // A code that was cut off takes the characters behind it up to the first that can end a code (TRDD-4W9L14BF, item 29).
+  const cutCodes = [ESC, csi(''), csi(' '), csi('0'), csi('0 '), csi('1;31'), csi('38;5;196'), csi('?25'), '\x9b', '\x9b0', '\x9b1;31']
+
+  test('a private key behind a colour code that was cut off is masked, and what the code took stays', () => {
+    const edge = (word: string) => j('-----', word, ' PRIVATE ', 'KEY-----')
+    const body = 'MIIEowIBAAKCAQEA'.repeat(4)
+    for (const cut of cutCodes) {
+      const done = redactAnsi(j('x ', cut, edge('BEGIN'), '\n', body, '\n', edge('END'), '\nnext'))
+      // The five dashes and the B end the code for a terminal.
+      const took = edge('BEGIN').slice(0, 6)
+      expect(done).toEqual({ text: j('x ', cut, took, stars(edge('BEGIN').length - took.length), '\n', stars(body.length), '\n', stars(edge('END').length), '\nnext'), hits: { 'private-key': 1 } })
+    }
+  })
+
+  test('a token, an assignment and an option behind a colour code that was cut off are masked, and the letter the code took stays', () => {
+    const option = j('--', name, ' ')
+    for (const cut of cutCodes) {
+      masked(secret => j('x ', cut, token.slice(0, 1), secret), token.slice(1), 'github-token')
+      masked(secret => j(cut, name, '=', secret), value, 'assignment')
+      expect(redactAnsi(j(cut, option, value)).text).toBe(j(cut, option, stars(value.length)))
+    }
+  })
+
+  test('a cursor move between a name and its value is no cut code, also when a code that was cut stands in front of the name', () => {
+    for (const cut of [ESC, csi(''), csi('0'), csi('1;31')]) masked(secret => j(cut, name, ':', csi('20G'), secret), value, 'assignment')
+  })
+
+  test('words behind cursor moves, modes and scroll regions come back as they were', () => {
+    for (const code of ['2A', '3B', '4C', '20G', '5d', '?25h', '?25l', '4h', '1;24r', '0 q', '!p', '3g', '2;1;1t', '4P', '2L', '3M', 's', 'u', '?1;2c']) untouched(j(csi(code), 'host: example, page 3 of 5 ', csi(code), 'assword reset'))
+  })
+
   test('text after an 8-bit string opener is still scanned', () => {
     masked(secret => j(String.fromCharCode(0x9d), '0;', secret, BEL), token, 'github-token')
   })

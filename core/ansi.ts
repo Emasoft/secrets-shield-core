@@ -273,20 +273,25 @@ export function redactAnsi(text: string): { text: string; hits: Hits } {
       return i => line || (i === end - 1 && borders.has(i) && !borders.has(i - 1))
     })
   }
-  // An escape that is no real control can take the first letters of a secret with it (`ESC s` before an `sk-` key, TRDD-EIQVEAD9). One more
-  // reading keeps what such a sequence took, so the rules see the whole value. The sequence itself is never painted.
-  const extra = swallowedReading(text)
-  if (extra !== undefined) {
-    const done = redact(extra.reading)
-    const ranges = placesHidden(extra.reading, done.text)
-    const index = new Map(at.map((place, i) => [place, i]))
+  // A sequence can be a code that was cut off and the first characters of the text behind it: `ESC s` before an `sk-` key (TRDD-EIQVEAD9), `ESC [ 3 1 g`
+  // before a `ghp_` token, `ESC [ 0 -----B` before the BEGIN line of a private key (TRDD-4W9L14BF, item 29). Further readings keep what such a
+  // sequence took, so the rules see the whole value. The sequence itself is never painted.
+  const readings = new Map<string, number[]>()
+  for (const isCut of CUT_GUESSES) {
+    const extra = swallowedReading(text, isCut)
+    if (extra !== undefined) readings.set(extra.reading, extra.at)
+  }
+  const index = new Map(readings.size > 0 ? at.map((place, i) => [place, i]) : [])
+  for (const [reading, places] of readings) {
+    const done = redact(reading)
+    const ranges = placesHidden(reading, done.text)
     // As in scan(): a find with no known place masks everything and says so.
     if (ranges === undefined) hits['ansi-unlocated'] = 1
     let masks = false
-    for (const [start, end] of ranges ?? [[0, extra.reading.length]]) {
+    for (const [start, end] of ranges ?? [[0, reading.length]]) {
       for (let i = start; i < end; i++) {
-        const seen = index.get(extra.at[i] ?? -1)
-        if (seen === undefined || (extra.at[i] ?? -1) < 0 || hidden[seen] === 1 || letters.has(seen) || borders.has(seen)) continue
+        const seen = index.get(places[i] ?? -1)
+        if (seen === undefined || (places[i] ?? -1) < 0 || hidden[seen] === 1 || letters.has(seen) || borders.has(seen)) continue
         hidden[seen] = 1
         masks = true
       }
@@ -296,12 +301,23 @@ export function redactAnsi(text: string): { text: string; hits: Hits } {
   return { text: paint(text, at, hidden), hits }
 }
 
-// ESC, ESC [ or the 8-bit CSI with no parameters; m, K, H and J after a CSI are everyday controls and are left as controls, and so are the character set switches `ESC ( x` and `ESC ) x`.
+// The sequences that may have taken text: a CSI or an `ESC x`. `numbers` are the parameters of a CSI, `behind` and `letter` what follows them.
+// Left as controls, because they stand in all ordinary output: m, K, H and J behind nothing but parameters, a mode switch (`ESC [ ? 25 h`) and the character
+// set switches `ESC ( x` and `ESC ) x`.
 // oxlint-disable-next-line no-control-regex -- the escape byte is what this pattern looks for
-const SWALLOWS = /^(?:(?:\x1b\[|\x9b)(?![mKHJ])[A-Za-z]|\x1b(?![[()])[ -/]*[0-~])$/
+const SWALLOWS = /^(?:(?:\x1b\[|\x9b)(?![0-?]*[mKHJ]$|\?[\d;]+[hl]$)(?<numbers>[0-?]*)(?<behind>[ -/]*[@-~])|\x1b(?![[()])(?<letter>[ -/]*[0-~]))$/
 
-/** The text with every escape removed but what a sequence matching SWALLOWS took kept (place -1); undefined when the text holds none. */
-function swallowedReading(text: string): { reading: string; at: number[] } | undefined {
+// Those without parameters: ESC, ESC [ or the 8-bit CSI and one letter.
+// oxlint-disable-next-line no-control-regex -- the escape byte is what this pattern looks for
+const BARE = /^(?:(?:\x1b\[|\x9b)(?![mKHJ])[A-Za-z]|\x1b(?![[()])[ -/]*[0-~])$/
+
+// Which of the sequences that SWALLOWS matches one reading takes for cut codes. WHY three answers: a cursor move between a name and its value is a control,
+// and reading it as a cut code puts its letter in front of the value, which is then not found. So one reading takes the bare ones only, as releases from
+// v0.4.0 do, one takes all of them, and one all but the cursor moves. Readings that come out the same are scanned once.
+const CUT_GUESSES: Array<(sequence: string) => boolean> = [sequence => BARE.test(sequence), () => true, sequence => cursorGap(sequence) === '']
+
+/** The text with every escape removed but what each sequence that `isCut` picks took kept (place -1); undefined when it picks none. */
+function swallowedReading(text: string, isCut: (sequence: string) => boolean): { reading: string; at: number[] } | undefined {
   const parts: string[] = []
   const at: number[] = []
   let done = 0
@@ -315,12 +331,14 @@ function swallowedReading(text: string): { reading: string; at: number[] } | und
     show(match.index)
     const sequence = match[0]
     done = match.index + sequence.length
-    if (SWALLOWS.test(sequence)) {
+    const cut = isCut(sequence) ? SWALLOWS.exec(sequence)?.groups : undefined
+    if (cut !== undefined) {
       swallowed = true
-      const taken = sequence.slice(sequence.startsWith('\x1b[') ? 2 : 1)
-      // WHY the line break: a byte kept from a later control (`ESC 8`) must not glue onto the end of the value before it.
-      parts.push('\n' + taken)
-      for (let i = 0; i <= taken.length; i++) at.push(-1)
+      // WHY the line breaks: a byte kept from a later control (`ESC 8`) must not glue onto the end of the value before it, and the numbers of a code that
+      // was cut must not glue onto the front of the value behind it (`31ghp_` is no token).
+      const kept = '\n' + (cut.numbers ? cut.numbers + '\n' : '') + (cut.behind ?? cut.letter ?? '')
+      parts.push(kept)
+      for (let i = 0; i < kept.length; i++) at.push(-1)
     } else {
       const gap = cursorGap(sequence)
       if (gap !== '') {

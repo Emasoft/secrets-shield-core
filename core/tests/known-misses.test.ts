@@ -801,7 +801,7 @@ describe('known misses: session names and cookies', () => {
 })
 
 describe('open defects found by the 2026-12-18 audit', () => {
-  test('KNOWN DEFECT TRDD-EIQVEAD9 ansi-escape-eats-first-letter: redactAnsi misses a key whose first letter ends an escape with parameters, and hides it after a bare introducer', () => {
+  test('KNOWN DEFECT TRDD-EIQVEAD9 ansi-escape-eats-first-letter: redactAnsi misses a name whose first letter m, K, H or J ends a cut code, and a key that a second code cuts; it hides a key behind a cut code', () => {
     const key = fake(j('s', 'k-', 'Lp4Qz7Wm2Xc9', 'Vb5Nt8Rj3Gk6', 'Hd1Fs0Ya4Ue7', 'Io2Pa5Zr8Mx3'))
     const esc = String.fromCharCode(27)
     for (const opener of [esc, esc + '[', String.fromCharCode(155)]) {
@@ -809,16 +809,19 @@ describe('open defects found by the 2026-12-18 audit', () => {
       check('hidden after a bare introducer', out.indexOf(key.slice(1)) === -1)
       check('the escape bytes are kept', out.startsWith('x ' + opener + 's'))
     }
-    check('redactAnsi shows it after parameters', redactAnsi('x ' + esc + '[1;2' + key).text.indexOf(key.slice(1)) !== -1)
+    check('hidden after parameters', redactAnsi('x ' + esc + '[1;2' + key).text.indexOf(key.slice(1)) === -1)
+    const scroll = esc + '[1;24r'
+    check('a key behind a cut code that a scroll region cuts is shown', redactAnsi('x ' + esc + '[1;2' + key.slice(0, 3) + scroll + key.slice(3)).text.indexOf(key.slice(3)) !== -1)
+    check('the same key with a whole code in front is hidden', redactAnsi('x ' + esc + '[1;2m' + key.slice(0, 3) + scroll + key.slice(3)).text.indexOf(key.slice(3)) === -1)
     check('plain words after a cursor move are left', redactAnsi(esc + '[Aplain words here').text === esc + '[Aplain words here')
     const aws = fake(j('AK', 'IA', 'QZ7LM2XC9RT4WB3N'))
     for (const opener of [esc + '[', String.fromCharCode(155), esc]) check('a key starting with A is hidden', redactAnsi('x ' + opener + aws).text.indexOf(aws.slice(1)) === -1)
     check('a later kept byte does not glue onto the key', redactAnsi('x ' + esc + aws + esc + '8').text.indexOf(aws.slice(1)) === -1)
     check('P after ESC is kept in the reading', redactAnsi('x ' + esc + 'Password=' + j('Ab3Cd7', 'Ef1Gh9')).text.indexOf(j('Ab3Cd7', 'Ef1Gh9')) === -1)
     const named = j('Jk5Lm9', 'Np3Qr7')
-    check('a name whose m a CSI took is still missed', redactAnsi('x ' + esc + '[master_key=' + named).text.indexOf(named) !== -1)
+    for (const numbers of ['', '1;2']) check('a name whose m a CSI took is still missed', redactAnsi('x ' + esc + '[' + numbers + 'master_key=' + named).text.indexOf(named) !== -1)
     check('the same assignment with no escape is hidden', redactAnsi('x master_key=' + named).text.indexOf(named) === -1)
-    check('an AKIA key after parameters is shown too', redactAnsi('x ' + esc + '[1;2' + aws).text.indexOf(aws.slice(1)) !== -1)
+    check('an AKIA key after parameters is hidden too', redactAnsi('x ' + esc + '[1;2' + aws).text.indexOf(aws.slice(1)) === -1)
     for (const final of ['7', '8', '=', '>']) {
       const plain = 'password ' + esc + final + 'reset was sent'
       check('plain words next to ESC ' + final + ' are left', redactAnsi(plain).text === plain)

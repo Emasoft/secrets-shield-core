@@ -547,11 +547,11 @@ Test: KNOWN DEFECT TRDD-264LU2EZ invisible-character-splits-token: a zero-width 
 
 ## ansi-escape-eats-first-letter
 
-Reason: (c) a bound kept for a reason named in the entry: a letter that ends an escape sequence belongs to the sequence for a terminal too, so nothing on the screen shows the whole key; reading it back into the key was done for the forms without parameters only (TRDD-EIQVEAD9).
-Shape: Any key written right after an escape sequence with parameters whose final byte is the key's first letter (an sk- or an AKIA key after ESC [ 1;2). Also a name whose first letter is m, K, H or J right after ESC [ or the 8-bit CSI (tested with m). redactAnsi leaves it visible from its second character on.
-Hidden instead: A key starting with s or A after a lone ESC, after ESC [ or after the 8-bit CSI, and the same assignment with no escape.
+Reason: (c) a bound kept for a reason named in the entry: behind a code that was cut off, the first letter of the text ends the code for a terminal too. redactAnsi reads it back into the text, but not for m, K, H and J, which end the colour, erase and cursor codes of all ordinary output, and it takes either the codes without parameters, or all of them, or all but the cursor moves for cut ones, never one here and another of the same kind not there (TRDD-EIQVEAD9, TRDD-4W9L14BF).
+Shape: A name whose first letter is m, K, H or J right after ESC [ or the 8-bit CSI, with or without parameters (tested with m): the value stays visible. Also a key behind a cut code with parameters (ESC [ 1;2) that a second, whole code of another kind than colour, erase or cursor move cuts in two, such as a scroll region (ESC [ 1;24r).
+Hidden instead: A key, an assignment, an option and a private key behind a lone ESC, behind ESC [ or behind the 8-bit CSI; from v0.6.0 also with parameters or a blank behind those two. The same assignment with no escape.
 Card: TRDD-EIQVEAD9
-Test: KNOWN DEFECT TRDD-EIQVEAD9 ansi-escape-eats-first-letter: redactAnsi misses a key whose first letter ends an escape with parameters, and hides it after a bare introducer
+Test: KNOWN DEFECT TRDD-EIQVEAD9 ansi-escape-eats-first-letter: redactAnsi misses a name whose first letter m, K, H or J ends a cut code, and a key that a second code cuts; it hides a key behind a cut code
 
 ## other-written-escapes
 
