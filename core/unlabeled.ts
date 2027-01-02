@@ -4,6 +4,7 @@
 // The three tests are the ones the issue asks for. Each scan is one character class, so the cost is linear.
 
 import { isGitHash } from "./git-hash.ts"
+import { readPastLongRuns } from "./long-runs.ts"
 import { SHIELD_MARKER } from "./marker.ts"
 import { mark, MARK_BODY, type Hits } from "./patterns.ts"
 
@@ -26,6 +27,10 @@ export function looksUnlabeledSecret(token: string): boolean {
 
 /** `text` with every unlabeled long token replaced by its mark, except a git object id that its context confirms (git-hash.ts). Run it after redact(): it keeps the marks already there and catches only what the named rules left. */
 export function redactUnlabeled(text: string): { text: string; hits: Hits } {
+  return readPastLongRuns(text, redactUnlabeledOnce, (each, f) => f(each), (result, f) => ({ text: f(result.text), hits: result.hits }))
+}
+
+function redactUnlabeledOnce(text: string): { text: string; hits: Hits } {
   const hits: Hits = {}
   const hide = (piece: string): string => piece.replace(TOKEN, (token, offset: number) => {
     if (!looksUnlabeledSecret(token) || isGitHash(token, piece.slice(Math.max(0, offset - 200), offset))) return token

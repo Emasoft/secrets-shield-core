@@ -8,6 +8,7 @@ import { bearerBare, bearerToken, jwt, jwtWide, privateKey, sshPublicKey } from 
 import { slackAppToken, slackConfigAccessToken, slackConfigRefreshToken, slackToken, slackWebhook, stripeApiKey, stripeWebhookSecret } from './rules/messaging-payments.ts'
 import { endOfCodes, hasTerminalCode, isOnlyCodes, stripTerminalCodes, TERMINAL_CODE, V040_CODE } from './escape.ts'
 import { FORMAT_NAME, canHoldFormat, credentialSpans } from './credential-files.ts'
+import { readPastLongRuns, UNREAD_KIND } from './long-runs.ts'
 import { toolValues, type ToolValue } from './tool-contexts.ts'
 import type { Rule } from './rules/rule.ts'
 
@@ -2082,6 +2083,18 @@ const CUT_LETTER = /((?:^|[^\\])(?:\\\\)*)\\$/
 
 /** Every secret in `text` replaced by its mark, and how many of each kind. */
 export function redact(text: string): { text: string; hits: Hits } {
+  return readPastLongRuns(text, redactOnce, mapTextAndStrings, mapResultText)
+}
+
+/** `f` over the decoded strings of each JSON line of `text`, then over the text. WHY the strings too: `\/` in a JSON string cuts a run that the decoded string holds whole. */
+function mapTextAndStrings(text: string, f: (text: string) => string): string {
+  const split = jsonLines(text)
+  if (split === undefined) return f(text)
+  return f(split.lines.map((line, i) => (split.json[i] && line.includes('\\') ? mapJsonStrings(line, 0, f) : line)).join('\n'))
+}
+const mapResultText = (result: { text: string; hits: Hits }, f: (text: string) => string): { text: string; hits: Hits } => ({ text: f(result.text), hits: result.hits })
+
+function redactOnce(text: string): { text: string; hits: Hits } {
   const done = redactAsText(text)
   const kept = keepDocuments(text, done.text)
   // Only signs of a document were hidden, and they are back: nothing was found.
@@ -2808,6 +2821,10 @@ const JUDGED_NAME = /secret|token|pass|pwd|key|cred|auth|sess|cookie/i
  * Walks 3 and 4 then read each JSON line of a string as JSON (readJsonLines, TRDD-CAZIKQVH).
  */
 export function redactDeep(value: unknown): { value: unknown; hits: Hits } {
+  return readPastLongRuns(value, redactDeepOnce, (node, f) => mapStrings(node, text => mapTextAndStrings(text, f)), (result, f) => ({ value: mapStrings(result.value, text => f(text)), hits: result.hits }))
+}
+
+function redactDeepOnce(value: unknown): { value: unknown; hits: Hits } {
   const { value: read, hits } = deepByRules(value)
   const typed = new Map<string, string>()
   let isSame = true
@@ -3141,7 +3158,7 @@ const JSON_LINE_BROKEN = 'redaction broke the JSON of a line'
  * (the rule is anchored to a line start: a value right after an escaped newline is hidden, one after other text on the same line is not, as in plain text) and one `Bearer "<value>"` (not hidden in plain text either).
  */
 export function redactJsonLine(line: string): { text: string; hits: Hits } {
-  return readJsonLine(line, keepDocuments)
+  return readPastLongRuns(line, each => readJsonLine(each, keepDocuments), mapTextAndStrings, mapResultText)
 }
 
 /** redactJsonLine without the repair of documents (keepDocuments), as redactAsText is redact without it: a document inside a string can come back broken, and a line that a rule breaks is refused with the fixed error. */
@@ -3317,6 +3334,10 @@ const mapBlockTexts = (content: readonly Block[], f: (text: string) => string): 
  * Walks 3 and 4 then read each JSON line of a text as JSON (readJsonLines, TRDD-CAZIKQVH).
  */
 export function redactBlocks(content: readonly Block[]): { content: Block[]; hits: Hits } {
+  return readPastLongRuns(content, redactBlocksOnce, (blocks, f) => mapBlockTexts(blocks, text => mapTextAndStrings(text, f)), (result, f) => ({ content: mapBlockTexts(result.content, f), hits: result.hits }))
+}
+
+function redactBlocksOnce(content: readonly Block[]): { content: Block[]; hits: Hits } {
   const { content: read, hits } = blocksByRules(content)
   const typed = new Map<string, string>()
   const done = mapBlockTexts(read, text => hideByFormatInLines(text, hits, typed))
@@ -3449,6 +3470,7 @@ const LABELS: Record<string, string> = Object.fromEntries<string>([
   ['assignment', 'secret value'],
   ['connection-string-key', 'secret in a connection string'],
   ['payment-card', 'payment card number'],
+  [UNREAD_KIND, 'run too long to be read'],
   ['email', 'email address'],
 ])
 
@@ -3458,6 +3480,7 @@ const PLURALS: Record<string, string> = Object.fromEntries<string>([
   ['slack-app-token', 'Slack app-level tokens'],
   ['slack-config-token', 'Slack configuration tokens'],
   ['jwt', 'JWTs'],
+  [UNREAD_KIND, 'runs too long to be read'],
   ['connection-string-key', 'secrets in connection strings'],
 ])
 

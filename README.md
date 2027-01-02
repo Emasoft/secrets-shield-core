@@ -104,6 +104,8 @@ The last command builds the files of a release. `core/tests/load/` holds timing 
 - `core/tool-contexts.ts`: where a tool argument, a netrc entry, a `config set` or a URL query takes a password. `core/tool-commands.ts` reads the arguments of the tools and `core/shell-words.ts` the shell words.
 - `core/unlabeled.ts`: the opt-in pass for long tokens that have no name.
 - `core/git-hash.ts`: tells a git object id from another hex string by its context.
+- `core/credential-files.ts`: where a value stands that only the format of a file marks (`.pgpass`, Docker, `.npmrc`).
+- `core/long-runs.ts`: the second try for a text with a run of millions of characters, on which Node gives up.
 - `core/email.ts`: the email address pass.
 - `core/home.ts`: the rewrite of home directory paths and Claude project slugs.
 - `core/known.ts`: replaces every copy of a value the vault keeps with the vault marker of that value.

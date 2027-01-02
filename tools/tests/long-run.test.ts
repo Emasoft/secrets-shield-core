@@ -3,6 +3,7 @@ import { expect, test } from "bun:test"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { mark } from "../../core/patterns.ts"
 
 const PATTERNS = join(import.meta.dir, "../../core/patterns.ts")
 
@@ -28,3 +29,26 @@ test("a secret beside 8 million letters is hidden under node", () => {
     rmSync(folder, { recursive: true, force: true })
   }
 }, 300_000)
+
+// secrets-shield-core#111: behind the name of a secret, or as the rest of a key, such a run made every entry point throw.
+test("every entry point reads a text with a secret and 8 million letters under node", () => {
+  const folder = mkdtempSync(join(tmpdir(), "ssc-long-run-"))
+  try {
+    const built = join(folder, "index.mjs")
+    expect(Bun.spawnSync(["bun", "build", join(import.meta.dir, "../../core/index.ts"), "--target=node", "--format=esm", "--outfile", built]).exitCode).toBe(0)
+    for (const node of ["node", process.env.SSC_OLD_NODE ?? "node"]) {
+      const done = Bun.spawnSync([node, join(import.meta.dir, "long-run-entries.mjs"), built])
+      expect(done.stderr.toString().split("\n").find(line => line.includes("Error")) ?? "").toBe("")
+      const { plain, escaped, redactUnlabeled, ...entries } = JSON.parse(done.stdout.toString())
+      // Two marks: the key at the cut is hidden together with a part of what stands for the middle, and the run is left in two halves.
+      const good = { shown: [], keepsEnd: true, unread: 2 }
+      expect(entries).toEqual({ redact: good, redactText: good, redactAll: good, redactAnsi: good, redactJsonLine: good, redactDeep: good, redactBlocks: good })
+      expect(redactUnlabeled.text).toBe(`a ${mark("unlabeled-token")} b`)
+      const header = ["Authoriz", "ation: Basic "].join("")
+      expect(plain).toEqual({ text: `${header}${mark("bearer-token")}\nfile=${mark("unread-run")}\nlast line`, hits: { "bearer-token": 1, "unread-run": 1 } })
+      expect(escaped).toBe(`x\n${mark("unread-run")}`)
+    }
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+}, 600_000)

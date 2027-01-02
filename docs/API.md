@@ -67,6 +67,14 @@ From v0.6.0 a last pass (`core/credential-files.ts`, secrets-shield-core#110) hi
 
 Copies of such a password elsewhere in the text are hidden too, copies of a login or key in base64 are not. What stays visible is named in `KNOWN-MISSES.md` under `kubernetes-value-under-a-plain-name` and `credential-file-forms`.
 
+### Runs of more than a million characters under Node
+
+The pattern engine of Node gives up with a `RangeError` on one unbroken run of about 6 million letters, digits and `+ - . / = _ ~` behind the name of a secret or the first letters of a key (the base64 of a file, for instance). Bun reads such a text. Up to v0.5.0 the error goes to the caller, nothing of the text is hidden, and the caller must withhold the text.
+
+From v0.6.0 `redact`, `redactText`, `redactJsonLine`, `redactDeep`, `redactBlocks`, `redactAnsi`, `redactUnlabeled`, the default `redactAll` and the bridge read such a text a second time, with the middle of each run over 1,000,000 characters left out (`core/long-runs.ts`). A run that is no secret of its own is then replaced whole by `[JANITOR-REDACTED:unread-run]` and counted under `unread-run`, because nobody read its middle; `redactAnsi` covers it with `*`. So under Node a text that is only long can lose its long run. A text that can be read the first time keeps its result.
+
+What can still throw: a second `RangeError`, and `redactAsText`, `redactJsonLineAsText` and `redactAll` with `keepsDocuments: false`, which the file scanner uses under bun. Withhold the text then.
+
 ### Hidden on purpose, though it is often no secret
 
 The rules judge the name and the shape of a value. They cannot tell a made-up value from a real one, and a text does not say whether it is source code. So these are hidden, and that is intended. The owner ruled for 0.4.0 that this library hides everything that the copy of the first consumer hides. The owner approved four exceptions since then: small numeric constants and bars (#16), values masked by more than half (#17), paging positions (#24) and a closed list of plain words (#25). The lists of URL beginnings below are left from v0.6.0 on.
@@ -299,6 +307,13 @@ The reader behind the values that only the format of a file marks (from v0.6.0).
 - `canHoldFormat`: Whether a text can hold such a value at all. `core/patterns.ts` asks it first.
 - `FORMAT_NAME`: `RegExp`. The names of members whose value only the name marks, as `auth` of a Docker `config.json`.
 - `CredentialSpan`: The type of one such value: its start and end, the kind it is counted under, and `isPassword`, which is true when its copies are worth hunting for.
+
+### core/long-runs.ts
+
+The second try for a text that the pattern engine of Node gives up on (from v0.6.0, see "Runs of more than a million characters under Node").
+
+- `readPastLongRuns`: `(value, read, mapIn, mapOut) => result`. Returns `read(value)`. When that throws a `RangeError` and a string of the value holds a run of more than 1,000,000 characters, it shortens each such run, reads once more and puts a mark where a run was not hidden. `mapIn` passes every string of the value through a function, `mapOut` every string of the result. Any other error, and a second one, goes to the caller.
+- `UNREAD_KIND`: `'unread-run'`. The kind of that mark.
 
 ### core/tool-contexts.ts, core/tool-commands.ts and core/shell-words.ts
 
