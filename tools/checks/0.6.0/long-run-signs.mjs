@@ -1,3 +1,4 @@
+// <lib>: the full path of a file made by: bun build core/index.ts --target=node --format=esm --outfile <lib>. Each text takes up to 60 s: run several shards at a time, and count the lines, because a time limit cuts cases off.
 // node long-run-signs.mjs <lib> <what> <length> <shard> <shards>; what = "chars" (redact, one letter and one sign in turn) or an entry name (the fills that throw)
 const [lib, what, length, shard, shards] = [process.argv[2], process.argv[3], Number(process.argv[4]), Number(process.argv[5]), Number(process.argv[6])]
 const L = await import(lib)

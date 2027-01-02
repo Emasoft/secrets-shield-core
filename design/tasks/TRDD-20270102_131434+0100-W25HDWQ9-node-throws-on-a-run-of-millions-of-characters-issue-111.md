@@ -19,7 +19,7 @@ approval-datetime: 2027-01-02T13:14:34+0100
 
 # Node throws on a run of millions of characters, issue 111
 
-secrets-shield-core#111. Under Node every entry point throws a RangeError on a text that holds one unbroken run of about 6 million characters behind a secret name or the first letters of a key. Nothing of the text is hidden then. 0.4.0 and 0.5.0 do it too. Bun does not.
+secrets-shield-core#111. Under Node `redact` throws a RangeError (the other entry points were not measured one by one; they read a text with the same rules) on a text that holds one unbroken run of about 6 million characters behind a secret name or the first letters of a key. Nothing of the text is hidden then. 0.4.0 and 0.5.0 do it too. Bun does not.
 
 ## Approval log
 
@@ -28,7 +28,7 @@ secrets-shield-core#111. Under Node every entry point throws a RangeError on a t
 ## Measured on 2027-01-02, Node 26.15.1, redact on next
 
 - 16 beginnings (secret name with and without a quote, sk-, hf_, Bearer, Basic, curl -u, a long flag, a connection string, a private key, a JSON member, a cookie, a token of three parts, a colour code, none) times 15 fillings, 8 million characters each: 17 of 240 throw. All fillings that throw are one unbroken run: one letter, hex, base64, or letters with dots, dashes, slashes and underscores. Words, lines, lines of base64, CSV, quotes, backslashes, colour codes, blanks and letters outside ASCII do not throw.
-- A filling of two letters and one sign, 31 signs, six beginnings: it throws only with a letter, a digit or one of `_ - . / + = ~`, never with another sign.
+- A filling of two letters and one further character, 35 of them, behind six beginnings, all 210 run: it throws only with a letter, a digit or one of `_ - . / + = ~`, never with another sign.
 - At 1 million characters none of the 240 texts throws.
 - The errors come from the patterns in applyRuleFrom, propagates and looksSecret. Programs: tools/checks/0.6.0/long-run-heads.mjs and long-run-signs.mjs. Not measured: the other entry points, and the passes for cards, email, home paths and unlabeled tokens.
 
