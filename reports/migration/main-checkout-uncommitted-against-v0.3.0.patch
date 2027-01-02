@@ -1,0 +1,192 @@
+diff --git a/KNOWN-MISSES.md b/KNOWN-MISSES.md
+index 72855c7a..1311ed86 100644
+--- a/KNOWN-MISSES.md
++++ b/KNOWN-MISSES.md
+@@ -405 +405 @@ Test: KNOWN MISS email-domain-tail-after-letter-run: the digits, or the hyphen a
+-Reason: (c) a bound kept on purpose: the unquoted value class of the mid-line pass (core/patterns.ts:653, INLINE_NAME_VALUE, and :655 for flags) stops at whitespace, a quote, a backslash and ; & | < > ( ) { } [ ] , #, because those characters end a value in shell, YAML flow and JSON text, and a longer class would swallow the next word, the closing bracket or the next pair of the line. TRDD-0UVFDPQP (INLINE-1 spec B1).
++Reason: (c) a bound kept on purpose: the unquoted value class of the mid-line pass (core/patterns.ts:631, INLINE_NAME_VALUE, and :633 for flags) stops at whitespace, a quote, a backslash and ; & | < > ( ) { } [ ] , #, because those characters end a value in shell, YAML flow and JSON text, and a longer class would swallow the next word, the closing bracket or the next pair of the line. TRDD-0UVFDPQP (INLINE-1 spec B1).
+@@ -413 +413 @@ Test: KNOWN MISS inline-value-cut-at-terminator: an unquoted mid-line value ends
+-Reason: (c) a false-positive trade-off cited at core/patterns.ts:686 (gate 4 of inlineHides): an unquoted mid-line value that is an identifier (letters and underscores) with no digit is read as a variable name, because f(password=some_long_identifier) and password=getPassword are code far more often than secrets. No false-match count was measured for the opposite choice. TRDD-0UVFDPQP (INLINE-1 spec B, gate 4).
++Reason: (c) a false-positive trade-off cited at core/patterns.ts:651 (gate 4 of inlineHides): an unquoted mid-line value that is an identifier (letters and underscores) with no digit is read as a variable name, because f(password=some_long_identifier) and password=getPassword are code far more often than secrets. No false-match count was measured for the opposite choice. TRDD-0UVFDPQP (INLINE-1 spec B, gate 4).
+@@ -421 +421 @@ Test: KNOWN MISS inline-identifier-without-digit: an unquoted mid-line value of
+-Reason: (c) a deliberate scope: the separator of the mid-line pass is = with no whitespace on either side, or a colon (core/patterns.ts:653), because a mid-line name = value with spaces is almost always code (a comparison, a default argument, an assignment in a source file) and was not measured for false matches. TRDD-0UVFDPQP (INLINE-1 spec B1).
++Reason: (c) a deliberate scope: the separator of the mid-line pass is = with no whitespace on either side, or a colon (core/patterns.ts:631), because a mid-line name = value with spaces is almost always code (a comparison, a default argument, an assignment in a source file) and was not measured for false matches. TRDD-0UVFDPQP (INLINE-1 spec B1).
+@@ -426,49 +425,0 @@ Test: KNOWN MISS inline-spaced-equals: a mid-line name = value with spaces aroun
+-
+-## url-user-token-not-key-shaped
+-
+-Reason: (a) a user part with no password is taken as a token only at 32 or more characters of letters, digits, underscore and hyphen with a digit that propagates() accepts. A rule for a shorter or word-like user part would hide user names, which are the ordinary content of that position; no false-positive count was measured, the floor is a choice (secrets-shield-core#8).
+-Shape: a token with no known prefix in the user part of a URL, with no password: 31 characters or fewer, or only letters, or a lowercase word with hyphens (a word-like fake such as three words joined by hyphens).
+-Hidden instead: the same URL with a 32-or-more-character key-shaped user part (a 40-character hex token, for example), and any token with a known prefix (ghp_ and the other rules).
+-Card: none
+-Test: KNOWN MISS url-user-token-not-key-shaped: a short or word-like token in the user part of a URL is not hidden, a 40-character one is
+-
+-## session-name-with-ordinary-value
+-
+-Reason: (a) `session`, `sessionid` and `sessid` name many things that are not secrets (a mode, a number, a window name), so the value is hidden only when it is key-shaped: 40 or more base64 characters with an upper-case letter, a lower-case letter and a digit (secrets-shield-core#7).
+-Shape: a bare session name with a shorter value, or one without upper case, such as a 32-character lowercase hex session id.
+-Hidden instead: the same name with a 40-character key-shaped value, and any value under a name with `session_key` in it.
+-Card: none
+-Test: KNOWN MISS session-name-with-ordinary-value: a bare session name with a lowercase hex value is not hidden, with a long key-shaped value it is
+-
+-## ansi-hidden-payload
+-
+-Reason: (c) a deliberate scope of redactAnsi (core/ansi.ts): its output is printed again, and the owner requires every escape sequence, embedded links included, to come back unchanged.
+-Shape: a secret inside an escape sequence: a link address, a window title, a clipboard write.
+-Hidden instead: the same secret as visible text, also as the text of a link.
+-Card: none
+-Test: KNOWN MISS ansi-hidden-payload: a secret inside a link address or a window title stays in the output
+-
+-## ansi-drawn-in-pieces
+-
+-Reason: (c) a bound of redactAnsi (core/ansi.ts): it reads text in the order it is written, with a break at each cursor move, and does not emulate a screen.
+-Shape: one secret written in two pieces with a cursor move between them, also when the pieces end up side by side on screen.
+-Hidden instead: the same secret written in one piece, also when colour codes cut it.
+-Card: none
+-Test: KNOWN MISS ansi-drawn-in-pieces: a token drawn in two pieces by a cursor move is not found, the same token in one piece is
+-
+-## ansi-few-symbols
+-
+-Reason: (c) a bound of redactAnsi (core/ansi.ts): after a secret label, a finished drawing of at most three different symbols is read as a drawn line and left as it is.
+-Shape: a value written in the line-drawing set that uses at most three different letters, such as `kqkqkqkqkq`. The screen shows it as line symbols.
+-Hidden instead: the same value in plain text, and a drawn value of four or more different letters.
+-Card: none
+-Test: KNOWN MISS ansi-few-symbols: a value of at most three different drawing letters inside a finished drawing is not found, four are
+-
+-
+-## inline-code-shape
+-
+-Reason: (a) without these exceptions the mid-line pass hides ordinary code and prose: of 41 lines it changed on 6267 real files, 14 were a test label, a fetch option, a type name, a file name, a version or a template (secrets-shield-core#7).
+-Shape: in the middle of a line, a value after the label PASS with a colon; include, omit or same-origin under credentials; an unquoted word of letters that starts with a capital and ends in a question mark; a backticked file name, dotted version number or text holding a ${ placeholder.
+-Hidden instead: PASS with an equals sign, any other value in those places, and the same pair as a whole line when the line pass accepts it.
+-Card: none
+-Test: KNOWN MISS inline-code-shape: a mid-line secret shaped like a label, an optional type or a dotted version is not hidden
+diff --git a/core/patterns.ts b/core/patterns.ts
+index 55a8ddcc..9a27182f 100644
+--- a/core/patterns.ts
++++ b/core/patterns.ts
+@@ -126,2 +126 @@ export const TOKEN_ORDER: readonly (readonly [string, string, string])[] = TOKEN
+-// WHY the bracketed `[redacted]` is one (secrets-shield-core#12): other sanitizers write it where they removed a value, so a test or a document that quotes their output was reported as a secret. Only the whole value counts.
+-const PLACEHOLDER = /^(\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|\$\(.*\)|\{\{.*\}\}|<[^>]*>|\*+|x+|X+|\.{3}|…|changeme|change_me|password|passwd|secret|token|your[-_ a-z]*|example|dummy|test|none|null|nil|undefined|true|false|empty|redacted|\[redacted\]|process\.env\.\w+|os\.environ.*|env\(.*\))$/i
++const PLACEHOLDER = /^(\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|\$\(.*\)|\{\{.*\}\}|<[^>]*>|\*+|x+|X+|\.{3}|…|changeme|change_me|password|passwd|secret|token|your[-_ a-z]*|example|dummy|test|none|null|nil|undefined|true|false|empty|redacted|process\.env\.\w+|os\.environ.*|env\(.*\))$/i
+@@ -146 +145 @@ function snakeName(name: string): string {
+-// WHY three more name regexes (TRDD-0UVFDPQP, secrets-shield-core#7), matched on snakeName(name) except EXTRA:
++// WHY three more name regexes (TRDD-0UVFDPQP, core issue 7, janitor issue 383), matched on snakeName(name) except EXTRA:
+@@ -148 +147 @@ function snakeName(name: string): string {
+-// EXTRA: `SSHPASS` (read by `sshpass -e`) and `REDISCLI_AUTH` (read by `redis-cli`) are password variables that hold no secret word. WHY the RAW name, exact upper case: on snakeName a JSON pair `"sshpass": "1.10-1"` (the version of the npm package sshpass) was hidden.
++// EXTRA: `SSHPASS` (read by `sshpass -e`) and `REDISCLI_AUTH` (read by `redis-cli`) are documented password variables that hold no secret word. WHY the RAW name, exact upper case (spec amendment 4): on snakeName a JSON pair `"sshpass": "1.10-1"` (the version of the npm package sshpass) was hidden.
+@@ -173,5 +171,0 @@ function strongValue(value: string): boolean {
+-// WHY a value that is a whole digest with its algorithm prefix is not a secret (secrets-shield-core#11): a hash manifest maps a file name to `sha256:<64 hex digits>`, a public content hash, and a key such as
+-// `secrets-allow.json` or `api_key` made the assignment pass hide it, so the manifest line could not be committed. The pattern takes the prefix and exactly the hex length of its algorithm, nothing before or after,
+-// so a longer or shorter string, or one with other characters, is judged as before; a real credential is not shaped like that. A hex digest with no prefix is not covered here.
+-const DIGEST_VALUE = /^(?:sha1:[0-9a-f]{40}|sha256:[0-9a-f]{64}|sha384:[0-9a-f]{96}|sha512:[0-9a-f]{128})$/i
+-
+@@ -179 +173 @@ function looksSecret(value: string, isQuoted: boolean): boolean {
+-  if (value === '' || MARK.test(value) || PLACEHOLDER.test(value) || DIGEST_VALUE.test(value)) return false
++  if (value === '' || MARK.test(value) || PLACEHOLDER.test(value)) return false
+@@ -182 +176 @@ function looksSecret(value: string, isQuoted: boolean): boolean {
+-  // WHY Object.is and not === or !== at the compares of this file that UBS flagged (javascript.ctcompare.unsafe_secret_compare): their operands are strings, integers or undefined, never NaN or signed zero, so Object.is behaves exactly like ===. Do not turn them back without re-running UBS.
++  // WHY Object.is here and at four other compares in this file: UBS reported javascript.ctcompare.unsafe_secret_compare on these five lines. Their operands are plain strings and integers, never NaN or signed zero, so Object.is behaves exactly like ===. Do not turn them back without re-running UBS.
+@@ -304,15 +297,0 @@ function redactUrlPasswords(text: string, hits: Hits, found: Map<string, string>
+-    // WHY a user part with no password is read when it is a whole token (secrets-shield-core#8): `https://<token>@host/path` is a form commonly used with a personal access token (not checked against any provider documentation), and the
+-    // loop below only read `user:password`, so a token in the user part stayed visible when no rule knew its prefix. It is taken only when it is at least 32 characters of letters, digits, `_` and `-`
+-    // with a digit, with no marker in it (a token hidden first is already hidden), and propagates() accepts it (not a slug, a name or a placeholder): a user name of that length and shape is rare, and a
+-    // shorter or word-like token (`fake-token-for-tests`) is knowingly left visible (KNOWN-MISSES.md). The hit is a url-password hit: a secret in the credential position of a URL.
+-    if (colon > idx + 3 && Object.is(text[colon], '@') && markers === 0 && colon - idx - 3 >= 32) {
+-      const user = text.slice(idx + 3, colon)
+-      if (/^[A-Za-z0-9_-]+$/.test(user) && /\d/.test(user) && propagates(user)) {
+-        hits['url-password'] = (hits['url-password'] ?? 0) + 1
+-        found.set(user, 'url-password')
+-        parts.push(text.slice(done, idx + 3), mark('url-password'))
+-        done = colon
+-        next = colon + 1
+-        continue
+-      }
+-    }
+@@ -564,13 +542,0 @@ function redactOverBoundJson(text: string, hits: Hits, found: Map<string, string
+-/**
+- * A backtick value built only from ${...} parts and the separators - _ . : / and space (secrets-shield-core#15, case 1). A part may hold no quote or backtick, so a literal inside a part is still read, and text beside a part keeps the value hidden.
+- * WHY no regex group with a quantifier: the skillaudit REGEX_DOS rule blocks the release of every plugin that vendors this core, so the parts are removed by one global replace and the rest is tested with a plain class.
+- */
+-function isRuntimeTemplate(quote: string, value: string): boolean {
+-  return Object.is(quote, '`') && value.includes('${') && /^[-_.:/ ]*$/.test(value.replace(/\$\{[^}\x22\x27\x60]*\}/g, ''))
+-}
+-
+-/** A bare CONSTANT_NAME (capitals and underscores, at least one underscore) after a quoted key and before a comma: a reference to another constant in a dict or object literal (secrets-shield-core#14). */
+-function isConstantReference(lead: string, quote: string, value: string, tail: string): boolean {
+-  return Object.is(quote, '') && /[\x22\x27]$/.test(lead) && tail.startsWith(',') && /^[A-Z_]+$/.test(value) && value.includes('_')
+-}
+-
+@@ -584,4 +549,0 @@ function redactAssignments(text: string, hits: Hits, found: Map<string, string>)
+-    // WHY (secrets-shield-core#15, case 1): a backtick string made only of ${...} runtime parts and separators (a lock holder id built from a pid, a time and a random number) holds no literal that could be a secret. Text beside a placeholder keeps the value hidden.
+-    if (isRuntimeTemplate(quote, value)) return match
+-    // WHY (secrets-shield-core#14): in a dict or object literal a quoted key whose value is a bare CONSTANT_NAME followed by a comma names another constant, it is not the secret. The same value in a YAML or .env line has no comma and stays hidden.
+-    if (isConstantReference(lead, quote, value, tail)) return match
+@@ -676,13 +637,0 @@ const BEARER_QUOTED: Rule = { kind: 'bearer-token', pattern: /\bBearer[ \t]+([\x
+-// WHY these four exceptions (secrets-shield-core#7): on 6267 real files the mid-line pass hid 14 values that are code or prose. Each is as narrow as the lines that showed it; what they leave visible is the entry inline-code-shape of ../KNOWN-MISSES.md.
+-// They apply to this pass only: the line pass already hides the same pairs when they open a line, and that behaviour is released.
+-const FILE_OR_VERSION = /^(?:[A-Za-z0-9_-]+\.(?:py|sh|js|mjs|cjs|ts|tsx|json|yml|yaml|toml|md|txt|rs|go|rb|swift)|v?\d+\.[\d.]*\d)$/
+-function isCodeShape(prefix: string, name: string, value: string, quote: string): boolean {
+-  // A test verdict label (`PASS: "PASS"`). `PASS=` is a variable and is still read.
+-  if (prefix.startsWith('PASS:')) return true
+-  // The credentials option of fetch takes these three words.
+-  if (Object.is(name, 'credentials') && /^(?:include|omit|same-origin)$/.test(value)) return true
+-  // An optional type in a signature (`token: ChangeToken?`).
+-  if (Object.is(quote, '') && /^[A-Z][A-Za-z]*\?$/.test(value)) return true
+-  return Object.is(quote, '`') && (FILE_OR_VERSION.test(value) || value.includes('${'))
+-}
+-
+@@ -701,2 +649,0 @@ function inlineHides(name: string, value: string, quoted: boolean, next: string,
+-  // An unquoted value that stops at `{` right after a `$` is the start of a `${...}` interpolation (`access_token=${secret}`), not a value: hiding the `$` would leave `{secret}` visible and prove nothing.
+-  if (!quoted && next === '{' && value.endsWith('$')) return false
+@@ -728 +675 @@ function hideInline(text: string, re: RegExp, hits: Hits, found: Map<string, str
+-    if (!isCodeShape(prefix, m[2] ?? '', value, quote) && inlineHides(m[2] ?? '', value, !Object.is(quote, ''), text.charAt(end), flag)) {
++    if (inlineHides(m[2] ?? '', value, !Object.is(quote, ''), text.charAt(end), flag)) {
+@@ -742,4 +689,2 @@ function redactInlineAssignments(text: string, hits: Hits, found: Map<string, st
+-  // WHY these three includes() checks: each pattern below cannot match without a literal it requires (BEARER_QUOTED the word Bearer, INLINE_NAME_VALUE an equals sign or a colon, INLINE_LONG_FLAG two hyphens), so a text without it takes no scan at all. The output is the same as without the checks; on 256 KB of one repeated letter the pass cost about half again as much as the code before it existed, and this brings that back.
+-  const bearer = text.includes('Bearer') ? applyRule(text, BEARER_QUOTED, hits, found) : text
+-  const named = bearer.includes('=') || bearer.includes(':') ? hideInline(bearer, INLINE_NAME_VALUE, hits, found, false) : bearer
+-  return named.includes('--') ? hideInline(named, INLINE_LONG_FLAG, hits, found, true) : named
++  const bearer = applyRule(text, BEARER_QUOTED, hits, found)
++  return hideInline(hideInline(bearer, INLINE_NAME_VALUE, hits, found, false), INLINE_LONG_FLAG, hits, found, true)
+@@ -946 +891 @@ export function redactDeep(value: unknown): { value: unknown; hits: Hits } {
+-// WHY exported: scan/jsonl.ts (TRDD-BAQB9SYO 3b-2) splits a line into string tokens with the same tokenizer redactJsonLine uses; report-sanitizer vendors this file and re-pins later.
++// WHY exported: scripts/shield_scan/jsonl.ts (TRDD-BAQB9SYO 3b-2) splits a line into string tokens with the same tokenizer redactJsonLine uses; report-sanitizer vendors this file and re-pins later.
+@@ -1126 +1071 @@ function hideKnownText(text: string, known: Known): string {
+- * it, so they hide what the live hooks hide. redact() stays the plain pass of the pipeline (pipeline.ts), which scan/ uses to redact files in place.
++ * it, so they hide what the live hooks hide. redact() stays the plain pass of the pipeline (pipeline.ts), which scripts/shield_scan uses to redact files in place.
+@@ -1224 +1169 @@ export function isSecretFile(path: string): boolean {
+-// WHY a list of pairs turned into the record, not an object literal of quoted keys: UBS reports a quoted key name with a quoted value on one line as js.security.hardcoded-secrets, and these lines are display names. Same keys and values at runtime.
++// WHY a list of pairs turned into the record, not an object literal of quoted keys: UBS reported 37 lines of the former shape here (a key name in quotes, a colon, a quoted value) and 4 in PLURALS as js.security.hardcoded-secrets, and these lines are display names. Same keys and values at runtime.
+diff --git a/core/tests/known-misses.test.ts b/core/tests/known-misses.test.ts
+index 344bc2fa..7c5f40c7 100644
+--- a/core/tests/known-misses.test.ts
++++ b/core/tests/known-misses.test.ts
+@@ -408 +408 @@ describe('known defects: secrets the shield misses by a bug with its own card',
+-    const value = fake(j('2b3c4d5e6f708192', 'a3b4c5d6e7f80192'))
++    const value = fake('2b3c4d5e6f708192a3b4c5d6e7f80192')
+@@ -429 +429 @@ describe('known defects: secrets the shield misses by a bug with its own card',
+-  // WHY (TRDD-0UVFDPQP): the mid-line pass of patterns.ts (redactInlineAssignments) reads a secret-name assignment after other text, and these three limits are accepted (kind c). Each test is red the day its limit is lifted: then turn it into a positive test in patterns.test.ts and delete its entry of ../KNOWN-MISSES.md in the SAME commit.
++  // WHY (TRDD-0UVFDPQP, spec design/specs/INLINE-1-spec.md): the mid-line pass of patterns.ts (redactInlineAssignments) reads a secret-name assignment after other text, and these three limits are accepted (kind c). Each test is red the day its limit is lifted: then turn it into a positive test in patterns.test.ts and delete its entry of ../KNOWN-MISSES.md in the SAME commit.
+@@ -454,11 +453,0 @@ describe('known defects: secrets the shield misses by a bug with its own card',
+-
+-describe('known misses: session names', () => {
+-  test('KNOWN MISS session-name-with-ordinary-value: a bare session name with a lowercase hex value is not hidden, with a long key-shaped value it is', () => {
+-    const hex = fake(j('7c1e9a4f2b8d6035', 'ae17c94b2f60d8a3'))
+-    const key = fake(j('Qm4Xv9Tz2Lp7Rc3Hn8Wd', 'Bk5Jf1Gs6Ya0Ue4Ii2Oo'))
+-    expect(hex.length).toBe(32)
+-    expect(key.length).toBe(40)
+-    expect(shown(j('session', '=', hex), hex)).toBe(true)
+-    check('the key-shaped value is hidden', hiddenAs(j('session', '=', key), key, 'assignment'))
+-  })
+-})
+diff --git a/core/tests/patterns.test.ts b/core/tests/patterns.test.ts
+index ef9ff250..9cecdbbb 100644
+--- a/core/tests/patterns.test.ts
++++ b/core/tests/patterns.test.ts
+@@ -1848 +1848 @@ describe('token rule order', () => {
+-  const id = (kind: string, pattern: RegExp): [string, string, string] => [kind, pattern.source, pattern.flags]
++  const id = (kind: string, pattern: RegExp) => [kind, pattern.source, pattern.flags]
+@@ -2929 +2929 @@ describe('an escape pair counts as one character of a quoted value', () => {
+-// WHY this block (TRDD-0UVFDPQP, janitor issue 383, core issue 7): redactAssignments reads a secret-name assignment only when it opens the line, so a mid-line one stayed visible.
++// WHY this block (TRDD-0UVFDPQP, janitor issue 383, core issue 7; spec design/specs/INLINE-1-spec.md): redactAssignments reads a secret-name assignment only when it opens the line, so a mid-line one stayed visible.

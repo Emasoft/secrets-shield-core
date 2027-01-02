@@ -1,0 +1,17 @@
+// properties: (a) a secret hidden in the text without its codes is hidden with them; (b) nothing v0.4.0 hid shows; (c) JSON and documents inside stay whole; (d) an earlier mark elsewhere changes nothing; (e) a second run changes nothing
+const N=process.argv[2]!, seed0=Number(process.argv[3]), secs=Number(process.argv[4]);const P=await import(N+"/core/patterns.ts"),{stripTerminalCodes}=await import(N+"/core/escape.ts"),O=await import("/tmp/ssc-rel040b/core/patterns.ts")
+let s=seed0*7919+17;const r=(n:number)=>{s^=s<<13;s^=s>>>17;s^=s<<5;s>>>=0;return s%n}
+const AL="abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789",sec=()=>{let o="";for(let i=0;i<18;i++)o+=AL[r(AL.length)];return "x"+o.slice(0,8)+"7Q"+o.slice(8)}
+const E="\x1b",B="\x07",J="[JANITOR-REDACTED:"
+const C=[`${E}[0m`,`${E}[1;31m`,`${E}(B`,`${E}[K`,`${E}]8;;h${B}`,`${E}]8;;http://h/a${E}\\`,"\\u001b[0m","\\u001b(B","\\u001b]8;;h\\u0007","\\e[1m",`${E}]8;;http://h/a${E}\\${E}[0m`],c=()=>r(3)?C[r(C.length)]!:""
+const heads=["sshpass -p'","sshpass -p\"","sshpass -p","mysql -p","mysql -p'","curl -u me:","docker login -p ","password=","token=\"","--password ","Cookie: session=","Cookie:session=","Bearer ","https://u:","api_key: "],tails=["","'","\"","@h/p"," ssh h",";",", ","\"}","{\"a\":\"b\"} "]
+const res:Record<string,number>={};const shown=new Map<string,string>();const add=(k:string,t:string,S:string[])=>{res[k]=(res[k]??0)+1;const sh=S.reduce((a,x,i)=>a.replaceAll(x,`<${i}>`),JSON.stringify(t));const old=shown.get(k);if(old===undefined||sh.length<old.length)shown.set(k,sh)}
+let n=0;const end=process.cpuUsage().user+secs*1e6
+while(process.cpuUsage().user<end){const S:string[]=[];let t="";for(let i=1+r(3);i>0;i--){const x=sec();S.push(x);let y=x;for(let q=r(3);q>0;q--){const w=1+r(x.length-1);if(y===x)y=x.slice(0,w)+(c()||C[0]!)+x.slice(w)};t+=[""," ","\n","x"][r(4)]+c()+heads[r(heads.length)]+c()+(r(4)?"":"x")+c()+y+(r(5)?"":c()+"tail")+c()+tails[r(tails.length)]}
+ n++;const clean=stripTerminalCodes(t).clean as string,has=(o:string,x:string)=>{for(let k=0;k+7<=x.length;k++)if(o.includes(x.slice(k,k+7)))return true;return false},flat=(o:string)=>stripTerminalCodes(o).clean as string
+ const a=P.redact(t).text,b=P.redact(clean).text;for(const x of S)if(!has(b,x)&&has(flat(a),x)){add("a shows with codes",t,S);break}
+ for(const f of ["redactText","redactJsonLine"]){const q=P[f](JSON.stringify({note:clean})).text,o=flat(P[f](JSON.stringify({note:t})).text);for(const x of S)if(!has(q,x)&&has(o,x)){add("a "+f+" shows with codes",t,S);break}}
+ if(P.redact(a).text!==a)add("e second run differs",t,S)
+ const m=`${J}${["jwt","assignment"][r(2)]}]`,d=1+r(2);for(const [k,u] of [["",t],["marked ",r(2)?`${m} ${t}`:`${t}\nold ${m} x`]] as const){let j=JSON.stringify({note:u,n:1});for(let i=1;i<d;i++)j=JSON.stringify({d:j});for(const f of ["redact","redactText","redactJsonLine"]){let o:string,q:string;try{o=P[f](j).text}catch{add(k+f+" throws",u,S);continue}try{q=O[f](j).text}catch{q=S.join(" ")}
+  const ok=(z:string)=>{try{let y=JSON.parse(z);for(let i=1;i<d;i++)y=JSON.parse(y.d);return typeof y==="object"}catch{return false}};if(!ok(o)&&ok(q))add(k+f+" breaks",u,S);for(const x of S)if(has(flat(o),x)&&!has(flat(q),x)){add(k+f+" worse than 0.4.0",u,S);break}}}}
+console.log(N.slice(-9),"seed",seed0,"n",n,JSON.stringify(res));for(const [k,v] of shown)console.log("  ",k,"|",[...v].join("\u200b").slice(0,420))

@@ -17,7 +17,7 @@ const jwtRun = (n: number) => 'eyJ-'.repeat(n / 4).slice(0, n - 2) + '.x'
 const jsonNow = (text: string): string => text.replace(new RegExp(JSON_ESCAPED.source, JSON_ESCAPED.flags), (match) => match)
 const slashes = (n: number) => '\\'.repeat(n)
 const pairs = (n: number) => `"${'\\\\'.repeat(n / 2)}`
-const realPairs = (n: number) => rep('{\\"api_key\\":\\"Zq8mK3vT9xLw2RbN5yHc\\"} ', n)
+const realPairs = (n: number) => rep('{\\"api_key\\":\\"' + 'Made' + 'Up0'.repeat(5) + 'x' + '\\"} ', n)
 const len = (f: (t: string) => string) => (t: string): number => f(t).length
 
 // A deliberately modest quadratic: W units of linear work per character plus n*n/D units of quadratic work, with D chosen so that at 32 KB the quadratic part

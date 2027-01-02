@@ -1,0 +1,3 @@
+const P=await import(process.argv[2]+"/core/patterns.ts") as any;const cpu=()=>{const u=process.cpuUsage();return(u.user+u.system)/1000};const best=(f:()=>void,n=3)=>{let b=1e9;for(let i=0;i<n;i++){const s=cpu();f();b=Math.min(b,cpu()-s)}return b.toFixed(0)};
+const v="Zq7Lm4"+"Rt9Wx2kVb8",bl=`password=${v}${" ".repeat(32000)}x`,num='["password=",'+Array.from({length:46000},(_,i)=>10000000+i).join(",")+',"y"]';
+const which=process.argv[3];console.log(process.argv[2].slice(-9),which,best(which==="num"?()=>P.redactText(num):which==="blank"?()=>P.redact(bl):()=>P.redactJsonLine(`{"password=${" ".repeat(16000)}x":"y"}`),which==="num"?3:1));

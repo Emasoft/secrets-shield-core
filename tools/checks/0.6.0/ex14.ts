@@ -1,0 +1,3 @@
+const t0 = l[0] as any;
+const run = (x: string, s: string) => { const o = redactText(JSON.stringify({ type: "user", message: { content: [{ type: "tool_result", content: x }] } })).text; let ok = true; try { JSON.parse(o); } catch { ok = false; } const c = o.replaceAll("\\\\", "\\").replace(/\\(?:u001b|e|x1b|033)(?:\[[0-9;]*[mK]|\(B)/g, ""); let b = 0; for (let i = 0; i < s.length; i++) while (i + b + 1 <= s.length && c.includes(s.slice(i, i + b + 1))) b++; return `${b}/${s.length} ${ok ? "json" : "BROKEN"}`; };
+console.log(process.argv[2], l.map((e: any) => run(e.ex.text, e.ex.s)).join(" | "));

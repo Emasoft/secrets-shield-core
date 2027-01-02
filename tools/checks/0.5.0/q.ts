@@ -1,0 +1,2 @@
+const M = await import(process.argv[2] + '/core/patterns.ts'), v = 'Zq7Lm4' + 'Rt9Wx2'
+for (const mk of [(b: string) => `x password='${v}' y='${b}'`, (b: string) => `x password='${v}' ${b}y`, (b: string) => `{"a":"password='${v}' ${b}y"}`]) { const o: number[] = []; for (const n of [4000, 8000, 16000, 32000]) { const u = process.cpuUsage(); M.redactText(mk(' '.repeat(n))); const d = process.cpuUsage(u); o.push(Math.round((d.user + d.system) / 1000)) } console.log(o.join(' ')) }

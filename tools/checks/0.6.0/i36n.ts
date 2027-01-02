@@ -1,0 +1,8 @@
+// issue 36, direct: redactDeep before and after, on real JSON files; names and shapes only
+import {readdirSync,readFileSync,statSync} from "node:fs";const N=await import("/REPO/.claude/worktrees/next/core/patterns.ts") as any,O=await import("/tmp/ssc-1474769d/core/patterns.ts") as any;
+const until=Date.now()+Number(process.argv[2])*1000;let files=0,docs=0,strings=0,diff=0;const ex=new Map<string,number>();
+const flat=(v:any,k="",o:[string,string][]=[])=>{if(typeof v==="string")o.push([k,v]);else if(Array.isArray(v))for(const x of v)flat(x,k,o);else if(v&&typeof v==="object")for(const[n,x]of Object.entries(v))flat(x,n,o);return o};
+const shape=(s:string)=>s.length>40?"len>40":s.replace(/[A-Z]+/g,"A").replace(/[a-z]+/g,"a").replace(/[0-9]+/g,"9");
+const one=(d:any)=>{if(!d||typeof d!=="object")return;docs++;const a=flat(O.redactDeep(d).value),b=flat(N.redactDeep(d).value);strings+=a.length;a.forEach(([k,s],i)=>{if(b[i]&&b[i]![1]!==s){diff++;const q=k.slice(0,40)+" "+shape(s);ex.set(q,(ex.get(q)??0)+1)}})};
+const walk=(p:string)=>{let es;try{es=readdirSync(p,{withFileTypes:true})}catch{return}for(const e of es){if(Date.now()>until)return;const q=p+"/"+e.name;if(e.isSymbolicLink()||e.name===".git")continue;if(e.isDirectory())walk(q);else if(/\.jsonl?$/.test(e.name)){let s="";try{if(statSync(q).size>4e5)continue;s=readFileSync(q,"utf8")}catch{continue}files++;for(const l of e.name.endsWith("l")?s.split("\n").slice(0,200):[s])try{one(JSON.parse(l))}catch{}}}};
+for(const r of process.argv.slice(3))walk(r);console.log({files,docs,strings,diff});for(const[k,n]of[...ex].sort((a,b)=>b[1]-a[1]).slice(0,30))console.log(n,k);

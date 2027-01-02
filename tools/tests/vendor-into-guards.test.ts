@@ -38,3 +38,17 @@ test.skipIf(!existsSync(join(import.meta.dir, "../../.git")))("a target with an 
     rmSync(repo, { recursive: true, force: true })
   }
 }, 60000)
+
+test.skipIf(!existsSync(join(import.meta.dir, "../../.git")))("the files that are only for work on this project are not vendored", () => {
+  const root = join(import.meta.dir, "../..")
+  const script = "import sys; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); import vendor_into; print('\\n'.join(vendor_into.list_kept_paths('git', 'HEAD')))"
+  const done = Bun.spawnSync(["python3", "-I", "-c", script, join(root, "tools")], { stdout: "pipe", stderr: "pipe" })
+  expect(done.stderr.toString()).toBe("")
+  const kept = done.stdout.toString().trim().split("\n")
+  expect(kept).toContain("core/patterns.ts")
+  expect(kept.filter(path => /^(?:tools|reports)\/|^CLAUDE\.md$/.test(path))).toEqual([])
+  // Without this the check above passes on a ref that has none of them.
+  const tracked = Bun.spawnSync(["git", "-C", root, "ls-tree", "-r", "--name-only", "HEAD"], { stdout: "pipe" }).stdout.toString().split("\n")
+  expect(tracked).toContain("CLAUDE.md")
+  expect(tracked.some(path => path.startsWith("reports/"))).toBe(true)
+}, 60000)

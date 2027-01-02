@@ -1,0 +1,3 @@
+const {TERMINAL_CODE,stripTerminalCodes}=await import(process.argv[2]+"/core/escape.ts") as any;const cpu=()=>{const u=process.cpuUsage();return(u.user+u.system)/1000};
+const T:Record<string,(n:number)=>string>={slashes:n=>"\\".repeat(n),esc:n=>"\\u001b".repeat(n/6),link:n=>"\\u001b]8;;h".repeat(n/10),brk:n=>"\\u001b]\\u001b\\u001b".repeat(n/19),real:n=>"\x1b]".repeat(n/2),one:n=>"\\u001b]"+"x".repeat(n),deep:n=>("\\".repeat(16)+"u001b]"+"\\".repeat(16)+"u001b").repeat(n/43)};
+console.log(process.argv[2].slice(-9),Object.entries(T).map(([k,f])=>k+" "+[131072,262144,524288].map(n=>{const t=f(n);let b=1e9;for(let i=0;i<5;i++){const s=cpu();stripTerminalCodes(t);b=Math.min(b,cpu()-s)}return b.toFixed(0)}).join("/")).join(" | "));

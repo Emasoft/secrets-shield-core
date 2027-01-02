@@ -1,0 +1,5 @@
+const E="\x1b",TK="gh"+"p_"+"aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5",HF="hf"+"_"+"aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3z",J="ey"+"JhbGciOiJIUzI1NiJ9"+"."+"eyJzdWIiOiIxMjM0NTY3ODkwIn0"+"."+"dBjftJeZ4CVPmB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+const c=(s:string,i:number,x:string)=>s.slice(0,i)+x+s.slice(i);const V=process.argv[2]!;const P=await import(V+"/core/patterns.ts") as any;
+const run=(s:string,o:string)=>{const p=o.replace(/\\+(?:u001b|e|x1b|033)(?:\][^\\]*|\(B|\[0?m)?|\\+/g,"");let b=0;for(let i=0;i<s.length;i++)while(i+b<s.length&&p.includes(s.slice(i,i+b+1)))b++;return b};
+const rows:string[]=[];for(const n of[1,2,4])for(const w of["u001b","e","033","x1b"]){const e="\\".repeat(n)+w,b="\\".repeat(2*n);for(const[k,x,s]of[["F1",`${e}]8;;h${e}\\${c(J,30,e+"(B")}`,J],["F2",c(HF,20,`${e}]8;;h${e}${e}${b}`),HF],["brk",c(TK,12,`${e}]8;;h${e}${e}`),TK],["brkc",c(TK,12,`${e}]8;;h${e}${e}[0m`),TK],["st",c(TK,12,`${e}]8;;h${e}${b}`),TK]] as const)rows.push(`${n}${w}/${k}:${run(s,P.redact(x).text)}`)}
+console.log(V.slice(-9),rows.filter(r=>Number(r.split(":")[1])>7).join(" "));
