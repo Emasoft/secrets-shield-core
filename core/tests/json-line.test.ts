@@ -2,14 +2,14 @@
 // document inside a string) is hidden like a plain one. The table below is the measured outcome of 134 cases (13 kinds x the forms of the escape measurement, reports_dev/sonnet-worker/json-line/): each cell
 // asserts the outcome measured for the shipped function, three generated values per kind, on every view of the output line a reader could decode.
 // The fakes are built at run time from generated bodies; a vendor prefix or a PEM marker is split in the source, and no assertion prints a value.
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../test-support/testing.ts'
 
 import { countOf, mapJsonLineStrings, propagates, redact, redactJsonLine } from '../patterns'
 
 const j = (...parts: string[]) => parts.join('')
 const BASE62 = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
 
-/** A deterministic stream of 32-bit numbers from a seed (a string hash feeding mulberry32): a hooks module may import nothing but relative files and "claude-code", so no crypto module. */
+/** A deterministic stream of 32-bit numbers from a seed (a string hash feeding mulberry32): the module loader of a host may allow no import but relative files and the host's own module, so no crypto module. */
 function stream(seed: string): () => number {
   let h = 2166136261
   for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619)

@@ -3,9 +3,9 @@
 // WHY it is not in redact(): every consumer that does not ask for it must get the same output as before.
 // The three tests are the ones the issue asks for. Each scan is one character class, so the cost is linear.
 
-import { isGitHash } from "./git-hash"
-import { SHIELD_MARKER } from "./marker"
-import { mark, MARK_BODY, type Hits } from "./patterns"
+import { isGitHash } from "./git-hash.ts"
+import { SHIELD_MARKER } from "./marker.ts"
+import { mark, MARK_BODY, type Hits } from "./patterns.ts"
 
 export const UNLABELED_KIND = "unlabeled-token"
 

@@ -1,10 +1,10 @@
 # Known misses of the secret shield
 
-These are the secrets the shield knowingly does not hide today. Each entry is pinned by a test that asserts today's miss, so fixing a miss turns its test red. Measured 2026-11-04 at b39e8a8a, Bun 1.3.14; the tests also run under claude plugin test.
+These are the secrets the shield knowingly does not hide today. Each entry is pinned by a test that asserts today's miss, so fixing a miss turns its test red. Measured 2026-11-04 at b39e8a8a, Bun 1.3.14; the tests also run in an embedded bun runner.
 
 Admission rule. An entry needs one reason: (a) a standalone rule for the form would hide ordinary text, with the measured false-positive count; (b) no source was found for the form, saying what was searched; (c) a bound kept for a reason named in the entry: a documented size cap, a false-positive trade-off cited at file:line, a deliberate scope of known-secret propagation, or a measured platform constraint; (d) an open defect with its own card and a known-defect test. Entries of kind (d) are open defects, not accepted misses. Precedence: (b) applies only to an undocumented form; a documented form that can be fixed without hiding ordinary text is backlog on TRDD-Q6LPJTPO and never an entry.
 
-Enforcement. The tests run with `bun test`, with the rest of the suite. tools/tests/known-misses-list.test.ts checks the list against them by name: each entry has the lines of the format and a Test line, a test with exactly that title exists, and each test titled KNOWN MISS or KNOWN DEFECT has its entry. (Until 2026-12-23 this paragraph named a check of the janitor repository, where the core came from; this repository never had it.)
+Enforcement. The tests run with `bun test`, with the rest of the suite. tools/tests/known-misses-list.test.ts checks the list against them by name: each entry has the lines of the format and a Test line, a test with exactly that title exists, and each test titled KNOWN MISS or KNOWN DEFECT has its entry. (Until 2026-12-23 this paragraph named a check of the repository of the first consumer, where the core came from; this repository never had it.)
 
 Entry format. One second-level heading per entry, the heading being the slug, followed by the lines Reason, Shape, Hidden instead, Card and Test. When a miss is fixed, turn its test into a positive test and delete its entry in the same commit.
 
@@ -34,7 +34,7 @@ Test: KNOWN MISS standalone-aws-session-token: a bare AWS session token with no 
 
 ## standalone-google-client-secret-without-prefix
 
-Reason: (a) and (b). (a) a standalone rule would match ordinary text: 6860 runs of exactly 24 characters of letters, digits, hyphen and underscore, not inside a longer run of those characters, occur in 2612 tracked files read (2613 listed by git ls-files after excluding hooks/secret-shield/tests/ and tests/_fake_secrets.py, 1 binary file skipped), counted 2026-11-04 at 5ef604a1. (b) the 24-character length is the measurement's choice and is undocumented.
+Reason: (a) and (b). (a) a standalone rule would match ordinary text: 6860 runs of exactly 24 characters of letters, digits, hyphen and underscore, not inside a longer run of those characters, occur in 2612 tracked files read in the repository of a consumer (2613 listed by git ls-files after excluding the tests of the shield and one file of made-up secrets, 1 binary file skipped), counted 2026-11-04 at 5ef604a1. (b) the 24-character length is the measurement's choice and is undocumented.
 Shape: 24 characters of letters, digits, hyphen and underscore, with no GOCSPX- start. The test pins that alphabet and at least 20 characters (the floor of the rule for the prefixed form).
 Hidden instead: The same value with the GOCSPX- start (hidden with the google-oauth-client-secret marker) and after client_secret=.
 Card: none
@@ -50,7 +50,7 @@ Test: KNOWN MISS google-refresh-legacy-single-slash: a legacy Google refresh tok
 
 ## google-access-over-2048
 
-Reason: (c) Google documents a 2048-byte cap for an access token (https://developers.google.com/identity/protocols/oauth2, section "Token size"); the rule bounds the first segment at 2048 (hooks/secret-shield/rules/cloud.ts:15-16), and the part past the bound stays visible.
+Reason: (c) Google documents a 2048-byte cap for an access token (https://developers.google.com/identity/protocols/oauth2, section "Token size"); the rule bounds the first segment at 2048 (core/rules/cloud.ts:15-16), and the part past the bound stays visible.
 Shape: ya29. followed by 2100 characters in the first segment: the first 2048 are hidden, the last 52 stay visible.
 Hidden instead: The same value after access_token= is hidden whole.
 Card: none
@@ -58,7 +58,7 @@ Test: KNOWN MISS google-access-over-2048: the part of a Google access token past
 
 ## google-access-dotted-segment-over-512
 
-Reason: (b) the dotted form of an access token is undocumented; the 512-character bound per dotted segment and the limit of four dotted segments are copied from veil (hooks/secret-shield/rules/cloud.ts:15-16).
+Reason: (b) the dotted form of an access token is undocumented; the 512-character bound per dotted segment and the limit of four dotted segments are copied from veil (core/rules/cloud.ts:15-16).
 Shape: ya29., a 30-character first segment, a dot and a dotted segment of 600 characters: the first 512 of it are hidden, the last 88 stay visible.
 Hidden instead: The same value after access_token= is hidden whole.
 Card: none
@@ -66,7 +66,7 @@ Test: KNOWN MISS google-access-dotted-segment-over-512: the part of a dotted Goo
 
 ## google-access-more-than-four-dotted-segments
 
-Reason: (b) the dotted form of an access token is undocumented; the limit of four dotted segments is copied from veil (hooks/secret-shield/rules/cloud.ts:15-16).
+Reason: (b) the dotted form of an access token is undocumented; the limit of four dotted segments is copied from veil (core/rules/cloud.ts:15-16).
 Shape: ya29., a 30-character first segment and five dotted segments of 20 characters: the fifth, with its dot (21 characters), stays visible.
 Hidden instead: The same value after access_token= is hidden whole.
 Card: none
@@ -74,7 +74,7 @@ Test: KNOWN MISS google-access-more-than-four-dotted-segments: the fifth dotted 
 
 ## google-refresh-over-512
 
-Reason: (c) Google documents a 512-byte cap for a refresh token (https://developers.google.com/identity/protocols/oauth2, section "Token size"); the rule bounds the token at 512 characters (hooks/secret-shield/rules/cloud.ts:17-18), and the part past the bound stays visible.
+Reason: (c) Google documents a 512-byte cap for a refresh token (https://developers.google.com/identity/protocols/oauth2, section "Token size"); the rule bounds the token at 512 characters (core/rules/cloud.ts:17-18), and the part past the bound stays visible.
 Shape: 1//0 followed by 600 characters: the first 512 are hidden, the last 88 stay visible.
 Hidden instead: The same value after refresh_token= is hidden whole.
 Card: none
@@ -82,7 +82,7 @@ Test: KNOWN MISS google-refresh-over-512: the part of a Google refresh token pas
 
 ## google-refresh-after-plus
 
-Reason: (c) a false-positive trade-off, stated in hooks/secret-shield/rules/cloud.ts:17: the rule does not match a start 1//0 right after a plus sign, which "makes a refresh-token match splitting an AWS SessionToken, or another base64 value a later rule hides whole, rare (about 2e-8 per value, estimated) instead of removing it"; the same comment says "A real refresh token right after '+' is not hidden."
+Reason: (c) a false-positive trade-off, stated in core/rules/cloud.ts:17: the rule does not match a start 1//0 right after a plus sign, which "makes a refresh-token match splitting an AWS SessionToken, or another base64 value a later rule hides whole, rare (about 2e-8 per value, estimated) instead of removing it"; the same comment says "A real refresh token right after '+' is not hidden."
 Shape: A plus sign directly before 1//0 and 50 characters of letters, digits, hyphen and underscore.
 Hidden instead: The same value without the plus sign (hidden with the google-oauth-refresh-token marker) and after refresh_token=.
 Card: none
@@ -186,7 +186,7 @@ Test: KNOWN DEFECT TRDD-0VOXC39W nontext-blocks: a token in a tool_use input or 
 
 ## gitlab-body-under-20-chars
 
-Reason: (c) a bound kept for a stated reason: the body floor of the 13 GitLab rules is 20 characters (hooks/secret-shield/rules/code-hosts.ts:18-22 and :31). GitLab documents no length; 20 is the shortest body of any GitLab rule in gitleaks v8.30.1 (gitlab.go), and a prefix followed by fewer characters reads as a name or a placeholder.
+Reason: (c) a bound kept for a stated reason: the body floor of the 13 GitLab rules is 20 characters (core/rules/code-hosts.ts). GitLab documents no length; 20 is the shortest body of any GitLab rule in gitleaks v8.30.1 (gitlab.go), and a prefix followed by fewer characters reads as a name or a placeholder.
 Shape: A GitLab prefix (glpat-) followed by 19 characters of letters, digits, underscore and hyphen.
 Hidden instead: The same prefix followed by 20 characters (hidden with the gitlab-pat marker).
 Card: none
@@ -202,7 +202,7 @@ Test: KNOWN MISS gitlab-legacy-unprefixed-token: a bare 20-character legacy GitL
 
 ## gitlab-session-cookie-under-16-chars
 
-Reason: (c) a bound kept for a stated reason: the value floor of the GitLab session cookie rule is 16 characters (hooks/secret-shield/rules/code-hosts.ts:76-81). A GitLab session value is a 32-character Rack public id (cache_store.rb and abstract_store.rb, SecureRandom.hex(16)); 16 characters are 64 bits of it, and a shorter run after the name reads more often as a flag, a number or a placeholder than as a cut cookie.
+Reason: (c) a bound kept for a stated reason: the value floor of the GitLab session cookie rule is 16 characters (core/rules/code-hosts.ts). A GitLab session value is a 32-character Rack public id (cache_store.rb and abstract_store.rb, SecureRandom.hex(16)); 16 characters are 64 bits of it, and a shorter run after the name reads more often as a flag, a number or a placeholder than as a cut cookie.
 Shape: _gitlab_session= followed by 15 characters of letters and digits.
 Hidden instead: The same name followed by 16 characters (hidden with the gitlab-session-cookie marker).
 Card: none
@@ -210,7 +210,7 @@ Test: KNOWN MISS gitlab-session-cookie-under-16-chars: a session cookie cut to 1
 
 ## gitlab-session-cookie-value-with-delimiter
 
-Reason: (c) a bound kept for a stated reason: an unquoted session cookie value stops at a semicolon, an ampersand, a comma, a percent sign, whitespace, a quote, a backtick or a backslash (hooks/secret-shield/rules/code-hosts.ts:71-75). GitLab session values are hex with an optional hyphenated prefix and never hold one of those, so stopping there keeps the text after a URL query ampersand or a log-line comma visible; a value that did hold an ampersand or a comma would be hidden only up to it.
+Reason: (c) a bound kept for a stated reason: an unquoted session cookie value stops at a semicolon, an ampersand, a comma, a percent sign, whitespace, a quote, a backtick or a backslash (core/rules/code-hosts.ts). GitLab session values are hex with an optional hyphenated prefix and never hold one of those, so stopping there keeps the text after a URL query ampersand or a log-line comma visible; a value that did hold an ampersand or a comma would be hidden only up to it.
 Shape: _gitlab_session= followed by 20 characters of letters and digits, an ampersand and 20 more.
 Hidden instead: The same value without the ampersand (hidden whole).
 Card: none
@@ -218,7 +218,7 @@ Test: KNOWN MISS gitlab-session-cookie-value-with-delimiter: the part of a sessi
 
 ## gitlab-session-cookie-fields-beyond-span
 
-Reason: (c) a bound kept for a stated reason: the value pass reads a window of 512 characters on each side of the name (hooks/secret-shield/patterns.ts redactGitlabSessionWindows) and stops at a semicolon, an opening brace or a closing brace, because those end the cookie or the object that holds the name, and going past them would hide the value of another cookie or object. The widest real export read (a Chrome extension cookies.Cookie object, pretty-printed) puts about 150 characters between name and value. The name-first and value-first rules keep their own 400-character span for values that are not 32 hex.
+Reason: (c) a bound kept for a stated reason: the value pass reads a window of 512 characters on each side of the name (core/patterns.ts redactGitlabSessionWindows) and stops at a semicolon, an opening brace or a closing brace, because those end the cookie or the object that holds the name, and going past them would hide the value of another cookie or object. The widest real export read (a Chrome extension cookies.Cookie object, pretty-printed) puts about 150 characters between name and value. The name-first and value-first rules keep their own 400-character span for values that are not 32 hex.
 Shape: A JSON object with the fields name (_gitlab_session), then 480 characters of other fields, then value (32 hex characters); or a nested object between the name and the value.
 Hidden instead: The same object with 440 characters of other fields between the name and the value, and no brace or semicolon between them (hidden with the gitlab-session-cookie marker).
 Card: none
@@ -226,7 +226,7 @@ Test: KNOWN MISS gitlab-session-cookie-fields-beyond-span: a session cookie valu
 
 ## gitlab-session-cookie-double-url-encoded
 
-Reason: (c) a bound kept for a stated reason: only one level of URL-encoding is read between the name and the value (%3D and %3A) and around a quote (%22, %27); a second level (%253D) is not (hooks/secret-shield/rules/code-hosts.ts:95).
+Reason: (c) a bound kept for a stated reason: only one level of URL-encoding is read between the name and the value (%3D and %3A) and around a quote (%22, %27); a second level (%253D) is not (core/rules/code-hosts.ts).
 Shape: _gitlab_session%253D followed by a 32-character value.
 Hidden instead: The same value after _gitlab_session%3D (hidden with the gitlab-session-cookie marker).
 Card: none
@@ -234,7 +234,7 @@ Test: KNOWN MISS gitlab-session-cookie-double-url-encoded: a session cookie valu
 
 ## gitlab-session-cookie-split-across-line-wrap
 
-Reason: (c) a bound kept for a stated reason: the value pass needs 32 unbroken lowercase hex characters (hooks/secret-shield/patterns.ts redactGitlabSessionWindows), and a part of 12 hex characters after a line break cannot be told from a word, a number or a hash fragment, so no part of a broken value is taken on its own. The first part, when it has 16 or more characters, is hidden by the name-first rule.
+Reason: (c) a bound kept for a stated reason: the value pass needs 32 unbroken lowercase hex characters (core/patterns.ts redactGitlabSessionWindows), and a part of 12 hex characters after a line break cannot be told from a word, a number or a hash fragment, so no part of a broken value is taken on its own. The first part, when it has 16 or more characters, is hidden by the name-first rule.
 Shape: _gitlab_session= followed by 20 hex characters, a line break and the remaining 12 hex characters.
 Hidden instead: The same value without the line break (hidden whole with the gitlab-session-cookie marker).
 Card: none
@@ -250,7 +250,7 @@ Test: KNOWN MISS gitlab-session-cookie-uppercase-hex: an upper-case 32-hex sessi
 
 ## private-key-header-shapes
 
-Reason: (c) a bound kept for a stated reason: the PEM header is one character class between lookarounds and "Keep that language exact: a wider header would take text the old pattern left alone, and its END could land inside another block and leave that block's tail visible" (hooks/secret-shield/rules/key-material.ts:5-14). The header accepts words each followed by one space and then PRIVATE KEY: it refuses a space right after BEGIN, a double space, and a word glued to PRIVATE. The shield test 'a header glued to PRIVATE whose END lies inside an RSA block' pins the glued case against a wider class.
+Reason: (c) a bound kept for a stated reason: the PEM header is one character class between lookarounds and "Keep that language exact: a wider header would take text the old pattern left alone, and its END could land inside another block and leave that block's tail visible" (core/rules/key-material.ts:5-14). The header accepts words each followed by one space and then PRIVATE KEY: it refuses a space right after BEGIN, a double space, and a word glued to PRIVATE. The shield test 'a header glued to PRIVATE whose END lies inside an RSA block' pins the glued case against a wider class.
 Shape: a PEM block whose BEGIN header has a space right after BEGIN (two spaces), or a double space inside the header (RSA, two spaces, PRIVATE KEY), or a word glued to PRIVATE (XPRIVATE KEY), with a body and a matching END line. jr-redact hides all three (its header class is [A-Z ]*; run against the three shapes on 2026-11-14).
 Hidden instead: the same block with a standard header (RSA PRIVATE KEY), hidden whole with the private-key marker.
 Card: none
@@ -258,7 +258,7 @@ Test: KNOWN MISS private-key-header-shapes: a PEM header with a leading space, a
 
 ## url-password-port-then-path
 
-Reason: (a) a standalone rule for the form would hide ordinary text. patterns.ts:258-262 reads a password of up to 5 digits followed by a slash, or by a question mark and a query holding an equals sign before the at-sign, as a port followed by a path or a query (`host:8080/pkg/@scope`, `localhost:3000?email=a@b`), and skips it. A scan of the shape scheme://user:<1 to 5 digits>/...@ matched 13 times in 75764 text files read (2656 tracked files at fde4d89d, excluding hooks/secret-shield/tests/ and reports, and 73108 files of the plugin cache; files over 5 MB skipped), counted 2026-11-14: none is a credential: 10 are `@name/...` paths and 3 are placeholder or test strings. Existing tests pin the skip: 'a port followed by a path with an at-sign is not a password' and 'a password starting with digits then a slash is not hidden (known miss, kept)'.
+Reason: (a) a standalone rule for the form would hide ordinary text. core/patterns.ts reads a password of up to 5 digits followed by a slash, or by a question mark and a query holding an equals sign before the at-sign, as a port followed by a path or a query (`host:8080/pkg/@scope`, `localhost:3000?email=a@b`), and skips it. A scan of the shape scheme://user:<1 to 5 digits>/...@ matched 13 times in 75764 text files read (2656 tracked files in the repository of a consumer at fde4d89d, excluding the tests of the shield and reports, and 73108 files of a folder of third-party sources; files over 5 MB skipped), counted 2026-11-14: none is a credential: 10 are `@name/...` paths and 3 are placeholder or test strings. Existing tests pin the skip: 'a port followed by a path with an at-sign is not a password' and 'a password starting with digits then a slash is not hidden (known miss, kept)'.
 Shape: scheme://user:<1 to 5 digits><slash or ?x=><password>@host, for example postgres://u:9/<password>@db/app. jr-redact hides it.
 Hidden instead: the same password after 6 digits and a slash, or after a letter and a slash, hidden with the url-password marker.
 Card: none
@@ -274,7 +274,7 @@ Test: KNOWN MISS url-userinfo-quote-backtick-bracket: a URL password holding a d
 
 ## bearer-value-on-next-line
 
-Reason: (a) the bare Bearer rule (hooks/secret-shield/rules/key-material.ts, bearerBare) takes only spaces and tabs between the word and the value, because a whitespace run that crossed a line break masked a path or a variable name at the start of the next line, and the found-value propagation then hid that name everywhere in the file. Measured 2026-11-16: 43 newline-crossing matches in the code tree and 0 in the plugin cache; all 43 were one identifier after a blank line, 0 were real tokens.
+Reason: (a) the bare Bearer rule (core/rules/key-material.ts, bearerBare) takes only spaces and tabs between the word and the value, because a whitespace run that crossed a line break masked a path or a variable name at the start of the next line, and the found-value propagation then hid that name everywhere in the file. Measured 2026-11-16: 43 newline-crossing matches in the code tree and 0 in a folder of third-party sources; all 43 were one identifier after a blank line, 0 were real tokens.
 Shape: the word Bearer, a line break (with or without further blank lines) or any other whitespace that is not a space or a tab (form feed, vertical tab, a non-breaking or Unicode space), then 8 or more characters of letters, digits and . _ ~ + / = - holding a digit.
 Hidden instead: the same value after Bearer and a space or a tab on the same line, and after the Authorization header name and Bearer on one line (hidden with the bearer-token marker).
 Card: none
@@ -282,7 +282,7 @@ Test: KNOWN MISS bearer-value-on-next-line: a token wrapped onto the next line a
 
 ## card-bare-run-17-to-19-without-card-word
 
-Reason: (a) a standalone rule for a bare run of 17 to 19 digits that passes the issuer prefix and Luhn checks hid ordinary text: in the 2026-11-16 measurement of the old report-sanitizer card rule on 50,487 text files, 183 of its 240 hidden matches were runs of 17 to 19 digits and 180 of those were cargo build hashes, not cards (figures recorded in TRDD-L1I0FP5T). The shield's card pass (hooks/secret-shield/cards.ts) therefore asks for a card word before such a run.
+Reason: (a) a standalone rule for a bare run of 17 to 19 digits that passes the issuer prefix and Luhn checks hid ordinary text: in the 2026-11-16 measurement of the card rule of an earlier report tool on 50,487 text files, 183 of its 240 hidden matches were runs of 17 to 19 digits and 180 of those were cargo build hashes, not cards (figures recorded in TRDD-L1I0FP5T). The shield's card pass (core/cards.ts) therefore asks for a card word before such a run.
 Shape: one run of 17, 18 or 19 digits that starts with an issuer prefix (a Visa of 19 digits, or a Discover, JCB or Diners Club number of 17 to 19) and passes Luhn, with none of the words card, credit, debit, visa, mastercard or amex standing whole within the 32 characters before it on the same line.
 Hidden instead: the same run with one of those words before it on the same line, and a 19-digit Visa written in the 4-4-4-4-3 grouping.
 Card: none
@@ -290,7 +290,7 @@ Test: KNOWN MISS card-bare-run-17-to-19-without-card-word: a bare 17 to 19 digit
 
 ## card-non-standard-grouping
 
-Reason: (a) the old report-sanitizer card rule took one space or dash between any two digits, and in the same measurement 2 of its 190 false matches were a process listing (pid, parent pid, elapsed time) read as one 14-digit number across three columns. The shield's card pass reads only the groupings 4-4-4-4, 4-6-5, 4-6-4 and 4-4-4-4-3, each with one separator kind throughout.
+Reason: (a) the card rule of an earlier report tool took one space or dash between any two digits, and in the same measurement 2 of its 190 false matches were a process listing (pid, parent pid, elapsed time) read as one 14-digit number across three columns. The shield's card pass reads only the groupings 4-4-4-4, 4-6-5, 4-6-4 and 4-4-4-4-3, each with one separator kind throughout.
 Shape: a card number whose digits are split by single spaces or dashes in any other grouping, for example 4-4-5 (a 13-digit Visa) or groups of 3 or 5, or by two kinds of separator, and that passes the issuer prefix and Luhn checks.
 Hidden instead: the same number as one bare run of 13 to 16 digits, or in one of the four groupings.
 Card: none
@@ -306,7 +306,7 @@ Test: KNOWN MISS card-word-too-far-or-not-listed: a 19-digit card number with it
 
 ## card-after-digit-and-separator
 
-Reason: (a) the card pass refuses a start that follows a digit and one space or dash, as the old report-sanitizer lookbehind did, so that the tail of a longer chain of digit groups is not read as a card; the 2 process-listing false matches of the 2026-11-16 measurement (pid, parent pid, elapsed time) were such chains. The cost is that a real card with a number or a date before it, one separator apart, is not hidden.
+Reason: (a) the card pass refuses a start that follows a digit and one space or dash, as the card rule of an earlier report tool did, so that the tail of a longer chain of digit groups is not read as a card; the 2 process-listing false matches of the 2026-11-16 measurement (pid, parent pid, elapsed time) were such chains. The cost is that a real card with a number or a date before it, one separator apart, is not hidden.
 Shape: a digit group, one space or dash, then a card number (a bare run of 13 to 16 digits, or a grouped number), for example a number or a date before the card with one separator between them: 7777 then a space then a 16-digit card.
 Hidden instead: the same card after a comma, a colon, a letter and a space, or at the start of the line.
 Card: none
@@ -322,7 +322,7 @@ Test: KNOWN MISS card-after-dot: a card number right after a dot is not hidden, 
 
 ## card-grouped-followed-by-two-groups
 
-Reason: (a) a grouped card followed by the same separator, a group of 4 or more digits and then one more group is read as a longer grouped number (six groups of 4, or more), not as a card with something after it. The old report-sanitizer rule refused any trailing separator and digit, and the 2 process-listing false matches of the 2026-11-16 measurement were chains of digit groups; the shield's card pass refuses only this longer shape. A card followed by one group of 4 (an expiry written as month and year with no slash), by a group of 1 to 3 digits (a CVV) or by a different separator is hidden and its tail stays visible.
+Reason: (a) a grouped card followed by the same separator, a group of 4 or more digits and then one more group is read as a longer grouped number (six groups of 4, or more), not as a card with something after it. The card rule of an earlier report tool refused any trailing separator and digit, and the 2 process-listing false matches of the 2026-11-16 measurement were chains of digit groups; the shield's card pass refuses only this longer shape. A card followed by one group of 4 (an expiry written as month and year with no slash), by a group of 1 to 3 digits (a CVV) or by a different separator is hidden and its tail stays visible.
 Shape: a card number in one of the four groupings, with its separator, then a group of 4 or more digits, then the same separator and a digit, for example a 4-4-4-4 card followed by two more groups of 4.
 Hidden instead: the same card followed by one group of 4 digits, by a CVV, or by an expiry with a slash.
 Card: none
@@ -346,7 +346,7 @@ Test: KNOWN MISS card-glued-to-more-digits: more digits glued after a card numbe
 
 ## email-git-local-part
 
-Reason: (c) a deliberate scope decided for TRDD-L1I0FP5T (increment 3): the email pass (hooks/secret-shield/email.ts) hides what the report-sanitizer EMAIL rule hides, span for span, except the address of a git clone over SSH. That address names a service account (git), not a person, and report-sanitizer's ssh_cmd_repl keeps it visible for the same reason. No false-positive count was measured for it. This is the default (rule G): a caller can turn it off with the cloneAddresses option set to hidden, which then hides a clone address like any other address; report-sanitizer does, because its own rule hides a clone address and a report must hide nothing less than before.
+Reason: (c) a deliberate scope decided for TRDD-L1I0FP5T (increment 3): the email pass (core/email.ts) hides what the email rule of an earlier report tool hides, span for span, except the address of a git clone over SSH. That address names a service account (git), not a person, and the ssh command rule of the report tool keeps it visible for the same reason. No false-positive count was measured for it. This is the default (rule G): a caller can turn it off with the cloneAddresses option set to hidden, which then hides a clone address like any other address; the report tool does, because its email rule hides a clone address and a report must hide nothing less than before.
 Shape: a local part equal to git in any letter case, at a host, when the character right after the matched domain is a colon followed by a letter, a digit, a slash, a tilde, an underscore or a hyphen (the scp-like clone form: git, at sign, host, colon, owner, slash, repository), or when the local part comes directly after ssh:// or git+ssh:// (the URL form; the scheme in any letter case).
 Hidden instead: a git local part anywhere else (alone, before a comma or a dot, before a colon followed by a space, a dot or nothing), a local part that only contains git (a letter before it, or git then a dot and more characters), and any other local part after ssh://.
 Card: none
@@ -354,7 +354,7 @@ Test: KNOWN MISS email-git-local-part: a git clone address, in the scp-like form
 
 ## email-non-ascii
 
-Reason: (c) a deliberate scope: the email pass reads the same ASCII character classes as the report-sanitizer EMAIL rule, so that the two rules give the same spans. No false-positive count was measured for a wider class.
+Reason: (c) a deliberate scope: the email pass reads the same ASCII character classes as the email rule of an earlier report tool, so that the two rules give the same spans. No false-positive count was measured for a wider class.
 Shape: an address with a non-ASCII letter in the character right before the at sign (the local part is then empty), or inside the domain (the labels stop there). A non-ASCII letter earlier in the local part leaves the letter visible and hides only the ASCII characters after it.
 Hidden instead: the same address written with ASCII letters only.
 Card: none
@@ -362,7 +362,7 @@ Test: KNOWN MISS email-non-ascii: an address with a non-ASCII letter right befor
 
 ## email-quoted-local-part
 
-Reason: (c) a deliberate scope: the local-part class has no quote, as in the report-sanitizer EMAIL rule, so a quoted local part (allowed by the mail standard, rare in practice) is not read. No false-positive count was measured for a rule that reads quotes.
+Reason: (c) a deliberate scope: the local-part class has no quote, as in the email rule of an earlier report tool, so a quoted local part (allowed by the mail standard, rare in practice) is not read. No false-positive count was measured for a rule that reads quotes.
 Shape: a local part in double quotes, with or without spaces inside, followed by the at sign and a domain: the quote right before the at sign ends the local part before it starts.
 Hidden instead: the same words without the quotes (with spaces inside, the part after the last space is hidden).
 Card: none
@@ -370,7 +370,7 @@ Test: KNOWN MISS email-quoted-local-part: an address whose local part is in doub
 
 ## email-ip-literal-domain
 
-Reason: (c) a deliberate scope: a domain must end in a label that starts with two letters, as in the report-sanitizer EMAIL rule, so a domain that is an IP address is not read, in brackets or not. No false-positive count was measured for a rule that reads them.
+Reason: (c) a deliberate scope: a domain must end in a label that starts with two letters, as in the email rule of an earlier report tool, so a domain that is an IP address is not read, in brackets or not. No false-positive count was measured for a rule that reads them.
 Shape: a local part, the at sign, then an IPv4 address with or without square brackets around it.
 Hidden instead: the same local part with a host name that has a label of two or more letters at the end.
 Card: none
@@ -378,7 +378,7 @@ Test: KNOWN MISS email-ip-literal-domain: an address whose domain is an IP addre
 
 ## email-single-label-domain
 
-Reason: (c) a deliberate scope: the domain needs at least two labels, as in the report-sanitizer EMAIL rule (a single label such as a machine name is not a public address). No false-positive count was measured for a rule that reads them.
+Reason: (c) a deliberate scope: the domain needs at least two labels, as in the email rule of an earlier report tool (a single label such as a machine name is not a public address). No false-positive count was measured for a rule that reads them.
 Shape: a local part, the at sign, then one label with no dot, for example the name of a local machine.
 Hidden instead: the same local part with a domain of two or more labels.
 Card: none
@@ -386,7 +386,7 @@ Test: KNOWN MISS email-single-label-domain: an address whose domain has one labe
 
 ## email-tld-without-two-leading-letters
 
-Reason: (c) a deliberate scope: the address ends after the leading letters of the last label that starts with two or more ASCII letters, as in the report-sanitizer EMAIL rule. A domain whose labels after the first all start with a digit or with a single letter has no such label. No false-positive count was measured for a wider rule.
+Reason: (c) a deliberate scope: the address ends after the leading letters of the last label that starts with two or more ASCII letters, as in the email rule of an earlier report tool. A domain whose labels after the first all start with a digit or with a single letter has no such label. No false-positive count was measured for a wider rule.
 Shape: a local part, the at sign, a host, then a last label that starts with a digit (all digits, or digits then letters) or with one letter followed by a digit or a hyphen, or is one letter.
 Hidden instead: the same domain with a last label that starts with two or more letters.
 Card: none
@@ -394,7 +394,7 @@ Test: KNOWN MISS email-tld-without-two-leading-letters: an address whose last la
 
 ## email-domain-tail-after-letter-run
 
-Reason: (c) a deliberate scope: the address ends after the leading letters of its last label, as in the report-sanitizer EMAIL rule, so what follows those letters inside the label stays visible. No false-positive count was measured for a rule that reads the whole label.
+Reason: (c) a deliberate scope: the address ends after the leading letters of its last label, as in the email rule of an earlier report tool, so what follows those letters inside the label stays visible. No false-positive count was measured for a rule that reads the whole label.
 Shape: an address whose last label is two or more letters followed by a digit or a hyphen (letters then digits, or an internationalized domain in its xn-- form): the letters are hidden, the rest of the label stays visible.
 Hidden instead: the same address with a last label of letters only (hidden whole).
 Card: none
@@ -524,7 +524,7 @@ Test: KNOWN MISS inline-code-shape: a mid-line secret shaped like a label, an op
 ## glued-key
 
 Reason: (d) an open defect, to be fixed (TRDD-TAZDN7T1).
-Shape: An sk- key and an hf_ key written directly after x_, as in see x_<key> here. More generally a provider key glued to a letter, digit or underscore, except a run of 3 or more x or X. Also a Bearer value or an ssh public key that follows a run of stars, dots or bullets with nothing between them (reported by the janitor on 0.5.0-rc3, not pinned).
+Shape: An sk- key and an hf_ key written directly after x_, as in see x_<key> here. More generally a provider key glued to a letter, digit or underscore, except a run of 3 or more x or X. Also a Bearer value or an ssh public key that follows a run of stars, dots or bullets with nothing between them (reported by a consumer on 0.5.0-rc3, not pinned).
 Hidden instead: The same key standing alone, as in see <key> here, hidden by redact, redactJsonLine, redactAll and redactAnsi; and, from v0.5.0, a provider key that touches a run of 3 or more x or X on either side (core/tests/glued-keys.test.ts).
 Card: TRDD-TAZDN7T1
 Test: KNOWN DEFECT TRDD-TAZDN7T1 glued-key: an sk- key and an hf_ key glued after x_ stay visible through redact, redactJsonLine, redactAll and redactAnsi, the same key standing alone is hidden by each of them

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../test-support/testing.ts'
 
 import { countOf, redact } from '../patterns'
 
@@ -108,7 +108,7 @@ describe('a value masked by more than half is left; anything less, or a complete
   })
 
   test("a visible piece that could be a whole password or key stays hidden, whatever run stands beside it", () => {
-    // The janitor found these in 0.5.0-rc2: a complete AWS secret or password beside a longer mask run was left visible.
+    // A consumer found these in 0.5.0-rc2: a complete AWS secret or password beside a longer mask run was left visible.
     const aws = run("Qz7L/2Kd", 5)
     const secrets: Array<[string, string]> = [["aws key", aws], ["password with digits", j("hunter2", "secret9")], ["password of letters", j("Hunter", "Secret")], ["cut provider key", j("gh", "p_", "aBcDeFgH")]]
     for (const [label, secret] of secrets) {

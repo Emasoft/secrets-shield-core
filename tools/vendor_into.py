@@ -3,13 +3,13 @@
 # requires-python = ">=3.12"
 # dependencies = []
 # ///
-"""Vendor a tag or commit of secrets-shield-core into a consumer plugin as a hash-pinned folder.
+"""Vendor a tag or commit of secrets-shield-core into another repository as a hash-pinned folder.
 
   vendor_into.py --into <consumer-root> --dir <subpath> --ref <tag|sha>
 
-Copies every tracked file of the ref (except tools/) to <consumer-root>/<subpath>, deletes the files a previous
+Copies every tracked file of the ref (except tools/, reports/ and CLAUDE.md) to <consumer-root>/<subpath>, deletes the files a previous
 UPSTREAM.json listed that the ref no longer has, and writes the new UPSTREAM.json pin. Consumers ship only a read-only
-check of that pin; this writer stays here (CPV rule RC-164 forbids a plugin script that writes fetched code into its own tree).
+check of that pin; this writer stays here, so that no consumer carries a script that writes fetched code into its own tree.
 """
 
 import argparse
@@ -30,7 +30,8 @@ CORE_ROOT = Path(__file__).resolve().parent.parent
 SOURCE = "Emasoft/secrets-shield-core"
 PIN_FILE = "UPSTREAM.json"
 # WHY tools is never vendored: this writer lives in tools/, and a consumer must not receive a script that writes into its own tree.
-EXCLUDED_FIRST_SEGMENT = "tools"
+# WHY CLAUDE.md and reports are not vendored either: they hold the working rules and the state of this project. Inside a consumer a CLAUDE.md would be read as instructions for that project.
+EXCLUDED_FIRST_SEGMENTS = frozenset({"tools", "reports", "CLAUDE.md"})
 REGULAR_FILE_MODE = "100644"
 
 
@@ -83,7 +84,7 @@ def list_kept_paths(git: str, sha: str, only: list[str] | None = None) -> list[s
         # WHY split on the tab: ls-tree -z prints "<mode> <type> <sha>\t<path>" and the path may hold spaces.
         meta, path = entry.split("\t", 1)
         mode, kind, _ = meta.split(" ")
-        if path.split("/", 1)[0] == EXCLUDED_FIRST_SEGMENT:
+        if path.split("/", 1)[0] in EXCLUDED_FIRST_SEGMENTS:
             continue
         # WHY the filter comes before the mode check: a file the caller did not select is never copied, so its mode is not this run business.
         # WHY a folder entry matches by whole path segment: `core/rules` selects core/rules/ai.ts but never core/rules-old/x.ts.
@@ -171,10 +172,10 @@ def vendor(into_arg: str, dir_arg: str, ref: str, only: list[str] | None = None)
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--into", required=True, help="consumer plugin root (an existing git work tree)")
+    parser.add_argument("--into", required=True, help="root of the consumer (an existing git work tree)")
     parser.add_argument("--dir", required=True, help="folder inside --into that receives the vendored files")
     parser.add_argument("--ref", required=True, help="secrets-shield-core tag or commit to vendor")
-    parser.add_argument("--only", action="append", help="vendor only this file or folder (repeatable); without it every tracked file except tools/ is vendored")
+    parser.add_argument("--only", action="append", help="vendor only this file or folder (repeatable); without it every tracked file except tools/, reports/ and CLAUDE.md is vendored")
     args = parser.parse_args(argv)
     # WHY a one-line error for a failed or timed-out git call: an unknown ref is a user mistake, not a crash, and a traceback hides the git message.
     # Every such failure happens before the first write (rev-parse, ls-tree, show of every blob), so exiting here leaves the consumer untouched.

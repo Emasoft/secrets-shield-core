@@ -1,4 +1,4 @@
-import { describe, expect, test } from "claude-code/testing"
+import { describe, expect, test } from "../../test-support/testing.ts"
 
 import { isGitHash } from "../git-hash"
 import { mark, redact } from "../patterns"

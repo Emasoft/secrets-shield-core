@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../test-support/testing.ts'
 
 // WHY this file exists (secrets-shield-core release 0.2.1): the bridge was bun-only (Bun.stdin, Bun.write). It now reads process.stdin and writes process.stdout, and `bun build --target=node` makes a file plain node runs. The tests run the source under bun and the built file under node on the same input and compare the bytes, so a Bun-only API coming back, or a change in the protocol, turns them red.
 const BRIDGE = join(import.meta.dir, '..', 'redact_bridge.ts')

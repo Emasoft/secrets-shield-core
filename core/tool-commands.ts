@@ -2,7 +2,7 @@
 // and the glued -p of the mysql family. WHY a reader of its own: such a value has no secret name beside it, so only the place it stands in tells what it is.
 // Every position of a tool name is listed once and a command walk never reads a word twice, so the cost is linear.
 
-import { isQuote, joinedValueAt, readWord, skipBlanks, startsWord, type Span, type Word } from "./shell-words"
+import { isQuote, joinedValueAt, readWord, skipBlanks, startsWord, type Span, type Word } from "./shell-words.ts"
 
 // WHY the character before the name is checked by startsWord and not by a lookbehind here: a lookbehind is tried at every position of the text and made this scan the main cost of the pass.
 // The name can close a quoted path: `"/usr/bin/curl" -u a:<v>`.

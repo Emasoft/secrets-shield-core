@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../test-support/testing.ts'
 
 import { redact } from '../patterns'
 
@@ -13,7 +13,7 @@ const visible = (text: string) => expect(redact(text)).toEqual({ text, hits: {} 
 const hiddenAs = (text: string, expected: string) => expect(redact(text)).toEqual({ text: expected, hits: { assignment: 1 } })
 
 // WHY these are pinned (secrets-shield-core#14 and #15): the exemptions of v0.3.0 let a real password shaped like a constant or a template stay visible.
-// #14 is now narrowly exempt (isConstantReference in core/patterns.ts): a bare CONSTANT_NAME under the credentials.json key with a trailing comma stays visible; every other #14 case stays hidden. #15 stays hidden: the owner ruled that the library hides everything the janitor's copy hides.
+// #14 is now narrowly exempt (isConstantReference in core/patterns.ts): a bare CONSTANT_NAME under the credentials.json key with a trailing comma stays visible; every other #14 case stays hidden. #15 stays hidden: the owner ruled that the library hides everything that the copy of the first consumer hides.
 describe('known false positives that stay', () => {
   test('#14 left: a bare CONSTANT_NAME under the credentials.json key with a trailing comma stays visible', () => {
     visible(j('    "', creds, '.json": EMPTY_JSON_OBJECT,'))

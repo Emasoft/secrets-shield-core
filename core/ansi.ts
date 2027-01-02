@@ -4,7 +4,7 @@
 // WHY a function of its own and not a change to redact(): redact() writes a marker whose length is not the length of the
 // secret, which breaks a drawn layout, and consumers already depend on its output.
 
-import { MARK_BODY, redact, type Hits } from './patterns'
+import { MARK_BODY, redact, type Hits } from './patterns.ts'
 
 // One escape sequence or control character. In order: CSI (colours, cursor moves, erase); the string sequences that end
 // in BEL or ST (OSC: links, titles, clipboard; DCS, SOS, PM, APC); every other escape; a lone control character. Tab,

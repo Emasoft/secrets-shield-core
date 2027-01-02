@@ -1,4 +1,4 @@
-import { describe, expect, test } from "claude-code/testing"
+import { describe, expect, test } from "../../test-support/testing.ts"
 
 import { redact, redactDeep, redactJsonLine } from "../patterns"
 import { makeCase, makeNested, sequence, TEMPLATES, type Case } from "./shell-quoting"

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "claude-code/testing"
+import { describe, expect, test } from "../../test-support/testing.ts"
 
 import { mark, redact, redactBlocks, redactDeep, redactJsonLine, redactText } from "../patterns"
 import { measureLinear } from "./load/timing"
@@ -304,7 +304,7 @@ describe("a password given to a command-line tool is hidden", () => {
       const line = JSON.stringify({ c: text })
       for (const out of [redact(text).text, redactText(line).text, redactJsonLine(line).text]) expect([text, out.includes(one), out.includes(two)]).toEqual([text, false, false])
     }
-    // Found by the janitor in rc3, rc5 and rc6: the quote that ends a pair can open the next key.
+    // Found by a consumer in rc3, rc5 and rc6: the quote that ends a pair can open the next key.
     const pair = (name: string, value: string): string => `"${name}": "${value}"`
     for (const first of [`sshpass -p ${one}`, one, "plain words"]) for (const code of ["", "\x1b[31m", "\x1b[0m", "\x1b[K", "\x1b(B", "\\u001b[31m"]) {
       const text = pair("api_key", first + code).slice(0, -1) + pair("password", two)

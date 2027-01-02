@@ -1,5 +1,5 @@
 // Two secrets with nothing but a terminal code between them, each cut by a code itself, in a JSON line read by redactText. 0.5.0-rc6 to rc8 showed nearly all of the second one, which v0.4.0 hid: the reading without codes took its first letter for the end of the first secret.
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../test-support/testing.ts'
 
 import { redact, redactText } from '../patterns'
 

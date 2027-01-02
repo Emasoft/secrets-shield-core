@@ -1,4 +1,4 @@
-// WHY this file exists: the core tests import their test API from 'claude-code/testing', a module only the claude binary provides. describe, expect and mock are bun:test's own. test also takes an options object {timeoutMs} (the host's form); bun:test takes {timeout} as a third argument, so this wrapper maps one to the other. Without it the {timeoutMs} option is a type error and bun ignores it at run time, leaving the default 5 s limit on the timing tests.
+// The test functions of this repository: describe, expect and mock are bun:test's own. test also takes an options object {timeoutMs} in front of the body; bun:test takes {timeout} behind it, so this wrapper maps one to the other. Without it bun ignores the option at run time, which leaves the default limit of 5 s on the timing tests.
 import { describe, expect, mock, test as bunTest } from 'bun:test'
 
 type Body = Parameters<typeof bunTest>[1]

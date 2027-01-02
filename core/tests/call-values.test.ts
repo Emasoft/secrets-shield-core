@@ -1,6 +1,6 @@
-// Secret values passed as the second argument of a call whose first argument is a secret name (janitor#443), and the count of what an
-// unterminated private key hides (janitor#453). Every fake is built at run time and no call with a literal value stands in this file.
-import { describe, expect, test } from 'claude-code/testing'
+// Secret values passed as the second argument of a call whose first argument is a secret name (an issue of a consumer), and the count of what an
+// unterminated private key hides (another issue of that consumer). Every fake is built at run time and no call with a literal value stands in this file.
+import { describe, expect, test } from '../../test-support/testing.ts'
 
 import { mark, openKeyChars, redact, redactJsonLine } from '../patterns'
 import { measureLinear } from './load/timing'
@@ -40,7 +40,7 @@ describe('call form: a secret name, then the value', () => {
     for (const input of inputs) expect(redact(input)).toEqual({ text: input, hits: {} })
   })
 
-  // The janitor's and the report-sanitizer's reports quote the rules of this library, 12 such calls on one line.
+  // The reports of a consumer and of an earlier report tool quote the rules of this library, 12 such calls on one line.
   test('a beginning that the token rules know, alone or as alternatives, stays; with more behind it the value is hidden', () => {
     const hex = '0a1b2c3d'.repeat(8)
     const mixed = 'aB3dE5fG7hJ9'.repeat(10)

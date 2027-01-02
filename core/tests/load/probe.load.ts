@@ -1,7 +1,7 @@
 // expected-rows: 13
-// WHY named .load.ts: `claude plugin test` collects only *.test.ts and *.test.tsx, so the release gate never runs this probe; the load harness of TRDD-OD5Z90YL
+// WHY named .load.ts: an embedded bun runner collects only *.test.ts and *.test.tsx, so a release gate that uses that runner never runs this probe; the load harness of TRDD-OD5Z90YL
 // copies it to probe.test.ts inside its temp assembly. The header above counts the test() rows the cases array generates (13), the harness checks it.
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../../test-support/testing.ts'
 
 import { applyRule, JSON_ESCAPED, redact } from '../../patterns'
 import { jwt } from '../../rules/key-material'
@@ -90,7 +90,7 @@ describe('estimator probe', () => {
       )
       // WHY a REDOS-ROW line per row (TRDD-OD5Z90YL, design/specs/redos-load-harness-d8.md): the runner prints only (pass) or (fail) per test, and the harness must tell a linear row that ran out of rounds
       // or came out superlinear, and a mutant that ran out of rounds (undecided, not a detection), apart. Console output of passing and failing tests reaches the runner's output (measured), before the
-      // file header; the plugin test sandbox offers no file access, so console output is the only channel. Printed before the assert so a failing row still reports its verdict.
+      // file header; the runner (the embedded one named at the top of this file) has a sandbox with no file access, so console output is the only channel. Printed before the assert so a failing row still reports its verdict.
       console.log(`REDOS-ROW ${c.id.split(' ')[0]} ${c.expectLinear ? 'linear' : 'mutant'} ${fx.verdict}`)
       if (c.expectLinear) expect(fx.verdict).toBe('linear')
       // WHY superlinear only: timing.ts says escaped is too fast to time and proves nothing, so it must never pass a mutant row (TRDD-OD5Z90YL, design/specs/redos-load-harness-d8.md).
