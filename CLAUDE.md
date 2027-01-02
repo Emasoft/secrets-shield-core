@@ -97,7 +97,7 @@ Issues that stay as they are:
   2. The page of v0.5.0-rc11: compare its list of forms where a JSON line no longer parses with what v0.4.0 does.
   3. The comment on #37: it says which tests ran. At that time `tools/tests` was left out.
 - #33: a private-key BEGIN line in prose hides the rest of the text. Recommended: change nothing.
-- #38: the rest of an unquoted password behind `&`, `|`, `#`, `<` or a bracket stays readable. Counted on about 10 GB. Recommended: change nothing.
+- #38: the rest of an unquoted password behind `&`, `|`, `#`, `<` or a bracket stays readable. Counted on about 10 GB with `tools/checks/0.6.0/count-38.ts`. Recommended: change nothing.
 - When `main` moves to a released version.
 
 ## What came from the local folder
