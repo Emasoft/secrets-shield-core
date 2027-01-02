@@ -1,0 +1,72 @@
+control-visible | NEW: SHOWS(r,rT,rJL,rD,rB,rA) | BEFORE: SHOWS(r,rT,rJL,rD,rB,rA) | V050: SHOWS(r,rT,rJL,rD,rB,rA) | V040: SHOWS(r,rT,rJL,rD,rB,rA)
+control-hidden | NEW: hides(r,rT,rJL,rD,rB,rA) | BEFORE: hides(r,rT,rJL,rD,rB,rA) | V050: hides(r,rT,rJL,rD,rB,rA) | V040: hides(r,rT,rJL,rD,rB,rA)
+control-broken-detector | NEW: BROKEN-detected | BEFORE: BROKEN-detected | V050: BROKEN-detected | V040: BROKEN-detected
+R1-1.1 written-nl | NEW: rD-log=hides rJL=hides(rJL) | BEFORE: rD-log=hides rJL=hides(rJL) | V050: rD-log=hides rJL=hides(rJL) | V040: rD-log=hides rJL=hides(rJL)
+R1-1.1 written-tab | NEW: rD-log=SHOWS rJL=SHOWS(rJL) | BEFORE: rD-log=SHOWS rJL=SHOWS(rJL) | V050: rD-log=SHOWS rJL=SHOWS(rJL) | V040: rD-log=SHOWS rJL=SHOWS(rJL)
+R1-1.1 written-quotes | NEW: rD-log=hides rJL=hides(rJL) | BEFORE: rD-log=hides rJL=hides(rJL) | V050: rD-log=hides rJL=hides(rJL) | V040: rD-log=hides rJL=hides(rJL)
+R1-1.1 nested | NEW: rD-log=hides rJL=hides(rJL) | BEFORE: rD-log=hides rJL=hides(rJL) | V050: rD-log=hides rJL=hides(rJL) | V040: rD-log=hides rJL=hides(rJL)
+R1-1.1 array | NEW: rD-log=hides rJL=hides(rJL) | BEFORE: rD-log=hides rJL=hides(rJL) | V050: rD-log=hides rJL=hides(rJL) | V040: rD-log=hides rJL=hides(rJL)
+R1-1.2 quote-behind | NEW: rD-log=hides rD-data=hides rJL=hides(rJL) | BEFORE: rD-log=hides rD-data=hides rJL=hides(rJL) | V050: rD-log=hides rD-data=hides rJL=hides(rJL) | V040: rD-log=hides rD-data=hides rJL=hides(rJL)
+R1-1.2 plain | NEW: rD-log=hides rD-data=hides rJL=hides(rJL) | BEFORE: rD-log=hides rD-data=hides rJL=hides(rJL) | V050: rD-log=hides rD-data=hides rJL=hides(rJL) | V040: rD-log=hides rD-data=hides rJL=hides(rJL)
+R1-1.3 | NEW: rD-w=hides rD-v-in-member=hides rJL-w=hides | BEFORE: rD-w=hides rD-v-in-member=hides rJL-w=hides | V050: rD-w=hides rD-v-in-member=SHOWS rJL-w=hides | V040: rD-w=hides rD-v-in-member=SHOWS rJL-w=hides
+R1-1.4a | NEW: hides(r) | BEFORE: hides(r) | V050: hides(r) | V040: hides(r)
+R1-1.4b | NEW: hides(r) | BEFORE: hides(r) | V050: hides(r) | V040: hides(r)
+R1-1.4c | NEW: hides(r) | BEFORE: hides(r) | V050: hides(r) | V040: hides(r)
+R1-1.4d [v/w] | NEW: hides/SHOWS(r) | BEFORE: hides/SHOWS(r) | V050: hides/SHOWS(r) | V040: hides/SHOWS(r)
+R1-1.4e blank-in-front | NEW: SHOWS(r) | BEFORE: SHOWS(r) | V050: SHOWS(r) | V040: SHOWS(r)
+R1-1.5 | NEW: SHOWS(rT) | BEFORE: SHOWS(rT) | V050: hides(rT) | V040: SHOWS(rT)
+R1-2.1 | NEW: rD=SHOWS rJL=hides(rJL) | BEFORE: rD=SHOWS rJL=hides(rJL) | V050: rD=SHOWS rJL=hides(rJL) | V040: rD=SHOWS rJL=hides(rJL)
+R1-2.2 name-value | NEW: rD=SHOWS rJL=hides(rJL) | BEFORE: rD=SHOWS rJL=hides(rJL) | V050: rD=SHOWS rJL=hides(rJL) | V040: rD=SHOWS rJL=hides(rJL)
+R1-2.2 array | NEW: rD=SHOWS rJL=hides(rJL) | BEFORE: rD=SHOWS rJL=hides(rJL) | V050: rD=SHOWS rJL=hides(rJL) | V040: rD=SHOWS rJL=hides(rJL)
+R1-3.1 url-key | NEW: hits=none same-object=true second-run-hits=none | BEFORE: hits=none same-object=true second-run-hits=none | V050: hits=none same-object=true second-run-hits=none | V040: hits=none same-object=true second-run-hits=none
+R1-3.1 export-key | NEW: hits=none same-object=true second-run-hits=none | BEFORE: hits=none same-object=true second-run-hits=none | V050: hits=none same-object=true second-run-hits=none | V040: hits=none same-object=true second-run-hits=none
+R1-3.1 mysql-key | NEW: hits=none same-object=true second-run-hits=none | BEFORE: hits=none same-object=true second-run-hits=none | V050: hits=none same-object=true second-run-hits=none | V040: hits=none same-object=true second-run-hits=none
+R1-4.1 words-under-names | NEW: hidden of 9 per name [token pass password_s credential token.ts]: rD=9,9,9,9,0 rJL=9,9,9,9,9 | BEFORE: hidden of 9 per name [token pass password_s credential token.ts]: rD=9,9,9,9,0 rJL=9,9,9,9,9 | V050: hidden of 9 per name [token pass password_s credential token.ts]: rD=0,0,0,0,0 rJL=9,9,9,9,9 | V040: hidden of 9 per name [token pass password_s credential token.ts]: rD=0,0,0,0,0 rJL=9,9,9,9,9
+R1-4.1 corpus-shapes | NEW: 6-letter-word/credential=HIDDEN cjk-sentence/token-key=kept sha256/file-name=kept version/registry-auth=HIDDEN | BEFORE: 6-letter-word/credential=HIDDEN cjk-sentence/token-key=kept sha256/file-name=kept version/registry-auth=HIDDEN | V050: 6-letter-word/credential=kept cjk-sentence/token-key=kept sha256/file-name=kept version/registry-auth=kept | V040: 6-letter-word/credential=kept cjk-sentence/token-key=kept sha256/file-name=kept version/registry-auth=kept
+R1-4.2 | NEW: kept kept kept | BEFORE: kept kept kept | V050: kept kept kept | V040: kept kept kept
+R1-4.3 | NEW: kept kept kept | BEFORE: kept kept kept | V050: kept kept kept | V040: kept kept kept
+R1-4.4 | NEW: HIDDEN HIDDEN HIDDEN HIDDEN HIDDEN HIDDEN | BEFORE: HIDDEN HIDDEN HIDDEN HIDDEN HIDDEN HIDDEN | V050: kept kept kept kept kept kept | V040: kept kept kept kept kept kept
+R1-6.1 bracket | NEW: run1 v=hides w=hides second-run=ALL-STARS | BEFORE: run1 v=hides w=hides second-run=ALL-STARS | V050: run1 v=SHOWS w=hides second-run=same | V040: run1 v=SHOWS w=hides second-run=same
+R1-6.1 blank | NEW: run1 v=hides w=hides second-run=same | BEFORE: run1 v=hides w=hides second-run=same | V050: run1 v=hides w=hides second-run=same | V040: run1 v=hides w=hides second-run=ALL-STARS
+control-tokens-whole | NEW: hides/hides/hides/hides(r,rT,rJL,rD,rB,rA) | BEFORE: hides/hides/hides/hides(r,rT,rJL,rD,rB,rA) | V050: hides/hides/hides/hides(r,rT,rJL,rD,rB,rA) | V040: hides/hides/hides/hides(r,rT,rJL,rD,rB,rA)
+R2-1 gh | NEW: hides(r,rT,rJL,rD,rB) | BEFORE: hides(r,rT,rJL,rD,rB) | V050: hides(r,rT,rJL,rD,rB) | V040: SHOWS(r,rT,rJL,rD,rB)
+R2-1 npm | NEW: hides(r,rT,rJL,rD,rB) | BEFORE: hides(r,rT,rJL,rD,rB) | V050: hides(r,rT,rJL,rD,rB) | V040: SHOWS(r,rT,rJL,rD,rB)
+R2-1 hf | NEW: hides(r,rT,rJL,rD,rB) | BEFORE: hides(r,rT,rJL,rD,rB) | V050: hides(r,rT,rJL,rD,rB) | V040: SHOWS(r,rT,rJL,rD,rB)
+R2-1 akia | NEW: hides(r,rT,rJL,rD,rB) | BEFORE: hides(r,rT,rJL,rD,rB) | V050: hides(r,rT,rJL,rD,rB) | V040: SHOWS(r,rT,rJL,rD,rB)
+R2-1 written-in-json | NEW: hides(r,rT,rJL,rD,rB) hides+BROKEN(rA) | BEFORE: hides(r,rT,rJL,rD,rB) hides+BROKEN(rA) | V050: hides(r,rT,rJL,rD,rB) hides+BROKEN(rA) | V040: SHOWS(r,rT,rJL,rD,rB,rA)
+R2-2 token | NEW: hides(r,rT,rJL,rD,rB,rA) | BEFORE: hides(r,rT,rJL,rD,rB,rA) | V050: hides(r,rT,rJL,rD,rB,rA) | V040: SHOWS(r,rT,rJL,rD,rB,rA)
+R2-2 assignment | NEW: hides(r,rT,rJL,rD,rB,rA) | BEFORE: hides(r,rT,rJL,rD,rB,rA) | V050: hides(r,rT,rJL,rD,rB,rA) | V040: SHOWS(r,rT,rJL,rD,rB,rA)
+R2-2 json-line | NEW: hides(r,rT,rD,rB) SHOWS(rJL) hides+BROKEN(rA) | BEFORE: hides(r,rT,rD,rB) SHOWS(rJL) hides+BROKEN(rA) | V050: hides+BROKEN(r,rT,rD,rB,rA) SHOWS(rJL) | V040: SHOWS(r,rT,rJL,rD,rB,rA)
+R2-3 object | NEW: hex=hides(rT,rJL,rD) SHOWS(r) | BEFORE: hex=hides(rT,rJL,rD) SHOWS(r) | V050: hex=hides(rT,rJL,rD) SHOWS(r) | V040: hex=SHOWS(rT,r,rD) hides(rJL)
+R2-3 list | NEW: hex=SHOWS(rT,r,rD) hides(rJL) | BEFORE: hex=SHOWS(rT,r,rD) hides(rJL) | V050: hex=SHOWS(rT,r,rD) hides(rJL) | V040: hex=SHOWS(rT,r,rD) hides(rJL)
+R2-3 in-string | NEW: hex=hides(rT,rJL,rD) SHOWS(r) | BEFORE: hex=hides(rT,rJL,rD) SHOWS(r) | V050: hex=hides(rT,rJL,rD) SHOWS(r) | V040: hex=SHOWS(rT,r,rD) hides(rJL)
+R2-3 redactText-shape | NEW: hex=hides(rT,rJL,rD) SHOWS(r) | BEFORE: hex=hides(rT,rJL,rD) SHOWS(r) | V050: hex=hides(rT,rJL,rD) SHOWS(r) | V040: hex=SHOWS(rT,r,rD) hides(rJL)
+R2-4 same-line N17 | NEW: r=0/2 rT=0/2 rJL=1/2 rD=0/2 rB=0/2 | BEFORE: r=0/2 rT=0/2 rJL=1/2 rD=0/2 rB=0/2 | V050: r=0/2+BROKEN rT=0/2+BROKEN rJL=throws rD=0/2+BROKEN rB=0/2+BROKEN | V040: r=0/2+BROKEN rT=0/2+BROKEN rJL=throws rD=0/2+BROKEN rB=0/2+BROKEN
+R2-4 other-line N17 | NEW: r=0/2 rT=0/2 rJL=0/2 rD=0/2 rB=0/2 | BEFORE: r=0/2 rT=0/2 rJL=0/2 rD=0/2 rB=0/2 | V050: r=0/2+BROKEN rT=0/2+BROKEN rJL=0/2+BROKEN rD=0/2+BROKEN rB=0/2+BROKEN | V040: r=0/2+BROKEN rT=0/2+BROKEN rJL=0/2+BROKEN rD=0/2+BROKEN rB=0/2+BROKEN
+R2-4 same-line N11 | NEW: r=1/2 rT=1/2 rJL=1/2 rD=1/2 rB=1/2 | BEFORE: r=1/2 rT=1/2 rJL=1/2 rD=1/2 rB=1/2 | V050: r=1/2+BROKEN rT=1/2+BROKEN rJL=throws rD=1/2+BROKEN rB=1/2+BROKEN | V040: r=1/2+BROKEN rT=1/2+BROKEN rJL=throws rD=1/2+BROKEN rB=1/2+BROKEN
+R2-5A pw | NEW: r=0/1 rT=0/1 rJL=0/1 rD=0/1 rB=0/1 rA=0/1+BROKEN | BEFORE: r=0/1 rT=0/1 rJL=0/1 rD=0/1 rB=0/1 rA=0/1+BROKEN | V050: r=0/1 rT=0/1 rJL=0/1 rD=0/1 rB=0/1 rA=0/1+BROKEN | V040: r=0/1+BROKEN rT=0/1+BROKEN rJL=throws rD=0/1+BROKEN rB=0/1+BROKEN rA=0/1+BROKEN
+R2-5A tk | NEW: r=0/1 rT=0/1 rJL=0/1 rD=0/1 rB=0/1 rA=0/1+BROKEN | BEFORE: r=0/1 rT=0/1 rJL=0/1 rD=0/1 rB=0/1 rA=0/1+BROKEN | V050: r=0/1 rT=0/1 rJL=0/1 rD=0/1 rB=0/1 rA=0/1+BROKEN | V040: r=0/1+BROKEN rT=0/1+BROKEN rJL=throws rD=0/1+BROKEN rB=0/1+BROKEN rA=0/1+BROKEN
+R2-5A key | NEW: r=0/1 rT=0/1 rJL=0/1 rD=0/1 rB=0/1 rA=0/1+BROKEN | BEFORE: r=0/1 rT=0/1 rJL=0/1 rD=0/1 rB=0/1 rA=0/1+BROKEN | V050: r=0/1 rT=0/1 rJL=0/1 rD=0/1 rB=0/1 rA=0/1+BROKEN | V040: r=0/1+BROKEN rT=0/1+BROKEN rJL=throws rD=0/1+BROKEN rB=0/1+BROKEN rA=0/1+BROKEN
+R2-5A x-pw | NEW: r=0/1 rT=0/1 rJL=0/1 rD=0/1 rB=0/1 rA=0/1+BROKEN | BEFORE: r=0/1 rT=0/1 rJL=0/1 rD=0/1 rB=0/1 rA=0/1+BROKEN | V050: r=0/1 rT=0/1 rJL=0/1 rD=0/1 rB=0/1 rA=0/1+BROKEN | V040: r=0/1+BROKEN rT=0/1+BROKEN rJL=throws rD=0/1+BROKEN rB=0/1+BROKEN rA=0/1+BROKEN
+R2-5A curl-b | NEW: r=0/1 rT=0/1 rJL=0/1 rD=0/1 rB=0/1 rA=0/1+BROKEN | BEFORE: r=0/1 rT=0/1 rJL=0/1 rD=0/1 rB=0/1 rA=0/1+BROKEN | V050: r=0/1 rT=0/1 rJL=0/1 rD=0/1 rB=0/1 rA=0/1+BROKEN | V040: r=0/1+BROKEN rT=0/1+BROKEN rJL=throws rD=0/1+BROKEN rB=0/1+BROKEN rA=0/1+BROKEN
+R2-5A in-string | NEW: rD=0/1 rJL=0/1 | BEFORE: rD=0/1 rJL=0/1 | V050: rD=0/1 rJL=0/1 | V040: rD=0/1 rJL=0/1
+R2-5B cookie-number | NEW: r=0/1 rT=0/1 rJL=0/1 rD=0/1 rB=0/1 | BEFORE: r=0/1 rT=0/1 rJL=0/1 rD=0/1 rB=0/1 | V050: r=0/1+BROKEN rT=0/1+BROKEN rJL=throws rD=0/1+BROKEN rB=0/1+BROKEN | V040: r=0/1+BROKEN rT=0/1+BROKEN rJL=throws rD=0/1+BROKEN rB=0/1+BROKEN
+R2-5B password-number | NEW: r=0/1 rT=0/1 rJL=0/1 rD=0/1 rB=0/1 | BEFORE: r=0/1 rT=0/1 rJL=0/1 rD=0/1 rB=0/1 | V050: r=0/1+BROKEN rT=0/1+BROKEN rJL=throws rD=0/1+BROKEN rB=0/1+BROKEN | V040: r=0/1+BROKEN rT=0/1+BROKEN rJL=throws rD=0/1+BROKEN rB=0/1+BROKEN
+R2-6 weak | NEW: copies-left=0/2 | BEFORE: copies-left=0/2 | V050: copies-left=0/2 BROKEN | V040: copies-left=1/2
+R2-6 weak+second-line | NEW: copies-left=0/3 | BEFORE: copies-left=0/3 | V050: copies-left=0/3 BROKEN | V040: copies-left=2/3
+R2-6 slug | NEW: copies-left=0/2 | BEFORE: copies-left=0/2 | V050: copies-left=0/2 BROKEN | V040: copies-left=1/2
+R2-6 slug+second-line | NEW: copies-left=0/3 | BEFORE: copies-left=0/3 | V050: copies-left=0/3 BROKEN | V040: copies-left=2/3
+R2-7 | NEW: outer=whole inner=whole copies-left=1/2 | BEFORE: outer=whole inner=whole copies-left=1/2 | V050: outer=whole inner=whole copies-left=1/2 | V040: outer=whole inner=whole copies-left=1/2
+R3-noteA plus | NEW: body=SHOWS beginning=shows | BEFORE: body=SHOWS beginning=shows | V050: body=SHOWS beginning=shows | V040: body=SHOWS beginning=shows
+R3-noteA glued | NEW: body=SHOWS beginning=shows | BEFORE: body=SHOWS beginning=shows | V050: body=SHOWS beginning=shows | V040: body=SHOWS beginning=shows
+R3-noteA comma | NEW: body=SHOWS beginning=shows | BEFORE: body=SHOWS beginning=shows | V050: body=SHOWS beginning=shows | V040: body=SHOWS beginning=shows
+R3-noteA line-end | NEW: body=SHOWS beginning=shows | BEFORE: body=SHOWS beginning=shows | V050: body=SHOWS beginning=shows | V040: body=SHOWS beginning=shows
+R3-noteB long-alternation | NEW: len15=stays len603=hidden len48003=hidden | BEFORE: len15=stays len603=hidden len48003=hidden | V050: len15=stays len603=hidden len48003=hidden | V040: len15=stays len603=stays len48003=stays
+R3-doc4a values | NEW: stays,stays,stays,stays,stays,stays,stays | BEFORE: stays,stays,stays,stays,stays,stays,stays | V050: stays,stays,stays,stays,stays,stays,stays | V040: stays,stays,stays,stays,stays,stays,stays
+R3-doc4b | NEW: assignment-line=hidden call-copy=hidden call-alone=stays | BEFORE: assignment-line=hidden call-copy=hidden call-alone=stays | V050: assignment-line=hidden call-copy=hidden call-alone=stays | V040: assignment-line=hidden call-copy=hidden call-alone=stays
+R3-noteC source NEW: repeated-group-of-PREFIX_FORM=absent
+R3-list-comment source NEW: says-provider-token-rules=true
+R3-noteC source BEFORE: repeated-group-of-PREFIX_FORM=absent
+R3-list-comment source BEFORE: says-provider-token-rules=true
+compare NEW/BEFORE: ids=66 differing=0 planted-difference-found=true
+done in 2s

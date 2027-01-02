@@ -1,0 +1,16 @@
+control key line | NEW | redactJsonLine changed/1 | plan stretches=1 planHits=1 countHits=1
+S2b name,number,y + key line | NEW | redactJsonLine changed/1 changed/1 | plan NULL planHits=2 countHits=2
+S2b cookie,7 + key line | NEW | redactJsonLine changed/1 changed/1 | plan NULL planHits=2 countHits=2
+S2a inner card number | NEW | redactJsonLine changed/2 | plan stretches=1 planHits=1 countHits=2
+control key line | BEFORE | redactJsonLine changed/1 | plan stretches=1 planHits=1 countHits=1
+S2b name,number,y + key line | BEFORE | redactJsonLine changed/1 changed/1 | plan NULL planHits=2 countHits=2
+S2b cookie,7 + key line | BEFORE | redactJsonLine changed/1 changed/1 | plan NULL planHits=2 countHits=2
+S2a inner card number | BEFORE | redactJsonLine changed/2 | plan stretches=1 planHits=1 countHits=2
+control key line | V050 | redactJsonLine changed/1 | plan stretches=1 planHits=1 countHits=1
+S2b name,number,y + key line | V050 | redactJsonLine changed/1 changed/1 | plan NULL planHits=2 countHits=2
+S2b cookie,7 + key line | V050 | redactJsonLine THROW | plan NULL planHits=2 countHits=2
+S2a inner card number | V050 | redactJsonLine changed/1 | plan stretches=1 planHits=1 countHits=1
+control key line | V040 | redactJsonLine changed/1 | plan stretches=1 planHits=1 countHits=1
+S2b name,number,y + key line | V040 | redactJsonLine THROW | plan NULL planHits=2 countHits=2
+S2b cookie,7 + key line | V040 | redactJsonLine THROW | plan NULL planHits=2 countHits=2
+S2a inner card number | V040 | redactJsonLine changed/1 | plan stretches=1 planHits=1 countHits=1

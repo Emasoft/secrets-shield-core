@@ -1,0 +1,106 @@
+B-H1 | redactText | NEW: v=0/20 a=0/40 b=0/40 || BEFORE: v=0/20 a=0/40 b=0/40 || V050: v=0/20 a=0/40 b=0/40 || V040: v=20/20 a=40/40 b=40/40 json!x20
+B-H1 | redactDeep | NEW: v=0/20 a=0/40 b=0/40 || BEFORE: v=0/20 a=0/40 b=0/40 || V050: v=0/20 a=0/40 b=0/40 || V040: v=0/20 a=40/40 b=40/40
+B-H1 | redact | NEW: v=20/20 a=0/40 b=0/40 || BEFORE: v=20/20 a=0/40 b=0/40 || V050: v=20/20 a=0/40 b=0/40 || V040: v=20/20 a=40/40 b=40/40 json!x20
+B-H1 | redactJsonLine | NEW: v=0/20 a=0/40 b=0/40 || BEFORE: v=0/20 a=0/40 b=0/40 || V050: v=0/20 a=0/40 b=0/40 || V040: THREW redaction broke the JSON of a line
+B-H2-behind | redactText | NEW: n=0/20 || BEFORE: n=0/20 || V050: n=0/20 || V040: n=0/20 json!x20
+B-H2-behind | redact | NEW: n=0/20 || BEFORE: n=0/20 || V050: n=0/20 || V040: n=0/20 json!x20
+B-H2-front | redactText | NEW: n=0/20 || BEFORE: n=0/20 || V050: n=0/20 || V040: n=0/20 json!x20
+B-H2-front | redact | NEW: n=0/20 || BEFORE: n=0/20 || V050: n=0/20 || V040: n=0/20 json!x20
+B-H2-both | redactText | NEW: n=0/20 || BEFORE: n=0/20 || V050: n=0/20 || V040: n=0/20 json!x20
+B-H2-both | redact | NEW: n=0/20 || BEFORE: n=0/20 || V050: n=0/20 || V040: n=0/20 json!x20
+B-H2-in-name | redactText | NEW: n=0/20 || BEFORE: n=0/20 || V050: n=0/20 || V040: n=0/20 json!x20
+B-H2-in-name | redact | NEW: n=0/20 || BEFORE: n=0/20 || V050: n=0/20 || V040: n=0/20 json!x20
+B-H2-decoded-only | redactText | NEW: n=0/20 v=0/20 || BEFORE: n=0/20 v=0/20 || V050: n=0/20 v=0/20 || V040: n=0/20 v=20/20 json!x20
+B-H3-z8 | redact | NEW: x=0/20 z=20/40 || BEFORE: x=0/20 z=20/40 || V050: x=0/20 z=20/40 || V040: x=0/20 z=0/40
+B-H3-z8 | redactText | NEW: x=0/20 z=20/40 || BEFORE: x=0/20 z=20/40 || V050: x=0/20 z=20/40 || V040: x=0/20 z=0/40
+B-H3-z9 | redact | NEW: x=0/20 z=20/40 || BEFORE: x=0/20 z=20/40 || V050: x=0/20 z=20/40 || V040: x=0/20 z=0/40
+B-H3-z9 | redactText | NEW: x=0/20 z=20/40 || BEFORE: x=0/20 z=20/40 || V050: x=0/20 z=20/40 || V040: x=0/20 z=0/40
+B-H3-z10 | redact | NEW: x=0/20 z=20/40 || BEFORE: x=0/20 z=20/40 || V050: x=0/20 z=20/40 || V040: x=0/20 z=0/40
+B-H3-z10 | redactText | NEW: x=0/20 z=20/40 || BEFORE: x=0/20 z=20/40 || V050: x=0/20 z=20/40 || V040: x=0/20 z=0/40
+B-H3-z12 | redact | NEW: x=0/20 z=20/40 || BEFORE: x=0/20 z=20/40 || V050: x=0/20 z=20/40 || V040: x=0/20 z=0/40
+B-H3-z12 | redactText | NEW: x=0/20 z=20/40 || BEFORE: x=0/20 z=20/40 || V050: x=0/20 z=20/40 || V040: x=0/20 z=0/40
+B-H4 | redact | NEW: a=0/20 v=0/20 n=0/20 || BEFORE: a=0/20 v=0/20 n=0/20 || V050: a=0/20 v=0/20 n=0/20 json!x20 || V040: a=0/20 v=0/20 n=0/20 json!x20
+B-H4 | redactText | NEW: a=0/20 v=0/20 n=0/20 || BEFORE: a=0/20 v=0/20 n=0/20 || V050: a=0/20 v=0/20 n=0/20 json!x20 || V040: a=0/20 v=0/20 n=0/20 json!x20
+B-H5a-curl | redact | NEW: v=1/2 b=0/1 || BEFORE: v=1/2 b=0/1 || V050: v=1/2 b=0/1 || V040: v=2/2 b=1/1
+B-H5a-curl | redactText | NEW: v=1/2 b=0/1 || BEFORE: v=1/2 b=0/1 || V050: v=1/2 b=0/1 || V040: v=2/2 b=1/1
+B-H5b-sign-& | redact | ALL: last10=0/2
+B-H5b-sign-& | redactText | ALL: last10=0/2
+B-H5b-sign-; | redact | ALL: last10=0/2
+B-H5b-sign-; | redactText | ALL: last10=0/2
+B-H5b-sign-| | redact | ALL: last10=0/2
+B-H5b-sign-| | redactText | ALL: last10=0/2
+B-H5b-sign-# | redact | ALL: last10=0/2
+B-H5b-sign-# | redactText | ALL: last10=0/2
+B-H5b-sign-) | redact | ALL: last10=0/2
+B-H5b-sign-) | redactText | ALL: last10=0/2
+B-H5b-sign-} | redact | ALL: last10=0/2
+B-H5b-sign-} | redactText | ALL: last10=0/2
+B-H5b-sign-\ | redact | ALL: last10=0/2
+B-H5b-sign-\ | redactText | ALL: last10=0/2
+B-H5b-sign-< | redact | ALL: last10=0/2
+B-H5b-sign-< | redactText | ALL: last10=0/2
+B-H5c-mark | redactText | ALL: ok
+B-H5c-mark | redactJsonLine | ALL: ok
+B-H5c-mark | redactDeep | ALL: ok
+B-H5c-value | redactText | NEW: w=0/2 lost:[x pwd=] || BEFORE: w=0/2 lost:[x pwd=] || V050: w=0/2 lost:[x pwd=] || V040: w=0/2
+B-H5c-value | redactJsonLine | NEW: w=0/2 lost:[x pwd=] || BEFORE: w=0/2 lost:[x pwd=] || V050: w=0/2 lost:[x pwd=] || V040: w=0/2
+B-H5c-value | redactDeep | NEW: w=0/2 lost:[x pwd=] || BEFORE: w=0/2 lost:[x pwd=] || V050: w=0/2 || V040: w=0/2
+B-H5d-esc-bracket | scan planRedaction | NEW: value+3 chars, ends with 'l' of the word: false; rest of word shown: true || BEFORE: value+3 chars, ends with 'l' of the word: false; rest of word shown: true || V050: value+3 chars, ends with 'l' of the word: false; rest of word shown: true || V040: ; rest of word shown: true
+B-H5d-after-mark | scan planRedaction | ALL: value exact; rest of word shown: true
+B-H5d-glued | scan planRedaction | NEW: value exact; rest of word shown: true || BEFORE: value exact; rest of word shown: true || V050: value exact; rest of word shown: true || V040: ; rest of word shown: true
+B-H5d-written | scan planRedaction | ALL: value exact; rest of word shown: true
+B-F1 | redact | ALL: a=0/2 b=0/2
+B-F1 | redactText | ALL: a=0/2 b=0/2
+B-F1 | redactJsonLine | ALL: a=0/2 b=0/2
+B-F1 | redactDeep | ALL: a=0/2 b=0/2
+B-F1 | redactBlocks | ALL: a=0/2 b=0/2
+B-F1 | redactAll | ALL: a=0/2 b=0/2
+B-F2-github | redact | NEW: v=0/1 || BEFORE: v=0/1 || V050: v=0/1 || V040: v=1/1
+B-F2-github | redactText | NEW: v=0/1 || BEFORE: v=0/1 || V050: v=0/1 || V040: v=1/1
+B-F2-github | redactJsonLine | NEW: v=0/1 || BEFORE: v=0/1 || V050: v=0/1 || V040: v=1/1
+B-F2-github | redactDeep | NEW: v=0/1 || BEFORE: v=0/1 || V050: v=0/1 || V040: v=1/1
+B-F2-github | redactBlocks | NEW: v=0/1 || BEFORE: v=0/1 || V050: v=0/1 || V040: v=1/1
+B-F2-github | redactAll | NEW: v=0/1 || BEFORE: v=0/1 || V050: v=0/1 || V040: v=1/1
+B-F2-marked | redact | NEW: v=0/1 || BEFORE: v=0/1 || V050: v=0/1 || V040: v=1/1
+B-F2-marked | redactText | NEW: v=0/1 || BEFORE: v=0/1 || V050: v=0/1 || V040: v=1/1
+B-F2-marked | redactJsonLine | NEW: v=0/1 || BEFORE: v=0/1 || V050: v=0/1 || V040: v=1/1
+B-F2-marked | redactDeep | NEW: v=0/1 || BEFORE: v=0/1 || V050: v=0/1 || V040: v=1/1
+B-F2-marked | redactBlocks | NEW: v=0/1 || BEFORE: v=0/1 || V050: v=0/1 || V040: v=1/1
+B-F2-marked | redactAll | NEW: v=0/1 || BEFORE: v=0/1 || V050: v=0/1 || V040: v=1/1
+B-F3-docker | redactText | ALL: v=0/10
+B-F3-docker | redactJsonLine | ALL: v=0/10
+B-F3-docker | redactAll | NEW: v=5/10 || BEFORE: v=5/10 || V050: v=5/10 || V040: v=10/10
+B-F3-sshpass | redactText | ALL: v=0/10
+B-F3-sshpass | redactJsonLine | ALL: v=0/10
+B-F3-sshpass | redactAll | NEW: v=5/10 || BEFORE: v=5/10 || V050: v=5/10 || V040: v=10/10
+B-F4-periodic-240k | redactText CPU | NEW: 53 ms, copy shown false || BEFORE: 47 ms, copy shown false || V050: 44 ms, copy shown false || V040: 32 ms, copy shown false
+B-F4-periodic-480k | redactText CPU | NEW: 136 ms, copy shown false || BEFORE: 144 ms, copy shown false || V050: 113 ms, copy shown false || V040: 66 ms, copy shown false
+B-F5-amp-quote-netrc-raw | redactText | ALL: a=0/2 b=0/2
+B-F5-amp-quote-netrc-esc | redactText | ALL: a=0/2 b=0/2
+B-F5-amp-quote-config-raw | redactText | ALL: a=0/2 b=0/2
+B-F5-amp-quote-config-esc | redactText | ALL: a=0/2 b=0/2
+B-F5-semi-backslash-netrc-raw | redactText | ALL: a=0/2 b=0/2
+B-F5-semi-backslash-query-raw | redactText | ALL: a=0/2 b=0/2
+B-F5-brace-quote-netrc-raw | redactText | ALL: a=0/2 b=0/2
+B-F5-brace-quote-netrc-esc | redactText | ALL: a=0/2 b=0/2
+B-F5-comma-quote-netrc-raw | redactText | ALL: a=0/2 b=0/2
+B-F5-comma-quote-netrc-esc | redactText | ALL: a=0/2 b=0/2
+B-F5-bel-config-raw | redactText | ALL: a=0/2 b=0/2
+B-F5-bel-query-raw | redactText | ALL: a=0/2 b=0/2
+B-F5-bar-code-query-raw | redactText | ALL: a=0/2 b=0/2
+B-F5-member | redactJsonLine | ALL: a=0/2 b=0/2
+B-F5-member | redactText | ALL: a=0/2 b=0/2
+B-F6-bare | redactText | ALL: w=0/20
+B-F6-quote-brace | redactText | ALL: w=10/20
+B-F6-quote-comma | redactText | ALL: w=0/20
+B-F7a-blocks | redactBlocks | NEW: a shown 0, b shown 0 || BEFORE: a shown 0, b shown 0 || V050: a shown 0, b shown 0 || V040: a shown 0, b shown 2
+B-F7b-second-run | redactText | NEW: w=0/1 || BEFORE: w=0/1 || V050: w=0/1 || V040: w=1/1
+B-F7b-second-run | redact | NEW: w=1/1 rerun! || BEFORE: w=1/1 rerun! || V050: w=1/1 rerun! || V040: w=1/1
+B-F6-found-stray-quote | redactText | NEW: w=0/20 || BEFORE: w=0/20 || V050: w=0/20 inner!x10 || V040: w=0/20
+B-F6-found-brace | redactText | NEW: w=0/20 || BEFORE: w=0/20 || V050: w=0/20 inner!x10 || V040: w=0/20
+B-F6-found-bs | redactText | NEW: w=0/20 || BEFORE: w=0/20 || V050: w=0/20 inner!x10 || V040: w=0/20
+B-F7b-link-code | redact | NEW: lost:[]8;;] || BEFORE: lost:[]8;;] || V050: lost:[]8;;] || V040: ok
+B-F7b-link-code | redactText | NEW: lost:[]8;;] || BEFORE: lost:[]8;;] || V050: lost:[]8;;] || V040: ok
+B-F7c-semicolon | redact | NEW: v=0/2 semicolons:0 || BEFORE: v=0/2 semicolons:0 || V050: v=0/2 semicolons:0 || V040: v=0/2 semicolons:2
+B-F7c-semicolon | redactText | NEW: v=0/2 semicolons:0 || BEFORE: v=0/2 semicolons:0 || V050: v=0/2 semicolons:0 || V040: v=0/2 semicolons:2
+done B in 1465 ms, 105 lines

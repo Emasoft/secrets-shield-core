@@ -1,0 +1,12 @@
+entry option lead | redact | NEW=shows value | BEFORE=shows value | V050=shows value | V040=shows value
+entry call lead | redact | NEW=shows value | BEFORE=shows value | V050=shows value | V040=shows value
+entry operator lead | redact | NEW=shows value | BEFORE=shows value | V050=shows value | V040=shows value
+entry sshpass lead | redact | NEW=shows value | BEFORE=shows value | V050=shows value | V040=shows value
+entry option trail | redact | NEW=shows value | BEFORE=shows value | V050=shows value | V040=shows value
+entry call trail | redact | NEW=shows value | BEFORE=shows value | V050=shows value | V040=shows value
+entry operator trail | redact | NEW=shows value | BEFORE=shows value | V050=shows value | V040=shows value
+entry sshpass trail | redact | NEW=hidden | BEFORE=hidden | V050=hidden | V040=shows value
+entry option none | redact | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+entry call none | redact | NEW=hidden | BEFORE=hidden | V050=hidden | V040=shows value
+entry operator none | redact | NEW=hidden | BEFORE=hidden | V050=shows value | V040=shows value
+entry sshpass none | redact | NEW=hidden | BEFORE=hidden | V050=hidden | V040=shows value

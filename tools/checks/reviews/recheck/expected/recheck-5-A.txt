@@ -1,0 +1,68 @@
+A1-codes-in-quotes | redact | NEW: c=0/2 || BEFORE: c=0/2 || V050: c=0/2 || V040: c=1/2
+A1-codes-in-quotes | redactText | NEW: c=0/2 || BEFORE: c=0/2 || V050: c=0/2 || V040: c=1/2
+A1-codes-in-quotes | redactJsonLine | NEW: c=0/2 || BEFORE: c=0/2 || V050: c=0/2 || V040: c=1/2
+A1-codes-in-quotes | redactDeep | NEW: c=0/2 || BEFORE: c=0/2 || V050: c=0/2 || V040: c=1/2
+A1-codes-in-quotes | redactBlocks | NEW: c=0/2 || BEFORE: c=0/2 || V050: c=0/2 || V040: c=1/2
+A1-codes-in-quotes | redactAll | NEW: c=0/2 || BEFORE: c=0/2 || V050: c=0/2 || V040: c=1/2
+A1-user-longopt | redact | NEW: c=0/2 || BEFORE: c=0/2 || V050: c=0/2 || V040: c=1/2
+A1-stray-quote | redact | NEW: c=0/2 || BEFORE: c=0/2 || V050: c=0/2 || V040: c=1/2
+A1-stray-quote | redactText | NEW: c=0/2 || BEFORE: c=0/2 || V050: c=0/2 || V040: c=1/2
+A1-json-first-line | redact | NEW: c=0/2 || BEFORE: c=0/2 || V050: c=0/2 || V040: c=1/2
+A1-json-first-line | redactText | NEW: c=0/2 || BEFORE: c=0/2 || V050: c=0/2 || V040: c=1/2
+A1-base | redact | ALL: v=0/2
+A1-base | redactText | ALL: v=0/2
+A1-base | redactJsonLine | ALL: v=0/2
+A1-base | redactDeep | ALL: v=0/2
+A1-base | redactBlocks | ALL: v=0/2
+A1-base | redactAll | ALL: v=0/2
+A1-second-run | redact | ALL: ok
+A1-second-run | redactText | ALL: ok
+A2-obj-one-line | redactText | ALL: v=1/2
+A2-obj-one-line | redact | NEW: v=1/2 || BEFORE: v=1/2 || V050: v=1/2 || V040: v=2/2
+A2-obj-one-line | redactDeep | ALL: v=1/2
+A2-obj-one-line | redactAll | NEW: v=1/2 || BEFORE: v=1/2 || V050: v=1/2 || V040: v=2/2
+A2-obj-two-lines | redact | ALL: v=1/2
+A2-obj-two-lines | redactJsonLine | ALL: v=1/2
+A2-pair-one-line | redactText | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 inner! || V040: v=0/2 inner!
+A2-pair-one-line | redact | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 inner! || V040: v=2/2
+A2-pair-one-line | redactDeep | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 inner! || V040: v=0/2 inner!
+A2-pair-one-line | redactAll | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 inner! || V040: v=2/2
+A2-pair-two-lines | redact | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 json! || V040: v=0/2 json!
+A2-pair-two-lines | redactJsonLine | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 json! || V040: v=0/2 json!
+A2-list | redact | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 inner! || V040: v=2/2
+A2-list | redactText | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 inner! || V040: v=0/2 inner!
+A3-quote | redact | NEW: w=0/20 || BEFORE: w=0/20 || V050: w=0/20 inner!x10 || V040: w=20/20
+A3-quote | redactText | NEW: w=0/20 || BEFORE: w=0/20 || V050: w=0/20 inner!x10 || V040: w=0/20 inner!x10
+A3-quote | redactAll | NEW: w=0/20 || BEFORE: w=0/20 || V050: w=0/20 inner!x10 || V040: w=20/20
+A3-quote | redactDeep | NEW: w=0/20 || BEFORE: w=0/20 || V050: w=0/20 inner!x10 || V040: w=0/20 inner!x10
+A3-written-quote-two-lines | redact | NEW: w=10/20 || BEFORE: w=10/20 || V050: w=10/20 || V040: w=20/20
+A3-written-quote-two-lines | redactText | NEW: w=10/20 || BEFORE: w=10/20 || V050: w=10/20 || V040: w=20/20
+A3-written-quote-two-lines | redactAll | NEW: w=10/20 || BEFORE: w=10/20 || V050: w=10/20 || V040: w=20/20
+A4-plain | redactText | ALL: rest=0/1
+A4-plain | redactJsonLine | ALL: rest=0/1
+A4-plain | redactDeep | ALL: rest=0/1
+A4-ticks | redactText | ALL: rest=0/1
+A4-ticks | redactJsonLine | ALL: rest=0/1
+A4-ticks | redactDeep | ALL: rest=0/1
+A4-doc | redactText | ALL: rest=0/1
+A4-doc | redactJsonLine | ALL: rest=0/1
+A4-doc | redactDeep | ALL: rest=0/1
+A5-behind | redact | NEW: v=0/3 || BEFORE: v=0/3 || V050: v=0/3 json! || V040: v=2/3
+A5-behind | redactText | NEW: v=0/3 || BEFORE: v=0/3 || V050: v=0/3 json! || V040: v=2/3
+A5-both | redact | NEW: v=0/3 || BEFORE: v=0/3 || V050: v=0/3 json! || V040: v=2/3
+A5-both | redactText | NEW: v=0/3 || BEFORE: v=0/3 || V050: v=0/3 json! || V040: v=2/3
+A5-before-quote | redact | NEW: v=0/3 || BEFORE: v=0/3 || V050: v=0/3 json! || V040: v=2/3
+A5-before-quote | redactText | NEW: v=0/3 || BEFORE: v=0/3 || V050: v=0/3 json! || V040: v=2/3
+A6-object-slug | redact | ALL: ok
+A6-object-slug | redactText | ALL: ok
+A6-object-word | redact | ALL: ok
+A6-object-word | redactText | ALL: ok
+A6-object-date | redact | ALL: ok
+A6-object-date | redactText | ALL: ok
+A6-list | redact | ALL: ok
+A6-list | redactText | ALL: ok
+AR1-strong | redactText | ALL: w=0/10
+AR1-letters | redactText | ALL: w=5/10
+AR1-ident | redactText | ALL: w=5/10
+AR1-digits | redactText | ALL: w=5/10
+done A in 395 ms, 67 lines

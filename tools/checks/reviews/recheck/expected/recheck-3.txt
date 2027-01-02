@@ -1,0 +1,221 @@
+PLANT.json-check broken-inner=BROKEN same=ok broken-list=BROKEN broken-line=BROKEN
+PLANT.bare-shown [r,rT,rJ,rD,rA,rB,rAll] | NEW 1/1 - | BEFORE 1/1 - | V050 1/1 - | V040 1/1 -
+PLANT.assignment-hidden [r,rT,rJ,rD,rA,rB,rAll] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 0/1 -
+3370-F1.a-curl-u [r,rT,rJ,rD,rA,rB,rAll] | NEW 0/2 - | BEFORE 0/2 - | V050 0/2 - | V040 0/2 -
+3370-F1.b-curl-user [r,rT,rJ,rD,rA,rB,rAll] | NEW 0/2 - | BEFORE 0/2 - | V050 0/2 - | V040 0/2 -
+3370-F1.c-quoted-trailing-colon [r,rT,rJ,rD,rA,rB,rAll] | NEW 0/2 - | BEFORE 0/2 - | V050 0/2 - | V040 0/2 -
+3370-F1.d-export-one-line [r,rT,rJ,rD,rA,rB,rAll] | NEW 0/2 - | BEFORE 0/2 - | V050 0/2 - | V040 0/2 -
+3370-F1.e-one-json-object [r,rT,rJ,rD,rA,rB,rAll] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F2.a-github-in-user [r,rT,rJ,rD,rA,rB,rAll] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 1/1 -
+3370-F2.b-aws-in-user [r,rT,rJ,rD,rA,rB,rAll] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 1/1 -
+3370-F2.c-gitlab-in-user [r,rT,rJ,rD,rA,rB,rAll] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 1/1 -
+3370-F2.d-name=mark-in-user [r,rT,rJ,rD,rA,rB,rAll] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 1/1 -
+3370-F2.e-svc-mark-in-user [r,rT,rJ,rD,rA,rB,rAll] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 1/1 -
+3370-F3.1-backslash-line-end [rT,rD,rJ,rAll] | NEW rT+rD+rJ:0/2 ok; rAll:1/2 ok | BEFORE rT+rD+rJ:0/2 ok; rAll:1/2 ok | V050 rT+rD+rJ:0/2 ok; rAll:1/2 ok | V040 rT+rD+rJ:0/2 ok; rAll:2/2 ok
+3370-F3.2-stray-quote [rT,rD,rJ,rAll] | NEW rT+rD+rJ:0/2 ok; rAll:1/2 ok | BEFORE rT+rD+rJ:0/2 ok; rAll:1/2 ok | V050 rT+rD+rJ:0/2 ok; rAll:1/2 ok | V040 rT+rD+rJ:0/2 ok; rAll:2/2 ok
+3370-F3.3-two-json-lines [rT,rD] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.login-p-glued.dbpw=.0 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.login-p-glued.dbpw=.1 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.login-p-glued.dbpw=.2 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.login-p-glued.pw=.0 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.login-p-glued.pw=.1 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.login-p-glued.pw=.2 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.login-p-glued.pw:.0 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.login-p-glued.pw:.1 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.login-p-glued.pw:.2 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.login-p-glued.pw='.0 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 1/2 ok
+3370-F3.f.login-p-glued.pw='.1 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 1/2 ok
+3370-F3.f.login-p-glued.pw='.2 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 1/2 ok
+3370-F3.f.login-p.dbpw=.0 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.login-p.dbpw=.1 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.login-p.dbpw=.2 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.login-p.pw=.0 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.login-p.pw=.1 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.login-p.pw=.2 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.login-p.pw:.0 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.login-p.pw:.1 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.login-p.pw:.2 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.login-p.pw='.0 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 1/2 ok
+3370-F3.f.login-p.pw='.1 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 1/2 ok
+3370-F3.f.login-p.pw='.2 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 1/2 ok
+3370-F3.f.sshpass-p.dbpw=.0 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.sshpass-p.dbpw=.1 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.sshpass-p.dbpw=.2 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.sshpass-p.pw=.0 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.sshpass-p.pw=.1 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.sshpass-p.pw=.2 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.sshpass-p.pw:.0 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.sshpass-p.pw:.1 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.sshpass-p.pw:.2 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F3.f.sshpass-p.pw='.0 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 1/2 ok
+3370-F3.f.sshpass-p.pw='.1 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 1/2 ok
+3370-F3.f.sshpass-p.pw='.2 [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 1/2 ok
+3370-F5.amp-quote.netrc [rT,rD,rB,rJ] | NEW rT+rD+rB:0/2 ok; rJ:1/2 ok | BEFORE rT+rD+rB:0/2 ok; rJ:1/2 ok | V050 rT+rD+rB:0/2 ok; rJ:1/2 ok | V040 rT+rD+rB:0/2 ok; rJ:1/2 ok
+3370-F5.amp-quote.config-set [rT,rD,rB,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 rT+rD+rB:0/2 ok; rJ:1/2 ok
+3370-F5.amp-quote.url-query [rT,rD,rB,rJ] | NEW rT+rD+rB:0/2 ok; rJ:1/2 ok | BEFORE rT+rD+rB:0/2 ok; rJ:1/2 ok | V050 rT+rD+rB:0/2 ok; rJ:1/2 ok | V040 rT+rD+rB:0/2 ok; rJ:1/2 ok
+3370-F5.semi-backslash.netrc [rT,rD,rB,rJ] | NEW rT+rD+rB:0/2 ok; rJ:1/2 ok | BEFORE rT+rD+rB:0/2 ok; rJ:1/2 ok | V050 rT+rD+rB:0/2 ok; rJ:1/2 ok | V040 rT+rD+rB:0/2 ok; rJ:1/2 ok
+3370-F5.semi-backslash.config-set [rT,rD,rB,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 rT+rD+rB:0/2 ok; rJ:1/2 ok
+3370-F5.semi-backslash.url-query [rT,rD,rB,rJ] | NEW rT+rD+rB:0/2 ok; rJ:1/2 ok | BEFORE rT+rD+rB:0/2 ok; rJ:1/2 ok | V050 rT+rD+rB:0/2 ok; rJ:1/2 ok | V040 rT+rD+rB:0/2 ok; rJ:1/2 ok
+3370-F5.brace-quote.netrc [rT,rD,rB,rJ] | NEW rT+rD+rB:0/2 ok; rJ:1/2 ok | BEFORE rT+rD+rB:0/2 ok; rJ:1/2 ok | V050 rT+rD+rB:0/2 ok; rJ:1/2 ok | V040 rT+rD+rB:0/2 ok; rJ:1/2 ok
+3370-F5.brace-quote.config-set [rT,rD,rB,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 rT+rD+rB:0/2 ok; rJ:1/2 ok
+3370-F5.brace-quote.url-query [rT,rD,rB,rJ] | NEW rT+rD+rB:0/2 ok; rJ:1/2 ok | BEFORE rT+rD+rB:0/2 ok; rJ:1/2 ok | V050 rT+rD+rB:0/2 ok; rJ:1/2 ok | V040 rT+rD+rB:0/2 ok; rJ:1/2 ok
+3370-F5.comma-quote.netrc [rT,rD,rB,rJ] | NEW rT+rD+rB:0/2 ok; rJ:1/2 ok | BEFORE rT+rD+rB:0/2 ok; rJ:1/2 ok | V050 rT+rD+rB:0/2 ok; rJ:1/2 ok | V040 rT+rD+rB:0/2 ok; rJ:1/2 ok
+3370-F5.comma-quote.config-set [rT,rD,rB,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 rT+rD+rB:0/2 ok; rJ:1/2 ok
+3370-F5.comma-quote.url-query [rT,rD,rB,rJ] | NEW rT+rD+rB:0/2 ok; rJ:1/2 ok | BEFORE rT+rD+rB:0/2 ok; rJ:1/2 ok | V050 rT+rD+rB:0/2 ok; rJ:1/2 ok | V040 rT+rD+rB:0/2 ok; rJ:1/2 ok
+3370-F5.bel.netrc [rT,rD,rB,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F5.bel.config-set [rT,rD,rB,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F5.bel.url-query [rT,rD,rB,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F5.bar-colour.netrc [rT,rD,rB,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F5.bar-colour.config-set [rT,rD,rB,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F5.bar-colour.url-query [rT,rD,rB,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F5.plain-bar-colour-url [rT] | NEW 0/2 - | BEFORE 0/2 - | V050 0/2 - | V040 0/2 -
+3370-F5.z-json-in-json-amp [rJ,rT] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F6.a-sshpass [rT] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 BROKEN | V040 0/2 ok
+3370-F6.b-docker [rT] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 BROKEN | V040 0/2 ok
+3370-F6.c-netrc [rT] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 BROKEN | V040 0/2 ok
+3370-F6.d-sshpass-brace [rT] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 BROKEN | V040 1/2 ok
+3370-F6.e-sshpass-comma [rT] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 1/2 ok
+3370-F6.f-mysql-brace [rT] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 BROKEN | V040 1/2 ok
+3370-F6.g-docker-comma [rT] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 1/2 ok
+3370-F6.h-two-lines [rT] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 BROKEN | V040 0/2 ok
+3370-F6.i-plain-then-json-line [rT] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 BROKEN | V040 1/2 ok
+3370-F7a-two-blocks [rB] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F7b-second-run.one-backslash [rT] | NEW 0/1 ok {stable,2nd-run-shown=0} | BEFORE 0/1 ok {stable,2nd-run-shown=0} | V050 0/1 ok {stable,2nd-run-shown=0} | V040 1/1 ok {stable,2nd-run-shown=1}
+3370-F7b-second-run.two-backslashes [rT] | NEW 0/1 ok {stable,2nd-run-shown=0} | BEFORE 0/1 ok {stable,2nd-run-shown=0} | V050 0/1 ok {stable,2nd-run-shown=0} | V040 1/1 ok {stable,2nd-run-shown=1}
+3370-F7b-second-run.same-raw-copy [r,rT] | NEW r:1/1 ok {2nd-run-differs,2nd-run-shown=0}; rT:0/1 ok {stable,2nd-run-shown=0} | BEFORE r:1/1 ok {2nd-run-differs,2nd-run-shown=0}; rT:0/1 ok {stable,2nd-run-shown=0} | V050 r:1/1 ok {2nd-run-differs,2nd-run-shown=0}; rT:0/1 ok {stable,2nd-run-shown=0} | V040 1/1 ok {stable,2nd-run-shown=1}
+3370-F7c-link-code-behind-mark [r,rT] | NEW 0/0 - {link-start-kept=false,2nd=false} | BEFORE 0/0 - {link-start-kept=false,2nd=false} | V050 0/0 - {link-start-kept=false,2nd=false} | V040 0/0 - {link-start-kept=true,2nd=true}
+3370-F7c2-link-code-fresh [r,rT] | NEW 0/1 - {link-start-kept=false,2nd=false} | BEFORE 0/1 - {link-start-kept=false,2nd=false} | V050 0/1 - {link-start-kept=false,2nd=false} | V040 1/1 - {link-start-kept=true,2nd=true}
+3370-F7d-copy-takes-semicolon [r,rT] | NEW 0/2 - {semicolons=0/2,2nd=0/2} | BEFORE 0/2 - {semicolons=0/2,2nd=0/2} | V050 0/2 - {semicolons=0/2,2nd=0/2} | V040 1/2 - {semicolons=2/2,2nd=2/2}
+3370-F8a-entry-says-strong-copy-hidden [rT,rD,rJ] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 0/2 ok
+3370-F8c-option-inside-option [rT] | NEW 2/2 ok | BEFORE 2/2 ok | V050 2/2 ok | V040 2/2 ok
+0892-B1.a-mark-before [rT,rD,rJ,r] | NEW rT+rD+rJ:0/1 ok; r:1/1 ok | BEFORE rT+rD+rJ:0/1 ok; r:1/1 ok | V050 rT+rD+rJ:0/1 ok; r:1/1 ok | V040 rT+rD+rJ:0/1 ok; r:1/1 ok
+0892-B1.b-mark-behind-other-line [rT,rD,rJ,r] | NEW rT+rD+rJ:0/1 ok; r:1/1 ok | BEFORE rT+rD+rJ:0/1 ok; r:1/1 ok | V050 rT+rD+rJ:0/1 ok; r:1/1 ok | V040 rT+rD+rJ:0/1 ok; r:1/1 ok
+0892-B1.c-in-second-document [rT] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 0/1 ok
+0892-B1.d-mysql-links [r,rT,rD] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 r:1/1 ok; rT+rD:0/1 ok
+0892-B1.e-cookie-then-url [r,rT,rD] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 ok | V040 r:2/2 ok; rT+rD:0/2 ok
+0892-B1.d2-mysql-links-other-escapes [r,rT,rD] | NEW r:1/1 ok; rT+rD:0/1 ok | BEFORE r:1/1 ok; rT+rD:0/1 ok | V050 r:1/1 ok; rT+rD:0/1 ok | V040 r:1/1 ok; rT+rD:0/1 ok
+0892-B1.e2-cookie-then-url-other-escapes [r,rT,rD] | NEW r:1/2 ok; rT+rD:0/2 ok | BEFORE r:1/2 ok; rT+rD:0/2 ok | V050 r:1/2 ok; rT+rD:0/2 ok | V040 r:2/2 ok; rT+rD:0/2 ok
+0892-B2.a-real-first-link [r,rT,rD] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 0/1 ok
+0892-B2.a-real-first-link.second-document [rT] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 0/1 ok
+0892-B2.b-written-first-link [r,rT,rD] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 0/1 ok
+0892-B2.b-written-first-link.second-document [rT] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 0/1 ok
+0892-B2.c-double-quote [r,rT,rD] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 0/1 ok
+0892-B2.c-double-quote.second-document [rT] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 0/1 ok
+0892-B2.d-quote-closed [r,rT,rD] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 0/1 ok
+0892-B2.d-quote-closed.second-document [rT] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 0/1 ok
+0892-B2.e-cookie-space [r,rT,rD] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 0/1 ok
+0892-B2.e-cookie-space.second-document [rT] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 0/1 ok
+0892-B2.f-url-password [r,rT,rD] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 0/1 ok
+0892-B2.f-url-password.second-document [rT] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 0/1 ok
+0892-B2.g-older-sshpass [rT] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 0/1 ok
+0892-B2.h-older-mysql [rT] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 0/1 ok
+0892-B2.i-older-bel-link [rT] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 0/1 ok
+0892-B3.a-charset [rJ,rT,r] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 0/1 ok
+0892-B3.b-colour [rJ,rT,r] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 0/1 ok
+0892-B3.c-bel-link [rJ,rT,r] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 0/1 ok
+0892-B3.d-double-quote [rJ,rT,r] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 0/1 ok
+0892-B3.e-space-before-cookie [rJ,rT,r] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 0/1 ok
+0892-B3.f-object-behind-quote [rJ,rT,r] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 0/1 ok
+0892-B3.g-no-code [rJ,rT,r] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 0/1 ok
+0892-B4.a-copy-with-extension-words [rT] | NEW 0/2 - | BEFORE 0/2 - | V050 0/2 - | V040 0/2 -
+0892-B4.b-copy-with-extension-random [rT] | NEW 0/2 - | BEFORE 0/2 - | V050 0/2 - | V040 0/2 -
+0892-B4.c-copied-to [rT] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 0/1 -
+0892-B4.d-quoted [rT] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 0/1 -
+0892-B4.e-option [rT] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 0/1 -
+0892-B4.f-using-key [rT] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 0/1 -
+0892-B4.g-mixed-tail [rT] | NEW 1/2 - | BEFORE 1/2 - | V050 1/2 - | V040 1/2 -
+0892-B4.h-then-rotated [rT] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 0/1 -
+0892-F1.sshpass.title [r,rT,rD,rJ] | NEW 0/1 - {ESC=false,]0=false,]8=false,;;http=false} | BEFORE 0/1 - {ESC=false,]0=false,]8=false,;;http=false} | V050 0/1 - {ESC=false,]0=false,]8=false,;;http=false} | V040 1/1 - {ESC=true,]0=true,]8=false,;;http=false}
+0892-F1.sshpass.written-link [r,rT,rD,rJ] | NEW 0/1 - {ESC=false,]0=false,]8=true,;;http=true} | BEFORE 0/1 - {ESC=false,]0=false,]8=true,;;http=true} | V050 0/1 - {ESC=false,]0=false,]8=true,;;http=true} | V040 1/1 - {ESC=false,]0=false,]8=true,;;http=true}
+0892-F1.sshpass.real-link-bel [r,rT,rD,rJ] | NEW 0/1 - {ESC=false,]0=false,]8=false,;;http=true} | BEFORE 0/1 - {ESC=false,]0=false,]8=false,;;http=true} | V050 0/1 - {ESC=false,]0=false,]8=false,;;http=true} | V040 1/1 - {ESC=true,]0=false,]8=true,;;http=true}
+0892-F1.sshpass.real-link-st [r,rT,rD,rJ] | NEW 0/1 - {ESC=true,]0=false,]8=false,;;http=true} | BEFORE 0/1 - {ESC=true,]0=false,]8=false,;;http=true} | V050 0/1 - {ESC=true,]0=false,]8=false,;;http=true} | V040 1/1 - {ESC=true,]0=false,]8=true,;;http=true}
+0892-F1.curl.title [r,rT,rD,rJ] | NEW 0/1 - {ESC=false,]0=false,]8=false,;;http=false} | BEFORE 0/1 - {ESC=false,]0=false,]8=false,;;http=false} | V050 0/1 - {ESC=false,]0=false,]8=false,;;http=false} | V040 1/1 - {ESC=true,]0=true,]8=false,;;http=false}
+0892-F1.curl.written-link [r,rT,rD,rJ] | NEW 0/1 - {ESC=false,]0=false,]8=true,;;http=true} | BEFORE 0/1 - {ESC=false,]0=false,]8=true,;;http=true} | V050 0/1 - {ESC=false,]0=false,]8=true,;;http=true} | V040 1/1 - {ESC=false,]0=false,]8=true,;;http=true}
+0892-F1.curl.real-link-bel [r,rT,rD,rJ] | NEW 0/1 - {ESC=false,]0=false,]8=false,;;http=true} | BEFORE 0/1 - {ESC=false,]0=false,]8=false,;;http=true} | V050 0/1 - {ESC=false,]0=false,]8=false,;;http=true} | V040 1/1 - {ESC=true,]0=false,]8=true,;;http=true}
+0892-F1.curl.real-link-st [r,rT,rD,rJ] | NEW 0/1 - {ESC=true,]0=false,]8=false,;;http=true} | BEFORE 0/1 - {ESC=true,]0=false,]8=false,;;http=true} | V050 0/1 - {ESC=true,]0=false,]8=false,;;http=true} | V040 1/1 - {ESC=true,]0=false,]8=true,;;http=true}
+0892-F1.mysql.title [r,rT,rD,rJ] | NEW 0/1 - {ESC=false,]0=false,]8=false,;;http=false} | BEFORE 0/1 - {ESC=false,]0=false,]8=false,;;http=false} | V050 0/1 - {ESC=false,]0=false,]8=false,;;http=false} | V040 1/1 - {ESC=true,]0=true,]8=false,;;http=false}
+0892-F1.mysql.written-link [r,rT,rD,rJ] | NEW 0/1 - {ESC=false,]0=false,]8=true,;;http=true} | BEFORE 0/1 - {ESC=false,]0=false,]8=true,;;http=true} | V050 0/1 - {ESC=false,]0=false,]8=true,;;http=true} | V040 1/1 - {ESC=false,]0=false,]8=true,;;http=true}
+0892-F1.mysql.real-link-bel [r,rT,rD,rJ] | NEW 0/1 - {ESC=false,]0=false,]8=false,;;http=true} | BEFORE 0/1 - {ESC=false,]0=false,]8=false,;;http=true} | V050 0/1 - {ESC=false,]0=false,]8=false,;;http=true} | V040 1/1 - {ESC=true,]0=false,]8=true,;;http=true}
+0892-F1.mysql.real-link-st [r,rT,rD,rJ] | NEW 0/1 - {ESC=true,]0=false,]8=false,;;http=true} | BEFORE 0/1 - {ESC=true,]0=false,]8=false,;;http=true} | V050 0/1 - {ESC=true,]0=false,]8=false,;;http=true} | V040 1/1 - {ESC=true,]0=false,]8=true,;;http=true}
+0892-F2.quoted.title [rA] | NEW 0/1 - {code-unchanged=true} | BEFORE 0/1 - {code-unchanged=true} | V050 0/1 - {code-unchanged=true} | V040 1/1 - {code-unchanged=true}
+0892-F2.unquoted.title [rA] | NEW 0/1 - {code-unchanged=true} | BEFORE 0/1 - {code-unchanged=true} | V050 0/1 - {code-unchanged=true} | V040 1/1 - {code-unchanged=true}
+0892-F2.quoted.written-link [rA] | NEW 0/1 - {code-unchanged=false} | BEFORE 0/1 - {code-unchanged=false} | V050 0/1 - {code-unchanged=false} | V040 1/1 - {code-unchanged=true}
+0892-F2.unquoted.written-link [rA] | NEW 0/1 - {code-unchanged=true} | BEFORE 0/1 - {code-unchanged=true} | V050 0/1 - {code-unchanged=true} | V040 1/1 - {code-unchanged=true}
+0892-F2.quoted.real-link-bel [rA] | NEW 0/1 - {code-unchanged=true} | BEFORE 0/1 - {code-unchanged=true} | V050 0/1 - {code-unchanged=true} | V040 1/1 - {code-unchanged=true}
+0892-F2.unquoted.real-link-bel [rA] | NEW 0/1 - {code-unchanged=true} | BEFORE 0/1 - {code-unchanged=true} | V050 0/1 - {code-unchanged=true} | V040 1/1 - {code-unchanged=true}
+0892-F2.quoted.real-link-st [rA] | NEW 0/1 - {code-unchanged=true} | BEFORE 0/1 - {code-unchanged=true} | V050 0/1 - {code-unchanged=true} | V040 1/1 - {code-unchanged=true}
+0892-F2.unquoted.real-link-st [rA] | NEW 0/1 - {code-unchanged=true} | BEFORE 0/1 - {code-unchanged=true} | V050 0/1 - {code-unchanged=true} | V040 1/1 - {code-unchanged=true}
+0892-F2.json-line [rA] | NEW 0/1 ok {ESC=false,]0=false,]8=false,;;http=true} | BEFORE 0/1 ok {ESC=false,]0=false,]8=false,;;http=true} | V050 0/1 ok {ESC=false,]0=false,]8=false,;;http=true} | V040 1/1 ok {ESC=false,]0=false,]8=true,;;http=true}
+0892-F4.file-name-at-line-start [rT,rJ,r] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 0/1 ok
+4345-1.nine-with-digits.pretty-list [r,rT,rB,rA,rD,rJ] | NEW r+rT+rB+rA+rD:0/2 ok; rJ:1/2 ok | BEFORE r+rT+rB+rA+rD:0/2 ok; rJ:1/2 ok | V050 r+rT+rB+rA+rD:0/2 BROKEN; rJ:1/2 ok | V040 r+rT+rB+rA+rD:0/2 BROKEN; rJ:1/2 ok
+4345-1.nine-with-digits.copy-alone-item [r,rT,rB,rA,rD,rJ] | NEW r+rT+rB+rA+rD:0/2 ok; rJ:1/2 ok | BEFORE r+rT+rB+rA+rD:0/2 ok; rJ:1/2 ok | V050 r+rT+rB+rA+rD:0/2 BROKEN; rJ:1/2 ok | V040 r+rT+rB+rA+rD:0/2 BROKEN; rJ:1/2 ok
+4345-1.nine-with-digits.single-quotes [r,rT,rB,rA,rD,rJ] | NEW 0/2 - | BEFORE 0/2 - | V050 0/2 - | V040 0/2 -
+4345-1.nine-with-digits.copy-before [r,rT,rB,rA,rD,rJ] | NEW r+rT+rB+rA+rD:0/2 ok; rJ:1/2 ok | BEFORE r+rT+rB+rA+rD:0/2 ok; rJ:1/2 ok | V050 r+rT+rB+rA+rD:0/2 BROKEN; rJ:1/2 ok | V040 r+rT+rB+rA+rD:0/2 BROKEN; rJ:1/2 ok
+4345-1.slug.pretty-list [r,rT,rB,rA,rD,rJ] | NEW r+rT+rB+rA+rD:0/2 ok; rJ:1/2 ok | BEFORE r+rT+rB+rA+rD:0/2 ok; rJ:1/2 ok | V050 r+rT+rB+rA+rD:0/2 BROKEN; rJ:1/2 ok | V040 r+rT+rB+rA+rD:0/2 BROKEN; rJ:1/2 ok
+4345-1.slug.copy-alone-item [r,rT,rB,rA,rD,rJ] | NEW r+rT+rB+rA+rD:0/2 ok; rJ:1/2 ok | BEFORE r+rT+rB+rA+rD:0/2 ok; rJ:1/2 ok | V050 r+rT+rB+rA+rD:0/2 BROKEN; rJ:1/2 ok | V040 r+rT+rB+rA+rD:0/2 BROKEN; rJ:1/2 ok
+4345-1.slug.single-quotes [r,rT,rB,rA,rD,rJ] | NEW 0/2 - | BEFORE 0/2 - | V050 0/2 - | V040 0/2 -
+4345-1.slug.copy-before [r,rT,rB,rA,rD,rJ] | NEW r+rT+rB+rA+rD:0/2 ok; rJ:1/2 ok | BEFORE r+rT+rB+rA+rD:0/2 ok; rJ:1/2 ok | V050 r+rT+rB+rA+rD:0/2 BROKEN; rJ:1/2 ok | V040 r+rT+rB+rA+rD:0/2 BROKEN; rJ:1/2 ok
+4345-1.letters18.pretty-list [r,rT,rB,rA,rD,rJ] | NEW r+rT+rB+rA+rD:0/2 ok; rJ:1/2 ok | BEFORE r+rT+rB+rA+rD:0/2 ok; rJ:1/2 ok | V050 r+rT+rB+rA+rD:0/2 BROKEN; rJ:1/2 ok | V040 r+rT+rB+rA+rD:0/2 BROKEN; rJ:1/2 ok
+4345-1.letters18.copy-alone-item [r,rT,rB,rA,rD,rJ] | NEW r+rT+rB+rA+rD:0/2 ok; rJ:1/2 ok | BEFORE r+rT+rB+rA+rD:0/2 ok; rJ:1/2 ok | V050 r+rT+rB+rA+rD:0/2 BROKEN; rJ:1/2 ok | V040 r+rT+rB+rA+rD:0/2 BROKEN; rJ:1/2 ok
+4345-1.letters18.single-quotes [r,rT,rB,rA,rD,rJ] | NEW 0/2 - | BEFORE 0/2 - | V050 0/2 - | V040 0/2 -
+4345-1.letters18.copy-before [r,rT,rB,rA,rD,rJ] | NEW r+rT+rB+rA+rD:0/2 ok; rJ:1/2 ok | BEFORE r+rT+rB+rA+rD:0/2 ok; rJ:1/2 ok | V050 r+rT+rB+rA+rD:0/2 BROKEN; rJ:1/2 ok | V040 r+rT+rB+rA+rD:0/2 BROKEN; rJ:1/2 ok
+4345-1.dotted.pretty-list [r,rT,rB,rA,rD,rJ] | NEW r+rT+rB+rA+rD:0/2 ok; rJ:1/2 ok | BEFORE r+rT+rB+rA+rD:0/2 ok; rJ:1/2 ok | V050 r+rT+rB+rA+rD:0/2 BROKEN; rJ:THROW(redaction broke the JSON of a line) | V040 r+rT+rB+rA+rD:0/2 BROKEN; rJ:THROW(redaction broke the JSON of a line)
+4345-1.dotted.copy-alone-item [r,rT,rB,rA,rD,rJ] | NEW r+rT+rB+rA+rD:0/2 ok; rJ:1/2 ok | BEFORE r+rT+rB+rA+rD:0/2 ok; rJ:1/2 ok | V050 r+rT+rB+rA+rD:0/2 BROKEN; rJ:THROW(redaction broke the JSON of a line) | V040 r+rT+rB+rA+rD:0/2 BROKEN; rJ:THROW(redaction broke the JSON of a line)
+4345-1.dotted.single-quotes [r,rT,rB,rA,rD,rJ] | NEW 0/2 - | BEFORE 0/2 - | V050 0/2 - | V040 0/2 -
+4345-1.dotted.copy-before [r,rT,rB,rA,rD,rJ] | NEW r+rT+rB+rA+rD:0/2 ok; rJ:1/2 ok | BEFORE r+rT+rB+rA+rD:0/2 ok; rJ:1/2 ok | V050 r+rT+rB+rA+rD:0/2 BROKEN; rJ:THROW(redaction broke the JSON of a line) | V040 r+rT+rB+rA+rD:0/2 BROKEN; rJ:THROW(redaction broke the JSON of a line)
+4345-2.curl-b.dq.comma [r] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 0/1 -
+4345-2.curl-b.dq.nocomma [r] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 0/1 -
+4345-2.curl-b.sq.comma [r] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 0/1 -
+4345-2.curl-b.sq.nocomma [r] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 0/1 -
+4345-2.curl-u.dq.comma [r] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 1/1 -
+4345-2.curl-u.dq.nocomma [r] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 1/1 -
+4345-2.curl-u.sq.comma [r] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 1/1 -
+4345-2.curl-u.sq.nocomma [r] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 1/1 -
+4345-2.mysql-p.dq.comma [r] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 1/1 -
+4345-2.mysql-p.dq.nocomma [r] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 1/1 -
+4345-2.mysql-p.sq.comma [r] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 1/1 -
+4345-2.mysql-p.sq.nocomma [r] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 1/1 -
+4345-2.docker-p.dq.comma [r] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 1/1 -
+4345-2.docker-p.dq.nocomma [r] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 1/1 -
+4345-2.docker-p.sq.comma [r] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 1/1 -
+4345-2.docker-p.sq.nocomma [r] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 1/1 -
+4345-2.openssl-k.dq.comma [r] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 1/1 -
+4345-2.openssl-k.dq.nocomma [r] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 1/1 -
+4345-2.openssl-k.sq.comma [r] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 1/1 -
+4345-2.openssl-k.sq.nocomma [r] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 1/1 -
+4345-2.curl-H-comment.token-hex [r] | NEW 1/1 - | BEFORE 1/1 - | V050 1/1 - | V040 1/1 -
+4345-2.curl-H-comment.cookie-hex [r] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 0/1 -
+4345-2.curl-H-closed.token-hex [r] | NEW 1/1 - | BEFORE 1/1 - | V050 1/1 - | V040 1/1 -
+4345-2.curl-H-closed.cookie-hex [r] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 0/1 -
+4345-2.token-in-comment-alone [r,rT] | NEW 1/1 - | BEFORE 1/1 - | V050 1/1 - | V040 1/1 -
+4345-3.object.noblank [r,rT,rB,rA,rJ] | NEW r+rT+rB+rJ:0/1 ok; rA:0/1 BROKEN | BEFORE r+rT+rB+rJ:0/1 ok; rA:0/1 BROKEN | V050 r+rT+rB+rA:0/1 BROKEN; rJ:THROW(redaction broke the JSON of a line) | V040 r+rT+rB+rA:0/1 BROKEN; rJ:THROW(redaction broke the JSON of a line)
+4345-3.list.noblank [r,rT,rB,rA,rJ] | NEW r+rT+rB+rJ:0/1 ok; rA:0/1 BROKEN | BEFORE r+rT+rB+rJ:0/1 ok; rA:0/1 BROKEN | V050 r+rT+rB+rA:0/1 BROKEN; rJ:THROW(redaction broke the JSON of a line) | V040 r+rT+rB+rA:0/1 BROKEN; rJ:THROW(redaction broke the JSON of a line)
+4345-3.object.blank [r,rT,rB,rA,rJ] | NEW 1/1 ok | BEFORE 1/1 ok | V050 1/1 ok | V040 1/1 ok
+4345-3.list.blank [r,rT,rB,rA,rJ] | NEW 1/1 ok | BEFORE 1/1 ok | V050 1/1 ok | V040 1/1 ok
+4345-4.all-private-use [r,rJ,rB] | NEW 0/0 - {len-delta=0,FFFF-left=2,2nd-run-differs=false,stars-or-marks=false} | BEFORE 0/0 - {len-delta=0,FFFF-left=2,2nd-run-differs=false,stars-or-marks=false} | V050 0/0 - {len-delta=0,FFFF-left=2,2nd-run-differs=false,stars-or-marks=false} | V040 0/0 - {len-delta=0,FFFF-left=2,2nd-run-differs=false,stars-or-marks=false}
+4345-5.value-shown [rA,r] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 0/1 -
+4345-5.bare-hex-shown [rA,r] | NEW rA:0/1 -; r:1/1 - | BEFORE rA:0/1 -; r:1/1 - | V050 rA:0/1 -; r:1/1 - | V040 1/1 -
+4345-6.older-throw-doc [rJ,r,rT] | NEW 0/1 ok | BEFORE 0/1 ok | V050 rJ:THROW(redaction broke the JSON of a line); r+rT:0/1 BROKEN | V040 rJ:THROW(redaction broke the JSON of a line); r+rT:0/1 BROKEN
+4345-6.api-doc-empty-cookie [rJ,r,rT] | NEW 0/1 ok | BEFORE 0/1 ok | V050 rJ:THROW(redaction broke the JSON of a line); r+rT:0/1 BROKEN | V040 rJ:THROW(redaction broke the JSON of a line); r+rT:0/1 BROKEN
+5242-S1.a-sshpass [r,rT] | NEW 1/1 ok | BEFORE 1/1 ok | V050 1/1 ok | V040 0/1 BROKEN
+5242-S1.a-sshpass.nested [r,rT] | NEW 1/1 ok | BEFORE 1/1 ok | V050 1/1 ok | V040 r:1/1 ok; rT:0/1 BROKEN
+5242-S1.b-docker [r,rT] | NEW 1/1 ok | BEFORE 1/1 ok | V050 1/1 ok | V040 0/1 BROKEN
+5242-S1.b-docker.nested [r,rT] | NEW 1/1 ok | BEFORE 1/1 ok | V050 1/1 ok | V040 r:1/1 ok; rT:0/1 BROKEN
+5242-S1.c-sshpass-semicolon [r,rT] | NEW 1/1 ok | BEFORE 1/1 ok | V050 1/1 ok | V040 0/1 BROKEN
+5242-S1.c-sshpass-semicolon.nested [r,rT] | NEW 1/1 ok | BEFORE 1/1 ok | V050 1/1 ok | V040 r:1/1 ok; rT:0/1 BROKEN
+5242-S2.a-member [r,rT] | NEW 1/2 ok | BEFORE 1/2 ok | V050 1/2 ok | V040 0/2 BROKEN
+5242-S2.b-list [r,rT] | NEW 2/2 ok | BEFORE 2/2 ok | V050 2/2 ok | V040 1/2 BROKEN
+5242-S2.c-echo [r,rT] | NEW 0/2 ok | BEFORE 0/2 ok | V050 0/2 BROKEN | V040 0/2 BROKEN
+5242-S2.d-bare-number [r,rT] | NEW 1/2 ok | BEFORE 1/2 ok | V050 1/2 ok | V040 2/2 ok
+3370-F5.rJ-netrc-copy [rJ] | NEW 1/2 ok | BEFORE 1/2 ok | V050 1/2 ok | V040 1/2 ok
+4345-3.list-with-blank [r,rT,rJ] | NEW 1/1 ok | BEFORE 1/1 ok | V050 1/1 ok | V040 1/1 ok
+API.md-empty-cookie-sentence [r,rT,rJ] | NEW 0/0 ok | BEFORE 0/0 ok | V050 r+rT:0/0 BROKEN; rJ:THROW(redaction broke the JSON of a line) | V040 r+rT:0/0 BROKEN; rJ:THROW(redaction broke the JSON of a line)
+3370-F5.rJ-netrc-alone [rJ,rT,rD] | NEW 1/1 ok | BEFORE 1/1 ok | V050 1/1 ok | V040 1/1 ok
+3370-F7d.without-netrc-line [r] | NEW 0/1 - {semicolons=1/1} | BEFORE 0/1 - {semicolons=1/1} | V050 0/1 - {semicolons=1/1} | V040 0/1 - {semicolons=1/1}
+4345-3.list-with-blank-16-digits [r] | NEW 1/1 ok | BEFORE 1/1 ok | V050 1/1 ok | V040 1/1 ok
+4345-3.list-no-blank-16-digits [r] | NEW 0/1 ok | BEFORE 0/1 ok | V050 0/1 ok | V040 0/1 BROKEN
+4345-2.token-in-comment-no-line-end [r,rT] | NEW 0/1 - | BEFORE 0/1 - | V050 0/1 - | V040 0/1 -
+3370-F4.periodic NEW 120kB=40ms,out=104 240kB=55ms,out=104 480kB=111ms,out=104 960kB=221ms,out=104
+3370-F4.periodic BEFORE 120kB=42ms,out=104 240kB=53ms,out=104 480kB=103ms,out=104 960kB=205ms,out=104
+3370-F4.periodic V050 120kB=32ms,out=104 240kB=51ms,out=104 480kB=85ms,out=104 960kB=170ms,out=104
+3370-F4.periodic V040 120kB=19ms,out=104 240kB=34ms,out=104 480kB=67ms,out=104 960kB=139ms,out=104

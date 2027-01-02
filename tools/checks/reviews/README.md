@@ -47,6 +47,23 @@ Not known any more: k3 (r13b), vu (r12c). k5 (r14b, r16) was the state under rev
 
 r09 and r12c are not named in a review.
 
+## The second run of all findings
+
+`recheck/` holds the programs of 2027-01-02. They run the findings of the 19 reviews in `reports/reviews/` against this checkout and three older versions, and say for each input what shows. Run them before 0.6.0 and compare with `recheck/expected/`, which was made on 2027-01-02: each line that differs is a finding that changed, but for the times. The result is in `reports/workflow-110/`.
+
+```bash
+for v in 62f197ed:62f197ed 832b6f55:v050 v0.4.0:rel040b; do
+  mkdir -p <versions>/${v#*:}; git archive ${v%:*} | tar -x -C <versions>/${v#*:}
+done
+export VERSIONS=<versions>
+bun tools/checks/reviews/recheck/recheck-1.ts          # the same for 2, 3 and 4
+bun tools/checks/reviews/recheck/recheck-4.ts probe    # and: entry
+bun tools/checks/reviews/recheck/recheck-5.ts A        # and: B, C, D
+bun tools/checks/reviews/recheck/verify.ts light       # and: scan, speed <f1|f2|new1|rd|dtime>
+```
+
+`NEW` in the outputs is this checkout, `BEFORE` is `next` without the rules of #110, `V050` and `V040` are the two release lines. `verify.ts node` needs the four versions of `core/patterns.ts` built for Node (`bun build --target=node --format=esm`) in the folder that `BUILT` names.
+
 ## Changed copies of the library
 
 About 20 programs also load a copy of the library with one to four changed lines, mostly an added export or one change taken back. The copies are not stored, only the changes. Make them before you run such a program:

@@ -1,0 +1,23 @@
+CONTROL-slow | naive expression, 16000 blanks | 194ms
+CONTROL-slow | naive expression, 32000 blanks | 739ms
+4ce3-Q2 path-midline no-blank | redact | NEW=CHANGED hits=1 | BEFORE=CHANGED hits=1 | V050=kept | V040=kept
+4ce3-Q2 backtick-file no-blank | redact | NEW=CHANGED hits=1 | BEFORE=CHANGED hits=1 | V050=kept | V040=kept
+4ce3-Q2 gap blank-behind-sign | redact | NEW=lines-showing=2,3 | BEFORE=lines-showing=2,3 | V050=lines-showing=1,2,3 | V040=lines-showing=1,2,3
+4ce3-Q2 gap no-blank | redact | NEW=lines-showing=none | BEFORE=lines-showing=none | V050=lines-showing=none | V040=lines-showing=none
+4ce3-Q5 no-blank 7digits | redact | NEW=shows value | BEFORE=shows value | V050=shows value | V040=shows value
+4ce3-Q5 no-blank holds-comma | redact | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q5 no-blank dotted | redact | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q5 no-blank brackets | redact | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q5 name password-name | redact | NEW=hidden | BEFORE=hidden | V050=shows value | V040=shows value
+4ce3-Q5 name pass-name | redact | NEW=hidden | BEFORE=hidden | V050=shows value | V040=shows value
+4ce3-Q5 name secret-name | redact | NEW=hidden | BEFORE=hidden | V050=shows value | V040=shows value
+4ce3-Q5 name token-name | redact | NEW=hidden | BEFORE=hidden | V050=shows value | V040=shows value
+4ce3-Q5 name storage-json | redact | NEW=shows value | BEFORE=shows value | V050=shows value | V040=shows value
+d997-F11 marker | redact | NEW=bare | BEFORE=bare | V050=quoted | V040=other
+d997-F4low tab len=9 | redactDeep | NEW=member=hidden written-copy=shows raw-copy=shows | BEFORE=member=hidden written-copy=shows raw-copy=shows | V050=member=shows written-copy=shows raw-copy=shows | V040=member=shows written-copy=shows raw-copy=shows
+d997-F4low newline len=9 | redactDeep | NEW=member=hidden written-copy=shows raw-copy=shows | BEFORE=member=hidden written-copy=shows raw-copy=shows | V050=member=shows written-copy=shows raw-copy=shows | V040=member=shows written-copy=shows raw-copy=shows
+d997-F4low tab-long len=15 | redactDeep | NEW=member=hidden written-copy=hidden raw-copy=hidden | BEFORE=member=hidden written-copy=hidden raw-copy=hidden | V050=member=shows written-copy=shows raw-copy=shows | V040=member=shows written-copy=shows raw-copy=shows
+d997-F10 kinds | redact twice | NEW=first=private-key+private-key+private-key second=assignment+private-key+private-key key-shown=false | BEFORE=first=private-key+private-key+private-key second=assignment+private-key+private-key key-shown=false | V050=first=private-key second=private-key key-shown=false | V040=first=private-key second=private-key key-shown=false
+7569-F6 link-end-2 | redactText | NEW=hidden array-tail=LOST | BEFORE=hidden array-tail=LOST | V050=hidden array-tail=LOST | V040=shows V array-tail=kept
+7569-F6 link-end-2 | redact | NEW=hidden array-tail=LOST | BEFORE=hidden array-tail=LOST | V050=hidden array-tail=LOST | V040=shows V array-tail=kept
+7569-F6 link-end-2 | redactJsonLine(str) | NEW=hidden array-tail=LOST | BEFORE=hidden array-tail=LOST | V050=hidden array-tail=LOST | V040=shows V array-tail=kept

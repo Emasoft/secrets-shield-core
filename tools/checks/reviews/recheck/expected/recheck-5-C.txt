@@ -1,0 +1,175 @@
+C-L1-sshpass-run-v-rest | redactText | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-sshpass-run-v-rest | redactBlocks | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-sshpass-run-rest-v | redactText | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-sshpass-run-rest-v | redactBlocks | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-sshpass-ticks-v-rest | redactText | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-sshpass-ticks-v-rest | redactBlocks | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-sshpass-ticks-rest-v | redactText | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-sshpass-ticks-rest-v | redactBlocks | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-sshpass-tab-v-rest | redactText | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-sshpass-tab-v-rest | redactBlocks | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-sshpass-tab-rest-v | redactText | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-sshpass-tab-rest-v | redactBlocks | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-sshpass-line-v-rest | redactText | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-sshpass-line-v-rest | redactBlocks | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-sshpass-line-rest-v | redactText | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-sshpass-line-rest-v | redactBlocks | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-sshpass-option-v-rest | redactText | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-sshpass-option-v-rest | redactBlocks | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-sshpass-option-rest-v | redactText | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-sshpass-option-rest-v | redactBlocks | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-sshpass-atab-v-rest | redactText | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-sshpass-atab-v-rest | redactBlocks | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-sshpass-atab-rest-v | redactText | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-sshpass-atab-rest-v | redactBlocks | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-docker-run-v-rest | redactText | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-docker-run-v-rest | redactBlocks | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-docker-run-rest-v | redactText | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-docker-run-rest-v | redactBlocks | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-docker-ticks-v-rest | redactText | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-docker-ticks-v-rest | redactBlocks | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-docker-ticks-rest-v | redactText | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-docker-ticks-rest-v | redactBlocks | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-docker-tab-v-rest | redactText | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-docker-tab-v-rest | redactBlocks | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-docker-tab-rest-v | redactText | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-docker-tab-rest-v | redactBlocks | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-docker-line-v-rest | redactText | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-docker-line-v-rest | redactBlocks | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-docker-line-rest-v | redactText | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-docker-line-rest-v | redactBlocks | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-docker-option-v-rest | redactText | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-docker-option-v-rest | redactBlocks | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-docker-option-rest-v | redactText | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-docker-option-rest-v | redactBlocks | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-docker-atab-v-rest | redactText | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-docker-atab-v-rest | redactBlocks | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-docker-atab-rest-v | redactText | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L1-docker-atab-rest-v | redactBlocks | NEW: rest=0/1 || BEFORE: rest=0/1 || V050: rest=0/1 || V040: rest=1/1
+C-L2-sshpass-zero | redactJsonLine | ALL: v=0/2
+C-L2-sshpass-zero | redactText | ALL: v=0/2
+C-L2-sshpass-zero | redact | ALL: v=0/2
+C-L2-curl-zero | redactJsonLine | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=2/2
+C-L2-curl-zero | redactText | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=2/2
+C-L2-curl-zero | redact | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=2/2
+C-L2-mysql-zero | redactJsonLine | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=2/2
+C-L2-mysql-zero | redactText | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=2/2
+C-L2-mysql-zero | redact | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=2/2
+C-L2-openssl-zero | redactJsonLine | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=2/2
+C-L2-openssl-zero | redactText | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=2/2
+C-L2-openssl-zero | redact | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=2/2
+C-L2-sshpass-red | redactJsonLine | ALL: v=0/2
+C-L2-sshpass-red | redactText | ALL: v=0/2
+C-L2-sshpass-red | redact | ALL: v=0/2
+C-L2-sshpass-erase | redactJsonLine | ALL: v=0/2
+C-L2-sshpass-erase | redactText | ALL: v=0/2
+C-L2-sshpass-erase | redact | ALL: v=0/2
+C-L2-sshpass-charset | redactJsonLine | ALL: v=0/2
+C-L2-sshpass-charset | redactText | ALL: v=0/2
+C-L2-sshpass-charset | redact | ALL: v=0/2
+C-L3 | redactText | ALL: rest=0/1
+C-L3 | redactBlocks | ALL: rest=0/1
+C-B1-sshpass-name-sq | redact | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=2/2
+C-B1-sshpass-name-sq | redactText | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=2/2
+C-B1-sshpass-name-sq | redactAll | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=2/2
+C-B1-sshpass-name-sq | redactJsonLine | NEW: v=1/2 || BEFORE: v=1/2 || V050: v=1/2 || V040: v=2/2
+C-B1-sshpass-name-sq | redactDeep | NEW: v=1/2 || BEFORE: v=1/2 || V050: v=1/2 || V040: v=2/2
+C-B1-sshpass-name-tick | redact | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=2/2
+C-B1-sshpass-name-tick | redactText | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=2/2
+C-B1-sshpass-name-tick | redactAll | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=2/2
+C-B1-sshpass-name-tick | redactJsonLine | NEW: v=1/2 || BEFORE: v=1/2 || V050: v=1/2 || V040: v=2/2
+C-B1-sshpass-name-tick | redactDeep | NEW: v=1/2 || BEFORE: v=1/2 || V050: v=1/2 || V040: v=2/2
+C-B1-sshpass-tok-sq | redact | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=2/2
+C-B1-sshpass-tok-sq | redactText | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=2/2
+C-B1-sshpass-tok-sq | redactAll | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=2/2
+C-B1-sshpass-tok-sq | redactJsonLine | NEW: v=1/2 || BEFORE: v=1/2 || V050: v=1/2 || V040: v=2/2
+C-B1-sshpass-tok-sq | redactDeep | NEW: v=1/2 || BEFORE: v=1/2 || V050: v=1/2 || V040: v=2/2
+C-B1-sshpass-tok-tick | redact | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=2/2
+C-B1-sshpass-tok-tick | redactText | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=2/2
+C-B1-sshpass-tok-tick | redactAll | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=2/2
+C-B1-sshpass-tok-tick | redactJsonLine | NEW: v=1/2 || BEFORE: v=1/2 || V050: v=1/2 || V040: v=2/2
+C-B1-sshpass-tok-tick | redactDeep | NEW: v=1/2 || BEFORE: v=1/2 || V050: v=1/2 || V040: v=2/2
+C-B1-sshpass-colon-sq | redact | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 inner! || V040: v=2/2
+C-B1-sshpass-colon-sq | redactText | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 inner! || V040: v=2/2
+C-B1-sshpass-colon-sq | redactAll | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 inner! || V040: v=2/2
+C-B1-sshpass-colon-sq | redactJsonLine | ALL: v=2/2
+C-B1-sshpass-colon-sq | redactDeep | ALL: v=2/2
+C-B1-sshpass-colon-tick | redact | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 inner! || V040: v=2/2
+C-B1-sshpass-colon-tick | redactText | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 inner! || V040: v=2/2
+C-B1-sshpass-colon-tick | redactAll | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 inner! || V040: v=2/2
+C-B1-sshpass-colon-tick | redactJsonLine | ALL: v=2/2
+C-B1-sshpass-colon-tick | redactDeep | ALL: v=2/2
+C-B1-docker-name-sq | redact | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=2/2
+C-B1-docker-name-sq | redactText | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=2/2
+C-B1-docker-name-sq | redactAll | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=2/2
+C-B1-docker-name-sq | redactJsonLine | NEW: v=1/2 || BEFORE: v=1/2 || V050: v=1/2 || V040: v=2/2
+C-B1-docker-name-sq | redactDeep | NEW: v=1/2 || BEFORE: v=1/2 || V050: v=1/2 || V040: v=2/2
+C-B1-curl-name-sq | redact | NEW: v=1/2 || BEFORE: v=1/2 || V050: v=1/2 || V040: v=2/2
+C-B1-curl-name-sq | redactText | NEW: v=1/2 || BEFORE: v=1/2 || V050: v=1/2 || V040: v=2/2
+C-B1-curl-name-sq | redactAll | NEW: v=1/2 || BEFORE: v=1/2 || V050: v=1/2 || V040: v=2/2
+C-B1-curl-name-sq | redactJsonLine | NEW: v=1/2 || BEFORE: v=1/2 || V050: v=1/2 || V040: v=2/2
+C-B1-curl-name-sq | redactDeep | NEW: v=1/2 || BEFORE: v=1/2 || V050: v=1/2 || V040: v=2/2
+C-B1-mysql-name-sq | redact | NEW: v=1/2 || BEFORE: v=1/2 || V050: v=1/2 || V040: v=2/2
+C-B1-mysql-name-sq | redactText | NEW: v=1/2 || BEFORE: v=1/2 || V050: v=1/2 || V040: v=2/2
+C-B1-mysql-name-sq | redactAll | NEW: v=1/2 || BEFORE: v=1/2 || V050: v=1/2 || V040: v=2/2
+C-B1-mysql-name-sq | redactJsonLine | NEW: v=1/2 || BEFORE: v=1/2 || V050: v=1/2 || V040: v=2/2
+C-B1-mysql-name-sq | redactDeep | NEW: v=1/2 || BEFORE: v=1/2 || V050: v=1/2 || V040: v=2/2
+C-B2-tail-quote | redact | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=0/2 json!
+C-B2-tail-quote | redactText | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=0/2 json!
+C-B2-tail-quote | redactJsonLine | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=0/2 json!
+C-B2-tail-quote | redactAll | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=0/2 json!
+C-B2-head-quote | redact | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=0/2 json!
+C-B2-head-quote | redactText | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=0/2 json!
+C-B2-head-quote | redactJsonLine | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=0/2 json!
+C-B2-head-quote | redactAll | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=0/2 json!
+C-B2-quote-brace | redact | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=0/2 json!
+C-B2-quote-brace | redactText | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=0/2 json!
+C-B2-quote-brace | redactJsonLine | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=0/2 json!
+C-B2-quote-brace | redactAll | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=0/2 json!
+C-B2-docker | redact | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=0/2 json!
+C-B2-docker | redactText | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=0/2 json!
+C-B2-docker | redactJsonLine | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=0/2 json!
+C-B2-docker | redactAll | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 || V040: v=0/2 json!
+C-B2-no-name | redact | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 json! || V040: v=2/2
+C-B2-no-name | redactText | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 json! || V040: v=2/2
+C-B2-no-name | redactJsonLine | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 json! || V040: v=2/2
+C-B2-no-name | redactAll | NEW: v=0/2 || BEFORE: v=0/2 || V050: v=0/2 json! || V040: v=2/2
+C-B3-list | redact | NEW: a=0/2 b=0/2 || BEFORE: a=0/2 b=0/2 || V050: a=0/2 b=0/2 json! || V040: a=0/2 b=0/2 json!
+C-B3-list | redactText | NEW: a=0/2 b=0/2 || BEFORE: a=0/2 b=0/2 || V050: a=0/2 b=0/2 json! || V040: a=0/2 b=0/2 json!
+C-B3-list | redactJsonLine | NEW: a=0/2 b=0/2 || BEFORE: a=0/2 b=0/2 || V050: a=0/2 b=0/2 json! || V040: a=0/2 b=0/2 json!
+C-B3-list | redactAll | NEW: a=0/2 b=0/2 || BEFORE: a=0/2 b=0/2 || V050: a=0/2 b=0/2 json! || V040: a=0/2 b=0/2 json!
+C-B3-exponent | redact | NEW: n=0/2 || BEFORE: n=0/2 || V050: n=0/2 json! || V040: n=0/2 json!
+C-B3-exponent | redactText | NEW: n=0/2 || BEFORE: n=0/2 || V050: n=0/2 json! || V040: n=0/2 json!
+C-B3-exponent | redactJsonLine | NEW: n=0/2 || BEFORE: n=0/2 || V050: n=0/2 json! || V040: n=0/2 json!
+C-B3-exponent | redactAll | NEW: n=0/2 || BEFORE: n=0/2 || V050: n=0/2 json! || V040: n=0/2 json!
+C-B3-words | redact | NEW: n=0/2 || BEFORE: n=0/2 || V050: n=0/2 json! || V040: n=0/2 json!
+C-B3-words | redactText | NEW: n=0/2 || BEFORE: n=0/2 || V050: n=0/2 json! || V040: n=0/2 json!
+C-B3-words | redactJsonLine | NEW: n=0/2 || BEFORE: n=0/2 || V050: n=0/2 json! || V040: n=0/2 json!
+C-B3-words | redactAll | NEW: n=0/2 || BEFORE: n=0/2 || V050: n=0/2 json! || V040: n=0/2 json!
+C-B3-one-doc | redact | NEW: a=0/2 b=0/2 || BEFORE: a=0/2 b=0/2 || V050: a=0/2 b=0/2 json! || V040: a=0/2 b=0/2 json!
+C-B3-one-doc | redactText | NEW: a=0/2 b=0/2 || BEFORE: a=0/2 b=0/2 || V050: a=0/2 b=0/2 json! || V040: a=0/2 b=0/2 json!
+C-B3-one-doc | redactJsonLine | ALL: a=1/2 b=1/2
+C-B3-one-doc | redactAll | NEW: a=0/2 b=0/2 || BEFORE: a=0/2 b=0/2 || V050: a=0/2 b=0/2 json! || V040: a=0/2 b=0/2 json!
+C-B4-config | redact | NEW: n=1/2 || BEFORE: n=1/2 || V050: n=1/2 || V040: n=2/2
+C-B4-config | redactText | NEW: n=1/2 || BEFORE: n=1/2 || V050: n=1/2 || V040: n=2/2
+C-B4-config | redactJsonLine | NEW: n=1/2 || BEFORE: n=1/2 || V050: n=1/2 || V040: n=2/2
+C-B4-sshpass | redact | NEW: n=1/2 || BEFORE: n=1/2 || V050: n=1/2 || V040: n=2/2
+C-B4-sshpass | redactText | NEW: n=1/2 || BEFORE: n=1/2 || V050: n=1/2 || V040: n=2/2
+C-B4-sshpass | redactJsonLine | NEW: n=1/2 || BEFORE: n=1/2 || V050: n=1/2 || V040: n=2/2
+C-B4-curl | redact | NEW: a=1/2 b=1/2 || BEFORE: a=1/2 b=1/2 || V050: a=1/2 b=1/2 || V040: a=2/2 b=2/2
+C-B4-curl | redactText | NEW: a=1/2 b=1/2 || BEFORE: a=1/2 b=1/2 || V050: a=1/2 b=1/2 || V040: a=2/2 b=2/2
+C-B4-curl | redactJsonLine | NEW: a=1/2 b=1/2 || BEFORE: a=1/2 b=1/2 || V050: a=1/2 b=1/2 || V040: a=2/2 b=2/2
+C-H1 | redactText | NEW: lost:[git checkout release-2026-01-15 end] || BEFORE: lost:[git checkout release-2026-01-15 end] || V050: lost:[git checkout release-2026-01-15 end] || V040: ok
+C-S1-docker | redact | NEW: w=1/1 rerun! || BEFORE: w=1/1 rerun! || V050: w=1/1 rerun! || V040: w=1/1
+C-S1-docker | redactText | NEW: w=1/1 rerun! || BEFORE: w=1/1 rerun! || V050: w=1/1 rerun! || V040: w=1/1
+C-S1-docker | redactJsonLine | NEW: w=1/1 rerun! || BEFORE: w=1/1 rerun! || V050: w=1/1 rerun! || V040: w=1/1
+C-S1-docker | redactAll | NEW: w=1/1 rerun! || BEFORE: w=1/1 rerun! || V050: w=1/1 rerun! || V040: w=1/1
+C-S1-sshpass | redact | NEW: w=1/1 rerun! || BEFORE: w=1/1 rerun! || V050: w=1/1 rerun! || V040: w=1/1
+C-S1-sshpass | redactText | NEW: w=1/1 rerun! || BEFORE: w=1/1 rerun! || V050: w=1/1 rerun! || V040: w=1/1
+C-S1-sshpass | redactJsonLine | NEW: w=1/1 rerun! || BEFORE: w=1/1 rerun! || V050: w=1/1 rerun! || V040: w=1/1
+C-S1-sshpass | redactAll | NEW: w=1/1 rerun! || BEFORE: w=1/1 rerun! || V050: w=1/1 rerun! || V040: w=1/1
+C-S1-curl | redact | NEW: w=1/1 rerun! || BEFORE: w=1/1 rerun! || V050: w=1/1 rerun! || V040: w=1/1
+C-S1-curl | redactText | NEW: w=1/1 rerun! || BEFORE: w=1/1 rerun! || V050: w=1/1 rerun! || V040: w=1/1
+C-S1-curl | redactJsonLine | NEW: w=1/1 rerun! || BEFORE: w=1/1 rerun! || V050: w=1/1 rerun! || V040: w=1/1
+C-S1-curl | redactAll | NEW: w=1/1 rerun! || BEFORE: w=1/1 rerun! || V050: w=1/1 rerun! || V040: w=1/1
+done C in 407 ms, 174 lines

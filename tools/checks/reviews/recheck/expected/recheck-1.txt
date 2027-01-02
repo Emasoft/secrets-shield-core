@@ -1,0 +1,81 @@
+plant-broken-json: BROKEN
+T1-small | NEW: ok | BEFORE: ok | V050: shows rest in x | V040: shows rest in x | PLANT: shows rest in x
+L1 | NEW: ok | BEFORE: ok | V050: shows rest in x | V040: shows rest in x, BROKEN x | PLANT: shows rest in x
+L1-two-lines | NEW: ok | BEFORE: ok | V050: shows rest in x | V040: shows rest in x | PLANT: shows rest in x
+L2 sign $ | NEW: ok | BEFORE: ok | V050: shows rest | V040: shows rest | PLANT: shows rest
+L2 sign < | NEW: ok | BEFORE: ok | V050: shows rest | V040: shows rest | PLANT: shows rest
+L2 sign > | NEW: ok | BEFORE: ok | V050: shows rest | V040: shows rest | PLANT: shows rest
+L2 sign + | NEW: ok | BEFORE: ok | V050: shows rest | V040: shows rest | PLANT: shows rest
+L2-two-char-rest | NEW: ok | BEFORE: ok | V050: shows 2-char rest | V040: shows 2-char rest | PLANT: ok
+L3 | NEW: ok | BEFORE: ok | V050: shows rest in x | V040: shows rest in x | PLANT: shows rest in x
+L3-control-without-log | NEW: ok | BEFORE: ok | V050: shows rest in x | V040: shows rest in x | PLANT: shows rest in x
+L4a | NEW: shows head in x, shows rest in x | BEFORE: shows head in x, shows rest in x | V050: shows head in x, shows rest in x | V040: shows head in x, shows rest in x | PLANT: shows head in x, shows rest in x
+L4b | NEW: shows rest in x | BEFORE: shows rest in x | V050: shows rest in x | V040: shows rest in x | PLANT: shows rest in x
+L5 sshpass | NEW: ok | BEFORE: ok | V050: ok | V040: ok | PLANT: shows rest behind tool pw
+L5 mysql | NEW: ok | BEFORE: ok | V050: ok | V040: ok | PLANT: shows rest behind tool pw
+D1 two tokens one kind | NEW: BROKEN | BEFORE: BROKEN | V050: BROKEN | V040: BROKEN | PLANT: shows token
+D1 two kinds (control) | NEW: ok | BEFORE: ok | V050: BROKEN | V040: BROKEN | PLANT: ok
+D2a block ending }] | NEW: block BROKEN | BEFORE: block BROKEN | V050: ok | V040: block BROKEN | PLANT: number shows
+D2b document line in a string | NEW: inner line BROKEN [Text]; number shows [redact] | BEFORE: inner line BROKEN [Text]; number shows [redact] | V050: ok [Text]; number shows [redact] | V040: inner line BROKEN [Text]; number shows [redact] | PLANT: number shows
+D3 7 open lines | NEW: ok | BEFORE: ok | V050: ok | V040: block BROKEN | PLANT: number shows
+D3 8 open lines | NEW: block BROKEN | BEFORE: block BROKEN | V050: ok | V040: block BROKEN | PLANT: number shows
+F1 plain | NEW: ok | BEFORE: ok | V050: ok | V040: shows jwt | PLANT: shows jwt
+F1 in JSON | NEW: ok [redact,Text,JsonLine,Blocks]; BROKEN [Ansi] | BEFORE: ok [redact,Text,JsonLine,Blocks]; BROKEN [Ansi] | V050: ok [redact,Text,JsonLine,Blocks]; BROKEN [Ansi] | V040: shows jwt | PLANT: shows jwt
+F1 cut by \e[m in JSON | NEW: ok [redact,JsonLine]; BROKEN [Ansi] | BEFORE: ok [redact,JsonLine]; BROKEN [Ansi] | V050: ok [redact,JsonLine]; BROKEN [Ansi] | V040: shows jwt [redact,Ansi]; ok [JsonLine] | PLANT: shows jwt
+F2 named | NEW: shows second piece [redact,Text]; ok [Ansi] | BEFORE: shows second piece [redact,Text]; ok [Ansi] | V050: shows second piece [redact,Text]; ok [Ansi] | V040: shows first piece of token, shows second piece | PLANT: shows first piece of token, shows second piece
+F2 named cut at 10 | NEW: shows second piece [redact,Text]; ok [Ansi] | BEFORE: shows second piece [redact,Text]; ok [Ansi] | V050: shows second piece [redact,Text]; ok [Ansi] | V040: shows first piece, shows second piece | PLANT: shows first piece, shows second piece
+F2 named cut at 20 | NEW: shows second piece [redact,Text]; ok [Ansi] | BEFORE: shows second piece [redact,Text]; ok [Ansi] | V050: shows second piece [redact,Text]; ok [Ansi] | V040: shows first piece, shows second piece | PLANT: shows first piece, shows second piece
+F2 named cut at 28 | NEW: shows second piece [redact,Text]; ok [Ansi] | BEFORE: shows second piece [redact,Text]; ok [Ansi] | V050: shows second piece [redact,Text]; ok [Ansi] | V040: shows first piece, shows second piece | PLANT: shows first piece, shows second piece
+F2 bare, real ESC | NEW: shows first piece, shows second piece | BEFORE: shows first piece, shows second piece | V050: shows first piece, shows second piece | V040: shows first piece, shows second piece | PLANT: shows first piece, shows second piece
+F2 bare | NEW: shows second piece [redact,Text]; ok [Ansi] | BEFORE: shows second piece [redact,Text]; ok [Ansi] | V050: shows second piece [redact,Text]; ok [Ansi] | V040: shows first piece, shows second piece | PLANT: shows first piece, shows second piece
+F2 link broken by link | NEW: ok | BEFORE: ok | V050: ok | V040: shows first piece | PLANT: shows first piece
+F3 \n | NEW: ok | BEFORE: ok | V050: BROKEN [redact,Text]; ok [JsonLine] | V040: ok | PLANT: shows token
+F3 \t | NEW: ok | BEFORE: ok | V050: BROKEN [redact,Text]; ok [JsonLine] | V040: ok | PLANT: shows token
+F3 \r | NEW: ok | BEFORE: ok | V050: BROKEN [redact,Text]; ok [JsonLine] | V040: ok | PLANT: shows token
+F3 \/ | NEW: ok | BEFORE: ok | V050: ok | V040: ok | PLANT: shows token
+F3 \u0041 | NEW: ok | BEFORE: ok | V050: BROKEN [redact,Text]; ok [JsonLine] | V040: ok | PLANT: shows token
+F4 8 digits | NEW: shows 1 of 2 copies (first) | BEFORE: shows 1 of 2 copies (first) | V050: shows 1 of 2 copies (first) | V040: shows 1 of 2 copies (first) | PLANT: shows 2 of 2 copies (first)
+F4 15 digits | NEW: shows 1 of 2 copies (first) | BEFORE: shows 1 of 2 copies (first) | V050: shows 1 of 2 copies (first) | V040: ok | PLANT: shows 2 of 2 copies (first)
+N1 number 3 chars | NEW: number shows | BEFORE: number shows | V050: number shows | V040: BROKEN [redact,Text]; THROW Error redaction broke the JSON of a line [JsonLine] | PLANT: number shows
+N1 number 3 chars | NEW: number shows | BEFORE: number shows | V050: number shows | V040: BROKEN [redact,Text]; THROW Error redaction broke the JSON of a line [JsonLine] | PLANT: number shows
+L5 sshpass rest 6 | NEW: ok | BEFORE: ok | V050: ok | V040: no mark behind the option | PLANT: shows rest behind tool pw
+L5 mysql rest 6 | NEW: ok | BEFORE: ok | V050: ok | V040: no mark behind the option | PLANT: shows rest behind tool pw
+L5 docker rest 6 | NEW: ok | BEFORE: ok | V050: ok | V040: no mark behind the option | PLANT: shows rest behind tool pw
+L5 sshpass rest 8 | NEW: ok | BEFORE: ok | V050: ok | V040: no mark behind the option | PLANT: shows rest behind tool pw
+L5 mysql rest 8 | NEW: ok | BEFORE: ok | V050: ok | V040: no mark behind the option | PLANT: shows rest behind tool pw
+L5 docker rest 8 | NEW: ok | BEFORE: ok | V050: ok | V040: no mark behind the option | PLANT: shows rest behind tool pw
+L5 sshpass rest 16 | NEW: ok | BEFORE: ok | V050: ok | V040: no mark behind the option | PLANT: shows rest behind tool pw
+L5 mysql rest 16 | NEW: ok | BEFORE: ok | V050: ok | V040: no mark behind the option | PLANT: shows rest behind tool pw
+L5 docker rest 16 | NEW: ok | BEFORE: ok | V050: ok | V040: no mark behind the option | PLANT: shows rest behind tool pw
+L2-two-char-rest, whole value | NEW: ok | BEFORE: ok | V050: shows 2-char rest | V040: shows 2-char rest | PLANT: shows whole value, shows 10-char head
+N2 count | NEW: count 1, new opening brackets 1 [redact,JsonLine]; count 2, new opening brackets 1 [Text] | BEFORE: count 1, new opening brackets 1 [redact,JsonLine]; count 2, new opening brackets 1 [Text] | V050: count 1, new opening brackets 1 [redact,JsonLine]; count 2, new opening brackets 1 [Text] | V040: count 0, new opening brackets 0, shows key [redact]; count 1, new opening brackets 1 [Text,JsonLine] | PLANT: count 0, new opening brackets 0, shows key
+N3 sk- | NEW: masks whole text | BEFORE: masks whole text | V050: masks whole text | V040: ok | PLANT: shows key
+N3 sk_live | NEW: masks whole text | BEFORE: masks whole text | V050: masks whole text | V040: ok | PLANT: shows key
+N4 redact (126 shapes) | NEW: outer broken 0, inner broken 0, throw 0 | BEFORE: outer broken 0, inner broken 0, throw 0 | V050: outer broken 0, inner broken 0, throw 0 | V040: outer broken 0, inner broken 0, throw 0 | PLANT: outer broken 0, inner broken 0, throw 0
+N4 redactText (126 shapes) | NEW: outer broken 0, inner broken 0, throw 0 | BEFORE: outer broken 0, inner broken 0, throw 0 | V050: outer broken 0, inner broken 0, throw 0 | V040: outer broken 0, inner broken 0, throw 0 | PLANT: outer broken 0, inner broken 0, throw 0
+N4 redactJsonLine (126 shapes) | NEW: outer broken 0, inner broken 0, throw 0 | BEFORE: outer broken 0, inner broken 0, throw 0 | V050: outer broken 0, inner broken 0, throw 0 | V040: outer broken 0, inner broken 0, throw 0 | PLANT: outer broken 0, inner broken 0, throw 0
+N5 member name | NEW: ok | BEFORE: ok | V050: shows value | V040: shows value | PLANT: shows value
+N6 README | NEW: ok | BEFORE: ok | V050: ok | V040: ok | PLANT: ok
+N6 npm run | NEW: ok | BEFORE: ok | V050: ok | V040: ok | PLANT: ok
+N6 README redact, 60 forms, how many lose the ordinary word | NEW: 0 | BEFORE: 0 | V050: 0 | V040: 0 | PLANT: 0
+N6 README redactText, 60 forms, how many lose the ordinary word | NEW: 0 | BEFORE: 0 | V050: 0 | V040: 0 | PLANT: 0
+N6 npm redact, 60 forms, how many lose the ordinary word | NEW: 0 | BEFORE: 0 | V050: 0 | V040: 0 | PLANT: 0
+N6 npm redactText, 60 forms, how many lose the ordinary word | NEW: 0 | BEFORE: 0 | V050: 0 | V040: 0 | PLANT: 0
+F1 JSON redactAnsi hit kinds | NEW: jwt+ansi-unlocated | BEFORE: jwt+ansi-unlocated | V050: jwt+ansi-unlocated | V040: none | PLANT: none
+L4a member behind | NEW: shows rest in x | BEFORE: shows rest in x | V050: shows rest in x | V040: shows rest in x | PLANT: shows rest in x
+L4a no own hit | NEW: shows head in x, shows rest in x | BEFORE: shows head in x, shows rest in x | V050: shows head in x, shows rest in x | V040: shows head in x, shows rest in x | PLANT: shows head in x, shows rest in x
+S1 true | NEW: line same/0; plan {} stretches 0; count {} | BEFORE: line same/0; no scanner | V050: line changed/1; plan {"assignment":1} stretches 1; count {"assignment":1} | V040: line changed/1; plan {"assignment":1} stretches 1; count {"assignment":1}
+S1 [] | NEW: line same/0; plan {} stretches 0; count {} | BEFORE: line same/0; no scanner | V050: line changed/1; plan {"assignment":1} stretches 1; count {"assignment":1} | V040: line changed/1; plan {"assignment":1} stretches 1; count {"assignment":1}
+S1 null | NEW: line same/0; plan {} stretches 0; count {} | BEFORE: line same/0; no scanner | V050: line changed/1; plan {"assignment":1} stretches 1; count {"assignment":1} | V040: line changed/1; plan {"assignment":1} stretches 1; count {"assignment":1}
+S1 {} | NEW: line same/0; plan {} stretches 0; count {} | BEFORE: line same/0; no scanner | V050: line changed/1; plan {"assignment":1} stretches 1; count {"assignment":1} | V040: line changed/1; plan {"assignment":1} stretches 1; count {"assignment":1}
+S1 true + key line | NEW: line same/0 changed/1; plan {"assignment":1} stretches 1; count {"assignment":1} | BEFORE: line same/0 changed/1; no scanner | V050: line changed/1 changed/1; plan {"assignment":2} stretches 2; count {"assignment":2} | V040: line changed/1 changed/1; plan {"assignment":2} stretches 2; count {"assignment":2}
+S2 cookie,7 | NEW: line changed/1; plan {"json-unredactable":1} NULL; count {"json-unredactable":1} | BEFORE: line changed/1; no scanner | V050: line THROW; plan {"json-unredactable":1} NULL; count {"json-unredactable":1} | V040: line THROW; plan {"json-unredactable":1} NULL; count {"json-unredactable":1}
+S2 name,number,y | NEW: line changed/1; plan {"json-unredactable":1} NULL; count {"json-unredactable":1} | BEFORE: line changed/1; no scanner | V050: line changed/1; plan {"assignment":1} NULL; count {"assignment":1} | V040: line THROW; plan {"json-unredactable":1} NULL; count {"json-unredactable":1}
+S2 inner card string | NEW: line same/0; plan {"payment-card":1} stretches 1; count {"payment-card":1} | BEFORE: line same/0; no scanner | V050: line same/0; plan {"payment-card":1} stretches 1; count {"payment-card":1} | V040: line same/0; plan {"payment-card":1} stretches 1; count {"payment-card":1}
+S2 inner card number | NEW: line changed/1; plan {"assignment":1} stretches 1; count {"assignment":1} | BEFORE: line changed/1; no scanner | V050: line changed/1; plan {"assignment":1} stretches 1; count {"assignment":1} | V040: line changed/1; plan {"assignment":1} stretches 1; count {"assignment":1}
+S2 inner three items, 7, card string | NEW: line changed/1; plan {"assignment":1,"payment-card":1} stretches 2; count {"assignment":1,"payment-card":1} | BEFORE: line changed/1; no scanner | V050: line changed/1; plan {"assignment":1,"payment-card":1} stretches 2; count {"assignment":1,"payment-card":1} | V040: line changed/1; plan {"assignment":1,"payment-card":1} stretches 2; count {"assignment":1,"payment-card":1}
+S2 inner three items, 7, card number | NEW: line changed/1; plan {"assignment":1} stretches 1; count {"assignment":1} | BEFORE: line changed/1; no scanner | V050: line changed/1; plan {"assignment":1} stretches 1; count {"assignment":1} | V040: line changed/1; plan {"assignment":1} stretches 1; count {"assignment":1}
+S2 inner three items, true, card string | NEW: line same/0; plan {"payment-card":1} stretches 1; count {"payment-card":1} | BEFORE: line same/0; no scanner | V050: line changed/1; plan {"assignment":1,"payment-card":1} stretches 2; count {"assignment":1,"payment-card":1} | V040: line changed/1; plan {"assignment":1,"payment-card":1} stretches 2; count {"assignment":1,"payment-card":1}
+S2 inner three items, true, card number | NEW: line changed/2; plan {"assignment":1} stretches 1; count {"assignment":2} | BEFORE: line changed/2; no scanner | V050: line changed/1; plan {"assignment":1} stretches 1; count {"assignment":1} | V040: line changed/1; plan {"assignment":1} stretches 1; count {"assignment":1}
+S2 cookie,7 + key line | NEW: line changed/1 changed/1; plan {"json-unredactable":1,"assignment":1} NULL; count {"json-unredactable":1,"assignment":1} | BEFORE: line changed/1 changed/1; no scanner | V050: line THROW; plan {"json-unredactable":1,"assignment":1} NULL; count {"json-unredactable":1,"assignment":1} | V040: line THROW; plan {"json-unredactable":1,"assignment":1} NULL; count {"json-unredactable":1,"assignment":1}
+S2 name,number + key line | NEW: line changed/1 changed/1; plan {"json-unredactable":1,"assignment":1} NULL; count {"json-unredactable":1,"assignment":1} | BEFORE: line changed/1 changed/1; no scanner | V050: line changed/1 changed/1; plan {"assignment":2} NULL; count {"assignment":2} | V040: line THROW; plan {"json-unredactable":1,"assignment":1} NULL; count {"json-unredactable":1,"assignment":1}

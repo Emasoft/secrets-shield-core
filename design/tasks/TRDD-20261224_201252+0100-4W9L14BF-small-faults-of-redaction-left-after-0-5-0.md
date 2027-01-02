@@ -4,7 +4,7 @@ title: Small faults of redaction left after 0.5.0
 column: backburner
 status: tasked
 created: 2026-12-24T20:12:52+0100
-updated: 2026-12-24T20:12:52+0100
+updated: 2027-01-02T09:17:38+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: bugfix
@@ -44,6 +44,7 @@ Found by the reviews of 0.5.0-rc8 and by the janitor on 2026-12-24. All of them 
 21. JSON inside a JSON string: with mysql -p or curl -u me: before a number and an open password: further left, redact and redactText break the inner document (rc8 and 0.5.0-rc9, not v0.4.0). redactAnsi masks the whole text when it cannot place a secret that written codes cut.
 22. Two keys glued together with a colour code in caret notation right in front (^[[0m<key><key>): the second one stays visible, also on the branch next, where hideGluedKeys hides it without the code. v0.4.0 hid it only when the same key stood a third time in the text.
 23. The rest of an unquoted value behind a sign (use password=<a>&<b>) stays visible in the middle of a line (secrets-shield-core#38, known miss rest-of-an-unquoted-value-behind-a-sign), as in v0.4.0. Proposal for 0.6.0: read on over & | < > # and a backslash when a letter or a digit follows and the rest does not read as name=value; not over brackets, which close what stands around the value. It is a new hiding rule: count the false hits on the real files of card item 14 first, then the owner decides.
+24. The findings of the second run of all reviews on 2027-01-02: reports/workflow-110/20270102_085410+0100-credential-files-and-old-reviews.md. Repair before 0.6.0, because real programs write these forms: an object of name and value with a session cookie through redactDeep (its number 2), a number in a list behind a string that ends in the name of a secret when a blank stands before it (4), a netrc password with a quote inside (5), the copies of a quoted value with a blank in front (6). Record as known misses or leave: 1, 3, 7 to 18, 20, 21. Also there: four kinds of documents that 0.5.0 keeps whole and next does not.
 
 
 

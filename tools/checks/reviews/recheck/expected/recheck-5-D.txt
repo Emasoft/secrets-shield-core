@@ -1,0 +1,42 @@
+D-B1-sshpass-link-end | redactText | ALL: v=0/1 w=0/1
+D-B1-sshpass-link-end | redactDeep | ALL: v=0/1 w=0/1
+D-B1-sshpass-link-end | redactJsonLine | ALL: v=0/1 w=0/1
+D-B1-sshpass-link-end | redact | NEW: v=0/1 w=1/1 || BEFORE: v=0/1 w=1/1 || V050: v=0/1 w=1/1 || V040: v=1/1 w=1/1
+D-B1-sshpass-plain | redactText | ALL: v=0/1 w=0/1
+D-B1-sshpass-plain | redactDeep | ALL: v=0/1 w=0/1
+D-B1-sshpass-plain | redactJsonLine | ALL: v=0/1 w=0/1
+D-B1-sshpass-plain | redact | NEW: v=0/1 w=1/1 || BEFORE: v=0/1 w=1/1 || V050: v=0/1 w=1/1 || V040: v=1/1 w=1/1
+D-B1-sshpass-none | redactText | ALL: v=0/1 w=0/1
+D-B1-sshpass-none | redactDeep | ALL: v=0/1 w=0/1
+D-B1-sshpass-none | redactJsonLine | ALL: v=0/1 w=0/1
+D-B1-sshpass-none | redact | NEW: v=0/1 w=1/1 || BEFORE: v=0/1 w=1/1 || V050: v=0/1 w=1/1 || V040: v=1/1 w=1/1
+D-B1-mysql-link-end | redactText | ALL: v=0/1 w=0/1
+D-B1-mysql-link-end | redactDeep | ALL: v=0/1 w=0/1
+D-B1-mysql-link-end | redactJsonLine | ALL: v=0/1 w=0/1
+D-B1-mysql-link-end | redact | NEW: v=0/1 w=1/1 || BEFORE: v=0/1 w=1/1 || V050: v=0/1 w=1/1 || V040: v=1/1 w=1/1
+D-B1-curl-link-end | redactText | ALL: v=0/1 w=0/1
+D-B1-curl-link-end | redactDeep | ALL: v=0/1 w=0/1
+D-B1-curl-link-end | redactJsonLine | ALL: v=0/1 w=0/1
+D-B1-curl-link-end | redact | NEW: v=0/1 w=1/1 || BEFORE: v=0/1 w=1/1 || V050: v=0/1 w=1/1 || V040: v=1/1 w=1/1
+D-B2-both-json | redactText | ALL: v=0/1 w=0/1
+D-B2-both-json | redactJsonLine | ALL: v=0/1 w=0/1
+D-B2-both-json | redactDeep | ALL: v=0/1 w=0/1
+D-B2-both-plain | redactText | ALL: v=0/1 w=0/1
+D-B2-both-plain | redact | ALL: v=0/1 w=0/1
+D-B2-no-w-json | redactText | ALL: v=0/1
+D-B2-no-w-json | redactJsonLine | ALL: v=0/1
+D-B2-no-w-json | redactDeep | ALL: v=0/1
+D-B2-no-w-plain | redactText | ALL: v=0/1
+D-B2-no-w-plain | redact | ALL: v=0/1
+D-B2-option-json | redactText | ALL: w=0/1
+D-B2-option-json | redactJsonLine | ALL: w=0/1
+D-B2-option-json | redactDeep | ALL: w=0/1
+D-B2-option-plain | redactText | ALL: w=0/1
+D-B2-option-plain | redact | ALL: w=0/1
+D-F1 | hideBoth | NEW: s shown 0, k shown 0 || BEFORE: s shown 0, k shown 0 || V050: s shown 0, k shown 0 || V040: no hideBoth
+D-F2 | hideBoth | NEW: inputs parse true, result parses true || BEFORE: inputs parse true, result parses true || V050: inputs parse true, result parses true || V040: no hideBoth
+D-F3 | hideBoth | NEW: well formed true, length 2 || BEFORE: well formed true, length 2 || V050: well formed true, length 2 || V040: no hideBoth
+D-F5-link-code | redactJsonLine | ALL: v=0/1 w=0/1 code-whole
+D-F5-link-code | redact | NEW: v=0/1 w=1/1 code-cut-before-;; || BEFORE: v=0/1 w=1/1 code-cut-before-;; || V050: v=0/1 w=1/1 code-cut-before-;; || V040: v=1/1 w=1/1 code-whole
+D-F5-link-code | redactText | ALL: v=0/1 w=0/1 code-whole
+done D in 259 ms, 41 lines

@@ -1,0 +1,190 @@
+CONTROL-shows | redact | NEW=shows v | BEFORE=shows v | V050=shows v | V040=shows v
+CONTROL-hidden | redact | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+CONTROL-plan | planRedaction | NEW=one stretch | BEFORE=one stretch | V050=one stretch | V040=one stretch
+d997-F1a | planRedaction | NEW=hidden restore=ok stretches=2 with-signs=0 own-value=card,v | BEFORE=hidden restore=ok stretches=2 with-signs=0 own-value=card,v | V050=hidden restore=ok stretches=2 with-signs=0 own-value=card,v | V040=hidden restore=ok stretches=2 with-signs=0 own-value=card,v
+d997-F1b | planRedaction | NEW=hidden restore=ok stretches=1 with-signs=0 own-value=none | BEFORE=hidden restore=ok stretches=1 with-signs=0 own-value=none | V050=hidden restore=ok stretches=1 with-signs=0 own-value=none | V040=hidden restore=ok stretches=1 with-signs=0 own-value=none
+d997-F1c | planRedaction | NEW=hidden restore=ok stretches=2 with-signs=0 own-value=card,v | BEFORE=hidden restore=ok stretches=2 with-signs=0 own-value=card,v | V050=hidden restore=ok stretches=2 with-signs=0 own-value=card,v | V040=hidden restore=ok stretches=2 with-signs=0 own-value=card,v
+d997-F4 v+w | redactDeep | NEW=hidden | BEFORE=hidden | V050=shows w | V040=shows w
+d997-F4 w+v | redactDeep | NEW=hidden | BEFORE=hidden | V050=shows w | V040=shows w
+d997-F4low tab | redactDeep | NEW=shows tail,head | BEFORE=shows tail,head | V050=shows tail,head | V040=shows tail,head
+d997-F4low newline | redactDeep | NEW=shows tail,head | BEFORE=shows tail,head | V050=shows tail,head | V040=shows tail,head
+d997-F5 | planRedaction | NEW=hidden restore=ok stretches=2 with-signs=0 own-value=card | BEFORE=hidden restore=ok stretches=2 with-signs=0 own-value=card | V050=hidden restore=ok stretches=2 with-signs=0 own-value=card | V040=hidden restore=ok stretches=2 with-signs=0 own-value=card
+d997-F6 obj | redact | NEW=hidden block=parses | BEFORE=hidden block=parses | V050=hidden block=BROKEN | V040=hidden block=BROKEN
+d997-F6 obj | redactText | NEW=hidden block=parses | BEFORE=hidden block=parses | V050=hidden block=BROKEN | V040=hidden block=BROKEN
+d997-F6 obj | redactAll | NEW=hidden block=parses | BEFORE=hidden block=parses | V050=hidden block=BROKEN | V040=hidden block=BROKEN
+d997-F6 log | redact | NEW=hidden block=parses | BEFORE=hidden block=parses | V050=hidden block=BROKEN | V040=hidden block=BROKEN
+d997-F6 log | redactText | NEW=hidden block=parses | BEFORE=hidden block=parses | V050=hidden block=BROKEN | V040=hidden block=BROKEN
+d997-F6 log | redactAll | NEW=hidden block=parses | BEFORE=hidden block=parses | V050=hidden block=BROKEN | V040=hidden block=BROKEN
+d997-F6 ok | redact | NEW=hidden block=parses | BEFORE=hidden block=parses | V050=hidden block=BROKEN | V040=hidden block=BROKEN
+d997-F6 ok | redactText | NEW=hidden block=parses | BEFORE=hidden block=parses | V050=hidden block=BROKEN | V040=hidden block=BROKEN
+d997-F6 ok | redactAll | NEW=hidden block=parses | BEFORE=hidden block=parses | V050=hidden block=BROKEN | V040=hidden block=BROKEN
+d997-F7 | redact | NEW=does-not-parse | BEFORE=does-not-parse | V050=does-not-parse | V040=does-not-parse
+d997-F8 bools | redactJsonLine | NEW=one-marker hits=1 | BEFORE=one-marker hits=1 | V050=one-marker hits=1 | V040=one-marker hits=1
+d997-F8 bools | redact | NEW=one-marker hits=1 | BEFORE=one-marker hits=1 | V050=one-marker hits=1 | V040=one-marker hits=1
+d997-F8 bools | redactText | NEW=one-marker hits=1 | BEFORE=one-marker hits=1 | V050=one-marker hits=1 | V040=one-marker hits=1
+d997-F8 empties | redactJsonLine | NEW=one-marker hits=1 | BEFORE=one-marker hits=1 | V050=one-marker hits=1 | V040=one-marker hits=1
+d997-F8 empties | redact | NEW=one-marker hits=1 | BEFORE=one-marker hits=1 | V050=one-marker hits=1 | V040=one-marker hits=1
+d997-F8 empties | redactText | NEW=one-marker hits=1 | BEFORE=one-marker hits=1 | V050=one-marker hits=1 | V040=one-marker hits=1
+d997-F8 null | redactJsonLine | NEW=one-marker hits=1 | BEFORE=one-marker hits=1 | V050=one-marker hits=1 | V040=one-marker hits=1
+d997-F8 null | redact | NEW=one-marker hits=1 | BEFORE=one-marker hits=1 | V050=one-marker hits=1 | V040=one-marker hits=1
+d997-F8 null | redactText | NEW=one-marker hits=1 | BEFORE=one-marker hits=1 | V050=one-marker hits=1 | V040=one-marker hits=1
+d997-F8 object | redactJsonLine | NEW=one-marker hits=1 | BEFORE=one-marker hits=1 | V050=one-marker hits=1 | V040=one-marker hits=1
+d997-F8 object | redact | NEW=one-marker hits=1 | BEFORE=one-marker hits=1 | V050=one-marker hits=1 | V040=one-marker hits=1
+d997-F8 object | redactText | NEW=one-marker hits=1 | BEFORE=one-marker hits=1 | V050=one-marker hits=1 | V040=one-marker hits=1
+d997-F9 | redact | NEW=parses hits=1 markers-started=1 | BEFORE=parses hits=1 markers-started=1 | V050=BROKEN hits=1 markers-started=1 | V040=BROKEN hits=1 markers-started=1
+d997-F9 | planRedaction | NEW=plan | BEFORE=plan | V050=plan | V040=plan
+d997-F10 | redact twice | NEW=CHANGES hits1=1 hits2=1 | BEFORE=CHANGES hits1=1 hits2=1 | V050=stable hits1=1 hits2=0 first-BROKEN second-BROKEN | V040=stable hits1=1 hits2=0 first-BROKEN second-BROKEN
+d997-F11 | redact | NEW=hidden bracket=BROKEN | BEFORE=hidden bracket=BROKEN | V050=hidden bracket=parses | V040=hidden bracket=BROKEN
+d997-F11 | redactText | NEW=hidden bracket=BROKEN | BEFORE=hidden bracket=BROKEN | V050=hidden bracket=parses | V040=hidden bracket=BROKEN
+7569-B1 env | redactJsonLine | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+7569-B1 env | redact | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+7569-B1 env | redactText | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+7569-B1 api_key | redactJsonLine | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+7569-B1 api_key | redact | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+7569-B1 api_key | redactText | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+7569-B1 in-doc | redactJsonLine | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+7569-B1 deep | redactDeep | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+7569-B2 text | redact | NEW=shows V | BEFORE=shows V | V050=shows V | V040=shows V
+7569-B2 text | redactText | NEW=shows V | BEFORE=shows V | V050=shows V | V040=shows V
+7569-B2 text | redactDeep | NEW=shows V | BEFORE=shows V | V050=shows V | V040=shows V
+7569-B2 text | redactJsonLine(str) | NEW=shows V | BEFORE=shows V | V050=shows V | V040=shows V
+7569-B2 text | redactAnsi | NEW=shows V | BEFORE=shows V | V050=shows V | V040=shows V
+7569-B2 doc-in-string | redact | NEW=shows V | BEFORE=shows V | V050=shows V | V040=hidden
+7569-B2 doc-in-string | redactText | NEW=shows V | BEFORE=shows V | V050=shows V | V040=hidden
+7569-B2 written-code-line | redact | NEW=shows V | BEFORE=shows V | V050=shows V | V040=hidden
+7569-B2 written-code-line | redactText | NEW=shows V | BEFORE=shows V | V050=shows V | V040=hidden
+7569-B2 no-code | redact | NEW=shows V | BEFORE=shows V | V050=shows V | V040=shows V
+7569-F1 with-old line | redactJsonLine | NEW=hidden hits=3 marker-behind-object=yes | BEFORE=hidden hits=3 marker-behind-object=yes | V050=hidden hits=3 marker-behind-object=yes | V040=hidden hits=1 marker-behind-object=no
+7569-F1 without-old line | redactJsonLine | NEW=hidden hits=3 marker-behind-object=yes | BEFORE=hidden hits=3 marker-behind-object=yes | V050=hidden hits=3 marker-behind-object=yes | V040=hidden hits=1 marker-behind-object=no
+7569-F1 without-old doc | redactJsonLine | NEW=hidden hits=3 marker-behind-object=yes | BEFORE=hidden hits=3 marker-behind-object=yes | V050=hidden hits=3 marker-behind-object=yes | V040=hidden hits=1 marker-behind-object=no
+7569-F2 raw | redactJsonLine | NEW=hidden hits=1 old-marker=lost | BEFORE=hidden hits=1 old-marker=lost | V050=hidden hits=1 old-marker=lost | V040=hidden hits=1 old-marker=lost
+7569-F2 encoded | redactJsonLine | NEW=hidden hits=1 old-marker=lost | BEFORE=hidden hits=1 old-marker=lost | V050=hidden hits=1 old-marker=lost | V040=hidden hits=1 old-marker=kept
+7569-F3 raw | redactText | NEW=hidden hits=2 markers=1 | BEFORE=hidden hits=2 markers=1 | V050=hidden hits=2 markers=1 | V040=shows V hits=0 markers=0
+7569-F3 raw | redact | NEW=hidden hits=2 markers=1 | BEFORE=hidden hits=2 markers=1 | V050=hidden hits=2 markers=1 | V040=shows V hits=0 markers=0
+7569-F3 encoded | redactText | NEW=hidden hits=2 markers=1 | BEFORE=hidden hits=2 markers=1 | V050=hidden hits=2 markers=1 | V040=hidden hits=1 markers=1
+7569-F3 encoded | redact | NEW=hidden hits=2 markers=1 | BEFORE=hidden hits=2 markers=1 | V050=hidden hits=2 markers=1 | V040=hidden hits=1 markers=1
+7569-F3 plain | redactText | NEW=hidden hits=1 markers=1 | BEFORE=hidden hits=1 markers=1 | V050=hidden hits=1 markers=1 | V040=shows V hits=0 markers=0
+7569-F3 plain | redact | NEW=hidden hits=1 markers=1 | BEFORE=hidden hits=1 markers=1 | V050=hidden hits=1 markers=1 | V040=shows V hits=0 markers=0
+7569-F4 url-newline | redact | NEW=hidden copies-shown=0 | BEFORE=hidden copies-shown=0 | V050=hidden copies-shown=0 | V040=hidden copies-shown=0
+7569-F4 url-newline | redactText | NEW=hidden copies-shown=0 | BEFORE=hidden copies-shown=0 | V050=hidden copies-shown=0 | V040=hidden copies-shown=0
+7569-F4 url-newline | redactJsonLine(str) | NEW=hidden copies-shown=0 | BEFORE=hidden copies-shown=0 | V050=hidden copies-shown=0 | V040=hidden copies-shown=0
+7569-F4 url-written-newline | redact | NEW=hidden copies-shown=0 | BEFORE=hidden copies-shown=0 | V050=hidden copies-shown=0 | V040=hidden copies-shown=0
+7569-F4 url-written-newline | redactText | NEW=hidden copies-shown=0 | BEFORE=hidden copies-shown=0 | V050=hidden copies-shown=0 | V040=hidden copies-shown=0
+7569-F4 url-written-newline | redactJsonLine(str) | NEW=hidden copies-shown=0 | BEFORE=hidden copies-shown=0 | V050=hidden copies-shown=0 | V040=hidden copies-shown=0
+7569-F4 longer -x9 | redact | NEW=hidden copies-shown=0 | BEFORE=hidden copies-shown=0 | V050=hidden copies-shown=0 | V040=hidden copies-shown=0
+7569-F4 longer -x9 | redactText | NEW=hidden copies-shown=0 | BEFORE=hidden copies-shown=0 | V050=hidden copies-shown=0 | V040=hidden copies-shown=0
+7569-F4 longer -x9 | redactJsonLine(str) | NEW=hidden copies-shown=0 | BEFORE=hidden copies-shown=0 | V050=hidden copies-shown=0 | V040=hidden copies-shown=0
+7569-F4 longer - | redact | NEW=hidden copies-shown=0 | BEFORE=hidden copies-shown=0 | V050=hidden copies-shown=0 | V040=hidden copies-shown=0
+7569-F4 longer - | redactText | NEW=hidden copies-shown=0 | BEFORE=hidden copies-shown=0 | V050=hidden copies-shown=0 | V040=hidden copies-shown=0
+7569-F4 longer - | redactJsonLine(str) | NEW=hidden copies-shown=0 | BEFORE=hidden copies-shown=0 | V050=hidden copies-shown=0 | V040=hidden copies-shown=0
+7569-F4 api-key-option | redact | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+7569-F4 api-key-option | redactText | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+7569-F4 api-key-option | redactJsonLine(str) | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+7569-F4 bearer | redact | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+7569-F4 bearer | redactText | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+7569-F4 bearer | redactJsonLine(str) | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+7569-F4 key-colon | redact | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+7569-F4 key-colon | redactText | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+7569-F4 key-colon | redactJsonLine(str) | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+7569-F6 backslashes | redactText | NEW=hidden array=parses | BEFORE=hidden array=parses | V050=hidden array=parses | V040=shows V array=parses
+7569-F6 backslashes | redact | NEW=hidden array=parses | BEFORE=hidden array=parses | V050=hidden array=parses | V040=shows V array=parses
+7569-F6 backslashes | redactJsonLine(str) | NEW=hidden array=parses | BEFORE=hidden array=parses | V050=hidden array=parses | V040=shows V array=parses
+4ce3-Q1 a dq | redact | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 a dq | redactText | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 a dq | redactDeep | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 a dq | redactJsonLine(str) | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 a dq | redactAnsi | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 b sq | redact | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 b sq | redactText | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 b sq | redactDeep | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 b sq | redactJsonLine(str) | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 b sq | redactAnsi | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 c option | redact | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 c option | redactText | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 c option | redactDeep | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 c option | redactJsonLine(str) | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 c option | redactAnsi | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 d run | redact | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 d run | redactText | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 d run | redactDeep | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 d run | redactJsonLine(str) | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 d run | redactAnsi | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 e yaml | redact | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 e yaml | redactText | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 e yaml | redactDeep | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 e yaml | redactJsonLine(str) | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 e yaml | redactAnsi | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 f unclosed | redact | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 f unclosed | redactText | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 f unclosed | redactDeep | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 f unclosed | redactJsonLine(str) | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 f unclosed | redactAnsi | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 g two | redact | NEW=shows B | BEFORE=shows B | V050=shows B | V040=shows B
+4ce3-Q1 g two | redactText | NEW=shows B | BEFORE=shows B | V050=shows B | V040=shows B
+4ce3-Q1 g two | redactDeep | NEW=shows B | BEFORE=shows B | V050=shows B | V040=shows B
+4ce3-Q1 g two | redactJsonLine(str) | NEW=shows B | BEFORE=shows B | V050=shows B | V040=shows B
+4ce3-Q1 g two | redactAnsi | NEW=shows B | BEFORE=shows B | V050=shows B | V040=shows B
+4ce3-Q1 h no-blank | redact | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 h no-blank | redactText | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 h no-blank | redactDeep | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 h no-blank | redactJsonLine(str) | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q1 h no-blank | redactAnsi | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q2 path-option | redact | NEW=kept | BEFORE=kept | V050=kept | V040=kept
+4ce3-Q2 path-midline | redact | NEW=CHANGED hits=1 | BEFORE=CHANGED hits=1 | V050=kept | V040=kept
+4ce3-Q2 backtick-file | redact | NEW=CHANGED hits=1 | BEFORE=CHANGED hits=1 | V050=kept | V040=kept
+4ce3-Q2 operator | redact | NEW=kept | BEFORE=kept | V050=kept | V040=kept
+4ce3-Q2 paging-json | redact | NEW=kept | BEFORE=kept | V050=kept | V040=kept
+4ce3-Q2 paging-eq | redact | NEW=kept | BEFORE=kept | V050=kept | V040=kept
+4ce3-Q2 js-concat | redact | NEW=kept | BEFORE=kept | V050=kept | V040=kept
+4ce3-Q2 js-concat2 | redact | NEW=kept | BEFORE=kept | V050=kept | V040=kept
+4ce3-Q2 token-concat | redact | NEW=kept | BEFORE=kept | V050=kept | V040=kept
+4ce3-Q2 py-percent | redact | NEW=kept | BEFORE=kept | V050=kept | V040=kept
+4ce3-Q2 sql | redact | NEW=kept | BEFORE=kept | V050=kept | V040=kept
+4ce3-Q2 php | redact | NEW=kept | BEFORE=kept | V050=kept | V040=kept
+4ce3-Q2 i18n | redact | NEW=kept | BEFORE=kept | V050=kept | V040=kept
+4ce3-Q2 i18n-key | redact | NEW=kept | BEFORE=kept | V050=kept | V040=kept
+4ce3-Q2 css | redact | NEW=kept | BEFORE=kept | V050=kept | V040=kept
+4ce3-Q2 css-const | redact | NEW=kept | BEFORE=kept | V050=kept | V040=kept
+4ce3-Q2 css-input | redact | NEW=kept | BEFORE=kept | V050=kept | V040=kept
+4ce3-Q2 test-title | redact | NEW=kept | BEFORE=kept | V050=kept | V040=kept
+4ce3-Q2 t-call | redact | NEW=kept | BEFORE=kept | V050=kept | V040=kept
+4ce3-Q2 rule-line | redact | NEW=kept | BEFORE=kept | V050=kept | V040=kept
+4ce3-Q2 date | redact | NEW=kept | BEFORE=kept | V050=kept | V040=kept
+4ce3-Q2 version | redact | NEW=kept | BEFORE=kept | V050=kept | V040=kept
+4ce3-Q2 url | redact | NEW=kept | BEFORE=kept | V050=kept | V040=kept
+4ce3-Q2 env-ref | redact | NEW=kept | BEFORE=kept | V050=kept | V040=kept
+4ce3-Q2 copy mail | redact | NEW=first=hidden second=kept | BEFORE=first=hidden second=kept | V050=first=kept second=kept | V040=first=kept second=kept
+4ce3-Q2 copy slug | redact | NEW=first=kept second=kept | BEFORE=first=kept second=kept | V050=first=kept second=kept | V040=first=kept second=kept
+4ce3-Q2 copy identifier | redact | NEW=first=kept second=kept | BEFORE=first=kept second=kept | V050=first=kept second=kept | V040=first=kept second=kept
+4ce3-Q2 copy hostport | redact | NEW=first=kept second=kept | BEFORE=first=kept second=kept | V050=first=kept second=kept | V040=first=kept second=kept
+4ce3-Q2 gap lead-blank | redact | NEW=shows v copies-shown=2 | BEFORE=shows v copies-shown=2 | V050=shows v copies-shown=3 | V040=shows v copies-shown=3
+4ce3-Q2 gap trail-blank | redact | NEW=shows v copies-shown=2 | BEFORE=shows v copies-shown=2 | V050=shows v copies-shown=3 | V040=shows v copies-shown=3
+4ce3-Q3 ansi-json-line | redactAnsi | NEW=hidden parses | BEFORE=hidden parses | V050=shows C parses | V040=shows C parses
+4ce3-Q3 ansi-json-line | redactJsonLine | NEW=hidden parses | BEFORE=hidden parses | V050=shows C parses | V040=shows C parses
+4ce3-Q3 second-pass glued | redact twice | NEW=stable hits1=1 hits2=0 | BEFORE=stable hits1=1 hits2=0 | V050=stable hits1=0 hits2=0 | V040=stable hits1=0 hits2=0
+4ce3-Q3 second-pass code | redact twice | NEW=stable hits1=1 hits2=0 | BEFORE=stable hits1=1 hits2=0 | V050=stable hits1=0 hits2=0 | V040=stable hits1=0 hits2=0
+4ce3-Q5 7digits | redact | NEW=shows value | BEFORE=shows value | V050=shows value | V040=shows value
+4ce3-Q5 storage-blank | redact | NEW=shows value | BEFORE=shows value | V050=shows value | V040=shows value
+4ce3-Q5 storage-plain | redact | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q5 session-blank | redact | NEW=shows value | BEFORE=shows value | V050=shows value | V040=shows value
+4ce3-Q5 session-plain | redact | NEW=hidden | BEFORE=hidden | V050=hidden | V040=hidden
+4ce3-Q5 mark+blank-inside | redact | NEW=shows value | BEFORE=shows value | V050=shows value | V040=shows value
+4ce3-Q5 blank-inside | redact | NEW=shows value | BEFORE=shows value | V050=shows value | V040=shows value
+4ce3-Q5 sshpass-trail | redact | NEW=hidden | BEFORE=hidden | V050=hidden | V040=shows value
+4ce3-Q5 sshpass-lead | redact | NEW=shows value | BEFORE=shows value | V050=shows value | V040=shows value
+4ce3-Q5 mysql-lead | redact | NEW=shows value | BEFORE=shows value | V050=shows value | V040=shows value
+4ce3-Q5 holds-comma | redact | NEW=shows value | BEFORE=shows value | V050=shows value | V040=shows value
+4ce3-Q5 dotted | redact | NEW=shows value | BEFORE=shows value | V050=shows value | V040=shows value
+4ce3-Q5 brackets | redact | NEW=shows value | BEFORE=shows value | V050=shows value | V040=shows value
+4ce3-Q5 shape-lead | redact | NEW=hidden | BEFORE=hidden | V050=shows value | V040=shows value
+4ce3-Q5 shape-trail | redact | NEW=hidden | BEFORE=hidden | V050=shows value | V040=shows value
+06ba-Minor2 len=389 | redact | NEW=kept | BEFORE=kept | V050=kept | V040=kept
+06ba-Minor2 len=408 | redact | NEW=CHANGED | BEFORE=CHANGED | V050=CHANGED | V040=kept
+06ba-Minor2 len=461 | redact | NEW=CHANGED | BEFORE=CHANGED | V050=CHANGED | V040=kept
+06ba-Minor3 | NEW zz-probe.test.ts exists=false
+06ba-Minor3 | BEFORE zz-probe.test.ts exists=false
+06ba-Minor3 | V050 zz-probe.test.ts exists=false
+06ba-Minor3 | V040 zz-probe.test.ts exists=false
+06ba-Minor2 | NEW code line of isBareBeginning=1447 limit-400-within-4-lines=true
+06ba-Minor2 | BEFORE code line of isBareBeginning=1446 limit-400-within-4-lines=true
+06ba-Minor2 | V050 code line of isBareBeginning=1431 limit-400-within-4-lines=true
