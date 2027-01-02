@@ -7,7 +7,7 @@ import { dockerPat, npmrcAuthToken, npmToken, pypiToken, sendgridKey, xmlPasswor
 import { bearerBare, bearerToken, jwt, jwtWide, privateKey, sshPublicKey } from './rules/key-material'
 import { slackAppToken, slackConfigAccessToken, slackConfigRefreshToken, slackToken, slackWebhook, stripeApiKey, stripeWebhookSecret } from './rules/messaging-payments'
 import { endOfCodes, hasTerminalCode, isOnlyCodes, stripTerminalCodes, TERMINAL_CODE, V040_CODE } from './escape'
-import { FORMAT_NAME, FORMAT_SIGN, credentialSpans } from './credential-files'
+import { FORMAT_NAME, canHoldFormat, credentialSpans } from './credential-files'
 import { toolValues, type ToolValue } from './tool-contexts'
 import type { Rule } from './rules/rule'
 
@@ -2104,13 +2104,16 @@ export function redactAsText(text: string): { text: string; hits: Hits } {
  * password that the rules alone had hidden. Here no reading follows, so a mark can only take the place of text.
  */
 function hideByFormat(text: string, hits: Hits, found: Map<string, string>): string {
-  if (!FORMAT_SIGN.test(text)) return text
+  if (!canHoldFormatPastCodes(text)) return text
   return readPastCodes(text, hits, found, (piece, own, values, hasTools) => (hasTools ? markByFormat(piece, own, values, false) : piece))
 }
 
+/** canHoldFormat for `text`, and for it without its terminal codes: a colour can stand inside a name. */
+const canHoldFormatPastCodes = (text: string): boolean => canHoldFormat(text) || (hasTerminalCode(text) && canHoldFormat(stripTerminalCodes(text).clean))
+
 /** hideByFormat for a string that can hold JSON: the string as text, then each string of a JSON line in it. */
 function hideByFormatInLines(text: string, hits: Hits, found: Map<string, string>): string {
-  if (!FORMAT_SIGN.test(text)) return text
+  if (!canHoldFormatPastCodes(text)) return text
   const own: Hits = {}
   const out = keepDocuments(text, hideByFormat(text, own, found))
   if (!Object.is(out, text)) addHits(hits, own)

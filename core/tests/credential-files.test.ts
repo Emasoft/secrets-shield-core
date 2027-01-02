@@ -87,6 +87,11 @@ describe('the "auth" of a Docker config.json', () => {
       expect(redactText(JSON.stringify({ a: `NPM_CONFIG__AUTH=${glued}curl -u a:${value}`, [PW]: glued })).text).not.toContain(value)
     }
   })
+  test("a colour inside a name, in front of it or between the fields", () => {
+    for (const [text, value] of [[`"\x1b[36mauth\x1b[0m": "${LOGIN}"`, LOGIN], [`"au\x1b[31mth": "${LOGIN}"`, LOGIN], [`set \x1b[31m_auth\x1b[0m=${LOGIN}`, LOGIN], [`db.example.com\x1b[36m:\x1b[0m5432:app:joe:${V}`, V]] as const) {
+      expect(redact(text).text).not.toContain(value)
+    }
+  })
   test("an ordinary word under these names stays", () => {
     for (const text of ['{"identitytoken":"required"}', '{"registrytoken": ""}', '{"identitytoken": null}']) expect(redact(text)).toEqual({ text, hits: {} })
   })

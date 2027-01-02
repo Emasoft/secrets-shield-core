@@ -296,7 +296,7 @@ These names are exported by the source files but are not described elsewhere in 
 The reader behind the values that only the format of a file marks (from v0.6.0). It says where they stand and hides nothing; `core/patterns.ts` decides.
 
 - `credentialSpans`: Returns every such value of a text, sorted and without overlaps. It takes the two judges of `core/patterns.ts` for a name and for a value, and `isWalked` for a member written as `"name":"value"` whose value was read on its own before.
-- `FORMAT_SIGN`: `RegExp`. Whether a text can hold such a value at all; `core/patterns.ts` asks it first.
+- `canHoldFormat`: Whether a text can hold such a value at all. `core/patterns.ts` asks it first.
 - `FORMAT_NAME`: `RegExp`. The names of members whose value only the name marks, as `auth` of a Docker `config.json`.
 - `CredentialSpan`: The type of one such value: its start and end, the kind it is counted under, and `isPassword`, which is true when its copies are worth hunting for.
 

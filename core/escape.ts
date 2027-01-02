@@ -75,6 +75,8 @@ export function isOnlyCodes(value: string): boolean {
 }
 // WHY: a text without ESC cannot hold a terminal code, so the cheap includes test skips the pattern on most lines.
 // WHY the backslash too (TRDD-Z5T7IXAW): a written code (backslash-u001b, x1b, 033, e) holds no ESC byte, only a backslash, so a text with either one goes on to the pattern.
+// WHY not at every backslash: the whole pattern takes a tenth of the time of redact, and nearly every source holds a backslash. Each written code of TERMINAL_CODE has this beginning.
+const WRITTEN_BEGINNING = new RegExp(String.raw`\\${WRITTEN_ESC}[[(\]]`)
 export function hasTerminalCode(text: string): boolean {
-  return (text.includes(String.fromCharCode(27)) || text.includes(String.fromCharCode(92))) && text.search(TERMINAL_CODE) >= 0
+  return (text.includes(String.fromCharCode(27)) || WRITTEN_BEGINNING.test(text)) && text.search(TERMINAL_CODE) >= 0
 }

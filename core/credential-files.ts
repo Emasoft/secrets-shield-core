@@ -35,8 +35,8 @@ const BASE64 = /^[A-Za-z0-9+/_\\-]+={0,2}$/
 const DOCKER_CONFIG = /\.dockerconfigjson\\*"?\s{0,8}:\s{0,40}\\*"?(?=[A-Za-z0-9+/]{40})/g
 // `_auth=<base64>` and `_password=<base64>` at the start of a word, behind a registry, `npm config set`, `--` or NPM_CONFIG_. WHY no other letter and no dot before the name: `self._password = value` is code.
 // WHY the look back behind the `_`: a pattern that begins with one is tried at every character, which cost a tenth of the time of redact.
-const NPM_LOGIN = /_(?<=(?:(?<![\w.$-])|npm_config_|(?<![\w-])--)_)(auth|password)[ \t=:"'\\]{1,12}([A-Za-z0-9+/_-]{8,4000}={0,2})(?![A-Za-z0-9+/_=([.-])/gi
-const NPM_NAME = /_(?:auth|password)[ \t=:"'\\]/i
+const NPM_NAME = /_(?<=(?:(?<![\w.$-])|npm_config_|(?<![\w-])--)_)(auth|password)[ \t=:"'\\]/i
+const NPM_LOGIN = new RegExp(String.raw`${NPM_NAME.source}{1,12}([A-Za-z0-9+/_-]{8,4000}={0,2})(?![A-Za-z0-9+/_=([.-])`, "gi")
 const YARN_LOGIN = /(?<![\w.$-])npmAuthIdent[ \t=:"'\\]{1,12}([^\s"'\\]{5,4000})/g
 
 // The five fields of .pgpass: host, port, database, user, password.
@@ -129,8 +129,11 @@ function onlyLine(text: string, at: number, lead: number): { start: number; line
   return found
 }
 
-/** Whether a text can hold any of these values. WHY: most texts hold none, and one question costs less than the patterns and a second look at each line of JSON. */
-export const FORMAT_SIGN = new RegExp([DOCKER_NAME.source, NPM_NAME.source, "npmAuthIdent", String.raw`\.dockerconfigjson`, KEY_START, PG_SIGN.source, YAML_SIGN.source].join("|"), "i")
+const SIGNS = [DOCKER_NAME, NPM_NAME, /npmAuthIdent/, /\.dockerconfigjson/, new RegExp(KEY_START), PG_SIGN, YAML_SIGN]
+// WHY a wider question first, without the look back of NPM_NAME: with it redact took a quarter more instructions, and `DB_PASSWORD=` alone, which is no login of npm, stands in many sources.
+const ANY_SIGN = new RegExp([DOCKER_NAME.source, String.raw`_(?:auth|password)[ \t=:"'\\]`, "npmAuthIdent", String.raw`\.dockerconfigjson`, KEY_START, PG_SIGN.source, YAML_SIGN.source].join("|"), "i")
+/** Whether `text` can hold any of these values. WHY: most texts hold none, and the question costs less than the patterns, the readings without terminal codes and a second look at each line of JSON. */
+export const canHoldFormat = (text: string): boolean => ANY_SIGN.test(text) && SIGNS.some(sign => sign.test(text))
 /** The name of a member whose value only the name marks. */
 export const FORMAT_NAME = /(?:^|_)(?:auth|password)$|^(?:identitytoken|registrytoken|npmAuthIdent|\.dockerconfigjson)$/i
 
