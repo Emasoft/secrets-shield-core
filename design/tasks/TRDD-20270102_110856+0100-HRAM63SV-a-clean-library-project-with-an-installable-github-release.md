@@ -4,7 +4,7 @@ title: A clean library project with an installable GitHub release
 column: dev
 status: tasked
 created: 2027-01-02T11:08:56+0100
-updated: 2027-01-02T12:08:54+0100
+updated: 2027-01-02T12:12:06+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: infra
@@ -58,3 +58,4 @@ Rejected: a registry package (npm), because nobody asked for a second place of p
 
 2027-01-02: v0.4.4 is released (3c710db8). All five values are met. redact_bridge.mjs is byte for byte the one of v0.4.3. The release file was installed from GitHub with bun and npm and loaded under bun 1.3.14 and Node 20.5.1, 20.20.2, 22.24.0 and 26.15.1. An install from a git address works under bun only, because dist/ is not in git. Suites: 1,606 pass on v041, 2,129 on next, 0 fail. Next step: tell the consumers. The owner decides about main.
 2027-01-02, after the release: the whole suite passed on the released commit 3c710db8 itself (1,607 pass, 0 fail; the 1,606 above belong to 0e97ce35). The single file loads under Node 20.5.1 and 20.20.2 too. Open: v050 has neither the package nor the neutral wording, and the consumers were not told.
+2027-01-02: told by an issue: ai-maestro-janitor #479, reports-sanitizer-plugin #26, jev-auto-allow #137, github_downloader #8, llm-externalizer-plugin #49. The private one was not told. The card stays in dev until v050 has the package and the wording. UBS, oxlint and the scanner gate ran on 0e97ce35 and 19e964cf; the one commit after them changed only package.json, README, the builder and its test.
