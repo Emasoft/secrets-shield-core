@@ -55,6 +55,19 @@ Behaviour a consumer can rely on:
 - Under the quoted key `credentials.json`, an unquoted all-uppercase value of at most 24 characters with an underscore, followed by a comma, is read as the name of another constant and left (`"credentials.json": EMPTY_JSON_OBJECT,`, secrets-shield-core#14). `redact` takes no file name, so the rule reads the line shape only. A quoted value, no comma, another key, lower case, a digit or more than 24 characters is not exempt. The values of secrets-shield-core#3, #11 and #15 stay hidden.
 - A quoted value such as `secret: 'PRIVATE-README-SENTINEL'` is hidden although it is a readme marker and no secret: its shape is the shape of a password. This is a known false positive, pinned by a test.
 
+### Hidden on purpose, though it is often no secret
+
+The rules judge the name and the shape of a value. They cannot tell a made-up value from a real one, and a text does not say whether it is source code. So these are hidden, and that is intended (owner's ruling for 0.4.0: this library hides everything that the janitor's own copy hides):
+
+- **Placeholders and made-up values of documents and tests** under a secret name or in the shape of a token: `GITHUB_TOKEN=ghp_your_token_here`, `password: 'correct'`, `const SECRET = 'test-secret-1'`, `Bearer` with a test token, a PEM block around test text. Left are only whole values of a closed list, such as `changeme`, `<your-token>` and `***`.
+- **Code under a secret name**: the name of a variable, a type or a constant of 16 letters or more (`const pwd: string = effectivePassword`, `getToken: SudoTokenResolver`, `"access_token": ACCESS_TOKEN_VALUE`), a file name or a path (`CREDENTIALS_FILENAME = 'credentials.json'`, `PRIVATE_KEY="${DIR}/private.pem"`), a template or a shell default with text in it (`` `job_${process.pid}` ``, `"${API_KEY:-${OTHER:-}}"`).
+- **Settings whose name holds a secret word**: `credentials: 'include'`, `passwordSetAt: '<date>'`, `ChangePassword: 'user:configure'`, the name of a hash algorithm.
+- **A copy of a hidden value** anywhere else in the same text.
+
+What to do about one: in a file, `scan/release.ts` puts the value back by the id of its marker and remembers it for that file. In a test, build the value from parts at run time, as the tests of this library do. A tool that only blocks, such as a commit hook, can have an allow list of its own.
+
+From v0.6.0 a list of URL beginnings in a shell or regex pattern (`http://*|https://*|git` and an at-sign, or `^(https://|ssh://|git` and an at-sign) is not read as a URL with a password any more (secrets-shield-core#59, #69). It is left only when nothing but `* | ( ) ? ^ . \\` and the names `http`, `https`, `git`, `ssh`, `ftp`, `ftps` and `file` stand where the password would be.
+
 ## core/ansi.ts: terminal output
 
 | Export | Signature | What it does |
