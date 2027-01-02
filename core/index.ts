@@ -1,6 +1,6 @@
 // The entry point of the library: `import { redact } from "secrets-shield-core"`. It holds no code, only the exports that docs/API.md describes as meant for consumers.
-// The bridge (redact_bridge.ts) is a script and the folder scan/ needs bun, so neither is here. Helpers that are exported for tests only are left out too; each module can still be imported by its own path.
-export { addHits, countOf, isSecretFile, keepDocuments, label, mapJsonLineNumbers, mapJsonLineStrings, mapStrings, mark, MARK_BODY, openKeyChars, redact, redactBlocks, redactDeep, redactJsonLine, redactText, withhold, type Hits } from './patterns.ts'
+// The bridge (redact_bridge.ts) is a script and the folder scan/ needs bun, so neither is here. Helpers such as mapStrings are left out too, because they are no contract; each module can still be imported by its own path.
+export { addHits, countOf, isSecretFile, label, mark, openKeyChars, redact, redactBlocks, redactDeep, redactJsonLine, redactText, withhold, type Hits } from './patterns.ts'
 export { redactAnsi } from './ansi.ts'
 export { ALL_PASSES, isPass, PASS_ORDER, redactAll, type Pass, type PassOptions } from './pipeline.ts'
 export { redactUnlabeled, UNLABELED_KIND } from './unlabeled.ts'

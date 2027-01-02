@@ -4,7 +4,7 @@ title: Make this library the only secret redaction code in all Emasoft plugins
 column: todo
 status: tasked
 created: 2026-12-23T18:02:22+0100
-updated: 2026-12-23T18:19:22+0100
+updated: 2027-01-02T11:26:26+0100
 current-owner: main-agent@secrets-shield-core
 created-by: main-agent@secrets-shield-core
 task-type: infra
@@ -58,3 +58,4 @@ Each row is moved and released, or the owner has said that it stays out.
 ## Progress
 
 2026-12-23: the janitor agreed to the order and says its owner order of 2026-12-18 covers it. Comparison of its copy at HEAD b2c37797b with 8de0784: all 16 exports it uses exist here except openKeyChars; its only pass that this library lacked is redactCallValues (janitor#443, released in its 3.13.3). Both ported with their tests. Still open on its side: comparison of the tests, answers of the owner on issues 16 and 17 and on vendored against run-time install.
+2027-01-02: told of 0.4.3 by an issue in their repository: ai-maestro-janitor #478, reports-sanitizer-plugin #24, jev-auto-allow #136, github_downloader #7. llm-externalizer knows from #41 here. The private one was not told.

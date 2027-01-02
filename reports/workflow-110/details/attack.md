@@ -1,6 +1,6 @@
 # Attack on core/credential-files.ts (frozen copy NEW), secrets-shield-core#110
 
-> Working report of an agent, 2027-01-02. NEW is the first version of the rules for credential files (c938f4b8), BEFORE is 62f197ed, V050 is 832b6f55, V040 is v0.4.0. What holds today is in the report one folder up. The programs that still serve are in `tools/checks/reviews/recheck/`, the others that this report names in `notes/` there. The exact input of an item stands in its program, not always here.
+> Working report of an agent, 2027-01-02. NEW is the first version of the rules for credential files (c938f4b8), BEFORE is 62f197ed, V050 is 832b6f55, V040 is v0.4.0. What holds today is in the report one folder up. The programs that still serve are in `tools/checks/reviews/recheck/`, the others that this report names in `notes/` there. The copy `s/patched.ts` was not kept. The exact input of an item stands in its program, not always here.
 
 `<v>` is a value made up at run time, `<mark>` is the redaction mark. NEW=NEW, BEFORE=BEFORE. Scripts are in `s/` next to this file:
 `a.ts` ordinary text, `b.ts` real forms, `c.ts` and `c2.ts` time, `d.ts` state, `p.ts` prototype on the copy `s/patched.ts`.

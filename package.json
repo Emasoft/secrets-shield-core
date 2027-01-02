@@ -8,11 +8,6 @@
   "engines": {
     "node": ">=20"
   },
-  "sideEffects": [
-    "./core/redact_bridge.ts",
-    "./dist/core/redact_bridge.js",
-    "./scan/*.ts"
-  ],
   "exports": {
     ".": {
       "types": "./dist/core/index.d.ts",

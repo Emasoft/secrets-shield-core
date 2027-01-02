@@ -3,13 +3,13 @@
 # requires-python = ">=3.12"
 # dependencies = []
 # ///
-"""Vendor a tag or commit of secrets-shield-core into a consumer plugin as a hash-pinned folder.
+"""Vendor a tag or commit of secrets-shield-core into another repository as a hash-pinned folder.
 
   vendor_into.py --into <consumer-root> --dir <subpath> --ref <tag|sha>
 
 Copies every tracked file of the ref (except tools/, reports/ and CLAUDE.md) to <consumer-root>/<subpath>, deletes the files a previous
 UPSTREAM.json listed that the ref no longer has, and writes the new UPSTREAM.json pin. Consumers ship only a read-only
-check of that pin; this writer stays here (CPV rule RC-164 forbids a plugin script that writes fetched code into its own tree).
+check of that pin; this writer stays here, so that no consumer carries a script that writes fetched code into its own tree.
 """
 
 import argparse
@@ -30,7 +30,7 @@ CORE_ROOT = Path(__file__).resolve().parent.parent
 SOURCE = "Emasoft/secrets-shield-core"
 PIN_FILE = "UPSTREAM.json"
 # WHY tools is never vendored: this writer lives in tools/, and a consumer must not receive a script that writes into its own tree.
-# WHY CLAUDE.md and reports are not vendored either: they hold the working rules and the state of this project. Inside a consumer plugin a CLAUDE.md would be read as instructions for that plugin.
+# WHY CLAUDE.md and reports are not vendored either: they hold the working rules and the state of this project. Inside a consumer a CLAUDE.md would be read as instructions for that project.
 EXCLUDED_FIRST_SEGMENTS = frozenset({"tools", "reports", "CLAUDE.md"})
 REGULAR_FILE_MODE = "100644"
 
@@ -172,7 +172,7 @@ def vendor(into_arg: str, dir_arg: str, ref: str, only: list[str] | None = None)
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--into", required=True, help="consumer plugin root (an existing git work tree)")
+    parser.add_argument("--into", required=True, help="root of the consumer (an existing git work tree)")
     parser.add_argument("--dir", required=True, help="folder inside --into that receives the vendored files")
     parser.add_argument("--ref", required=True, help="secrets-shield-core tag or commit to vendor")
     parser.add_argument("--only", action="append", help="vendor only this file or folder (repeatable); without it every tracked file except tools/, reports/ and CLAUDE.md is vendored")
