@@ -12,9 +12,9 @@ The library hides secrets, payment cards, email addresses and home paths in text
 
 | Branch or tag | What it is |
 |---|---|
-| `v0.4.2` | the release marked Latest. `v041` is its branch, for patches that change no output |
+| `v0.4.3` | the release marked Latest. `v041` is its branch, for patches that change no output |
 | `v0.5.0-rc11` (on `v050`) | the candidate of 0.5.0. rc8, rc9 and rc10 must not be used |
-| `v050` at fc17d096 | rc11, two changed comments and one more pinned known miss. A change for 0.5.0 goes here first and is then merged into `next` |
+| `v050` at d16e885d | rc11, two changed comments, one more pinned known miss and the repair of #41. A change for 0.5.0 goes here first and is then merged into `next` |
 | `next` | 0.6.0 |
 | `main` at ffa3b46d | the code of 0.3.0 and a pointer to this file. A rule on GitHub asks for a pull request for each change of `main`: use one. Moving it to a released version is the owner's decision |
 
@@ -73,14 +73,14 @@ Some of these tools may be missing on a new machine. Install them, or say in the
 
 ## Next steps
 
-1. **#41: `core/` does not load on Node 20 and 22.** Confirmed on 2027-01-02: the released bridge files of v0.4.2 and rc11 and a build of `v050` all stop with `Invalid group` on Node 20.5.1, 20.20.2 and 22.24.0. Node 26.15.1 loads them. Cause: the scoped group `(?i:...)` in the three Slack rules, lines 22 to 24 of `core/rules/messaging-payments.ts`. Repair, not built yet: the flag `i` on the whole pattern instead (`/xapp-.../gi`). The test that pins the patterns is in `core/tests/patterns.test.ts` near line 1890. Add a test that builds the bridge and runs it on the lowest supported Node. It goes into `v050`, then `next`, and a patch 0.4.3 is worth it because Latest has the fault too.
+1. **#41 (Node 20 and 22)** is repaired on `v050` (d16e885d), on `next` and in release 0.4.3. It closes with 0.5.0 or when the reporter confirms 0.4.3. Before each release run the bridge test on an older Node too: `SSC_OLD_NODE=<path of node 22> bun test core/tests/redact-bridge.test.ts`.
 2. **#29:** built on `next` (e4d5b0d7, ae98308a, fb2348d1, 0a98d783). Post `reports/release-0.6.0/comment-29.md` on the issue once `next` is pushed.
 3. **#40 and #42 to #109: 69 reports of false hits**, nearly all of the `assignment` rule. #42 to #109 come from one scan of one repository with the janitor's scanner 3.13.5, #40 from another project. Not run on `v050` or `next` yet. First run every reported text through both and sort: already left by 0.5.0 or 0.6.0, a placeholder (`ghp_your_token_here`), a type or a name of a variable (`const pwd: string = effectivePassword`), an invented test value. Then decide per group, not per issue, with "hidden stays hidden" in mind. #59 and #69 are false hits of the URL password rule on shell patterns.
-4. **0.5.0:** make it Latest after #41 is in (as rc12 or directly). On 2026-12-27, the last contact, the janitor had not tested rc11 and did not ask to wait. Ask again. It decides on its side whether its two callers need a check of their own for JSON lines that rc11 no longer refuses. Then close #7, #16, #17, #19, #20, #21, #22 (no comment), #23, #24, #25, #28 and #37 with the texts in `reports/release-0.5.0/`, each run again on the release first.
+4. **0.5.0:** #41 is in, so it needs a new candidate (rc12) or goes out directly. On 2026-12-27, the last contact, the janitor had not tested rc11 and did not ask to wait. Ask again. It decides on its side whether its two callers need a check of their own for JSON lines that rc11 no longer refuses. Then close #7, #16, #17, #19, #20, #21, #22 (no comment), #23, #24, #25, #28 and #37 with the texts in `reports/release-0.5.0/`, each run again on the release first.
 5. **0.6.0** closes #26 (partly), #29 (partly), #31, #32, #35, #36 and #39. They pass their own reproducers on `next`; `reg.io/a@latest.stable` of #32 stays hidden on purpose. Before the release: more independent comparisons with 0.5.0. The release text and the janitor must be told that `redactJsonLine` of `next` returns lines that rc11 refuses, some of them with a readable value that no rule finds (8 of 106 random lines), and that consumers get `keepsDocuments`.
 6. Cards: 4W9L14BF (the list of small faults; its item 13 is solved in part by #29), WCBH51UV (all Emasoft plugins use this library), V6AGQ5DC (half a link code stays as text). The cards in `testing` wait for 0.5.0.
 
-7. Three forms that #7 names only as not probed, and that no card or known miss names. Seen on `next` on 2027-01-02 with made-up values: the password of a `.pgpass` line (`host:port:db:user:<v>`), the value of `auth` in a Docker `config.json`, and `_auth=<v>` in an `.npmrc` stay visible. Check older versions, then open an issue of their own before #7 is closed. One value of each form was tried, through `redact` only. #7 also names these as not probed, and they were not tried here either: `.pypirc`, kubeconfig tokens, the data of a Kubernetes Secret, a PEM block inside JSON, YAML block scalars, and the provider prefixes listed on card Q6LPJTPO.
+7. Three forms that #7 names only as not probed, and that no card or known miss names. Seen on `next` on 2027-01-02 with made-up values: the password of a `.pgpass` line (`host:port:db:user:<v>`), the value of `auth` in a Docker `config.json`, and `_auth=<v>` in an `.npmrc` stay visible. Check older versions, then open an issue of their own before #7 is closed. One value of each form was tried, through `redact` only. #7 also names these as not probed, and they were not tried here either: `.pypirc`, kubeconfig tokens, the data of a Kubernetes Secret, a PEM block inside JSON, YAML block scalars, and a list of provider prefixes that a card of another project held (Q6LPJTPO, not in this repository).
 
 Issues that stay as they are:
 

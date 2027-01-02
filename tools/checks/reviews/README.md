@@ -23,9 +23,15 @@ Programs that take arguments read them from `process.argv` near the top: mostly 
 | r11 | cad8a880 |
 | k7 | faf6dffa |
 | vb | ff887e3e with one changed line |
+| next | d9dff0a3 |
+| b36 | 8c4ddba7 |
+| final46, r09old | 90aa3caa |
+| final44 | v0.5.0-rc8 |
+| r09new | 4345d9ff |
+| r06new, r06old | 06ba3574 and the commit before it |
 | 1474769d, c96a36d0, 524215f1 | the commit of that name |
 
-For the other names read the first lines of the review of that round. Any newer version can take the place of the one under review.
+Not known any more: k3 (r13b), vu (r12c). k5 (r14b, r16) was the state under review in read-d997684b, which names three commits; the last one is 0bd0ad4a. Any newer version can take the place of the one under review.
 
 | Round | Review |
 |---|---|
@@ -47,7 +53,7 @@ About 20 programs also load a copy of the library with one to four changed lines
 
 ```bash
 mkdir -p tools/checks/reviews/r18/x/new
-git archive fee116d2 | tar -x -C tools/checks/reviews/r18/x/new
+git archive fee116d2 core ':!core/tests' | tar -x -C tools/checks/reviews/r18/x/new
 patch -p1 -d tools/checks/reviews/r18/x/new < tools/checks/reviews/r18/new.patch
 ```
 
@@ -69,7 +75,7 @@ patch -p1 -d tools/checks/reviews/r18/x/new < tools/checks/reviews/r18/new.patch
 | `r18/x/old2` | 3370bcfe | `r18/old2.patch` |
 | `r18/x/rc10` | 2a7a3a40 | `r18/rc10.patch` |
 
-Do not commit these folders. `r16/nodethrow.mjs` wants the library of each version, built with `bun build core/patterns.ts --target=node --format=esm`, in `r16/nodebuild/`. Programs that read `list-*.txt`, `a-*.json` or `raw-finds.jsonl` work on the output of an earlier program or on a list of files of your own.
+Leave the tests out as shown: `bun test core/tests` would run those of the copies too, and some fail there. `r18/h7.ts` is the same program as `r17/h7.ts` and also loads `x/colon`, `x/rc10` and `x/new`: for `colon` take the patch of r17. Do not commit these folders. `r16/nodethrow.mjs` wants the library of each version, built with `bun build core/patterns.ts --target=node --format=esm`, in `r16/nodebuild/`. Programs that read `list-*.txt`, `a-*.json` or `raw-finds.jsonl` work on the output of an earlier program or on a list of files of your own.
 
 Words that a secret scanner looks for are written with character escapes (`passw\x6frd`). The compiled programs are the same as before that change.
 
