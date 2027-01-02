@@ -49,11 +49,17 @@ describe('redact_bridge: the same bytes under bun and, built, under node', () =>
     try {
       const build = await run(['bun', 'build', BRIDGE, '--target=node', '--format=esm', '--outfile', built], '')
       expect(build.code).toBe(0)
+      // Node 20 and 22 refuse a group with flags of its own, `(?i:...)`, when they parse the file (secrets-shield-core#41).
+      const scopedFlags = /\(\?(?:[ims]+(?:-[ims]*)?|-[ims]+):/
+      expect(scopedFlags.test('/(?' + 'i:a)/')).toBe(true)
+      expect(scopedFlags.exec(await Bun.file(built).text())?.[0]).toBeUndefined()
       const input = requests.join('\n') + '\n'
       const viaBun = await run(['bun', BRIDGE], input)
       const viaNode = await run(['node', built], input)
       expect(viaNode.code).toBe(0)
       expect(viaNode.out).toBe(viaBun.out)
+      // SSC_OLD_NODE: the path of an older node, for the run before a release.
+      if (process.env.SSC_OLD_NODE) expect(await run([process.env.SSC_OLD_NODE, built], input)).toEqual(viaNode)
       const bad = `${requests[0]}\nnot json\n`
       expect(await run(['node', built], bad)).toEqual(await run(['bun', BRIDGE], bad))
     } finally {
