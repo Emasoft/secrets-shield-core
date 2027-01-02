@@ -2,7 +2,7 @@
 
 Result: 4 blockers, 5 other faults. Blockers 2 and 4 are new in this range; 4 is a wanted exemption that goes too far. Blockers 1 and 3 show the same in the copy before it. The two blockers of review-dca2752.md (B1, B2) are repaired for the inputs given there, in all entry points tried.
 
-Notation: `<V>`, `<W>` are fake 15 to 20 character secrets built at run time. `ESC`, `BEL` are the real bytes. `[M]` is `[JANITOR-REDACTED:assignment]`, `[J]` is `[JANITOR-REDACTED:jwt]`. "new" is /tmp/ssc-final36, "before" /tmp/ssc-final35, "v0.4.0" /tmp/ssc-rel040b. "line" means `JSON.stringify({note: <text>})`. Scripts and outputs are in /tmp/rev36.
+Notation: `<V>`, `<W>` are fake 15 to 20 character secrets built at run time. `ESC`, `BEL` are the real bytes. `[M]` is `[JANITOR-REDACTED:assignment]`, `[J]` is `[JANITOR-REDACTED:jwt]`. "new" is copy final36, "before" copy final35, "v0.4.0" that release. "line" means `JSON.stringify({note: <text>})`.
 
 ## Blockers
 
@@ -98,6 +98,6 @@ The machine was under heavy load, with another speed test beside it.
 - `redactBlocks`, the scan functions and `redactAnsi`, except `redactAnsi` for the API.md sentences.
 - Whether the budget running out in one reading only can misplace marks end to end.
 - The rest of docs/API.md, and the tests of this range. No test suite was run and no repository file was changed except this report.
-- Deviations: the second run of the direct joins (c.ts) and the first random run (b.ts) ran at the same time for some minutes. The other scripts ran one after the other, and nothing of mine ran beside the timing script. The first files in /tmp/rev36 were not written with fastedit. The untracked `core/tests/zz-probe.test.ts` in the worktree has the date 2026-12-22, so it is older than this review.
+- Deviations: the second run of the direct joins (c.ts) and the first random run (b.ts) ran at the same time for some minutes. The other scripts ran one after the other, and nothing of mine ran beside the timing script. The untracked `core/tests/zz-probe.test.ts` in the worktree has the date 2026-12-22, so it is older than this review.
 
 Short forms in some examples of this file, so that no secret scanner takes them for a secret: `PW` is the word password, `TK` the word token, `KEY_` the start `sk-` of an OpenAI key, `https:~` is `https://`.

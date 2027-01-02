@@ -2,7 +2,7 @@
 
 Result: 2 blockers (both by the letter of the brief: v0.4.0 hid the value and KNOWN-MISSES.md does not list the shape; both rare, both also in before), 5 other faults. F1 is not a blocker: the outer line and the inner object still parse. The four faults of review-0892e6fa.md are repaired for the inputs given there, except that one copy of blocker 4 is left (blocker 1 below).
 
-Notation: `<V>` is a fake 18 character secret, `<P>` a made-up key `sk-` and four lower-case words. `ESC` is the real byte. `[M]` is the assignment mark, `[S]` an earlier slack-token mark in the input. "new" is /tmp/ssc-final38, "before" /tmp/ssc-tip36, "v0.4.0" /tmp/ssc-rel040b. Scripts and outputs are in /tmp/rev38.
+Notation: `<V>` is a fake 18 character secret, `<P>` a made-up key `sk-` and four lower-case words. `ESC` is the real byte. `[M]` is the assignment mark, `[S]` an earlier slack-token mark in the input. "new" is copy final38, "before" copy tip36, "v0.4.0" that release.
 
 ## Blocker
 

@@ -1,5 +1,5 @@
 // redactDeep(o) against redactJsonLine(JSON.stringify(o)): what does one hide that the other shows
-const X="/REPO/core/patterns.ts";const P=await import(X) as any,O=await import(process.argv[3]!+"/core/patterns.ts") as any;
+const X="../../../core/patterns.ts";const P=await import(X) as any,O=await import(process.argv[3]!+"/core/patterns.ts") as any;
 let s=Number(process.argv[2]);const rnd=()=>{s=(s+0x6D2B79F5)|0;let q=Math.imul(s^(s>>>15),1|s);q=(q+Math.imul(q^(q>>>7),61|q))^q;return((q^(q>>>14))>>>0)/4294967296},pick=<T>(l:T[])=>l[Math.floor(rnd()*l.length)]!;
 const A="abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789",mk=(n:number)=>Array.from({length:n},()=>A[Math.floor(rnd()*A.length)]).join("");let S:string[]=[];const sec=()=>{const v=mk(pick([8,12,16,24,40]))+"7Q";S.push(v);return v};
 const words=["a","user","db","x","my","aws","api","access","secret","token","password","pass","key","auth","authorization","session","cookie","credential","private","client","gitlab_session","_authToken","npm","heroku","slack","url","id","name","content","stdout","path","page","next","sign","signature","bearer","jwt","storage","account","redis","azure","twilio","datadog","stripe","password=","token: ","Jwt:Secret"];

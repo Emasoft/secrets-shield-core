@@ -1,4 +1,4 @@
-const O = await import('/tmp/ssc-final48/core/patterns.ts'), N = await import('/VERSIONS/v050/core/patterns.ts')
+const O = await import(process.env.OLD + '/core/patterns.ts'), N = await import('../../../core/patterns.ts')
 let s = Number(process.argv[2]); const r = (n: number) => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s % n }, p = <T,>(a: T[]) => a[r(a.length)]!
 const A = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let S: string[] = []; const sec = () => { let o = ''; for (let i = 0; i < 12; i++) o += A[r(A.length)]; o += '7Q'; S.push(o); return o }
 const part = () => p([() => 'Cookie: a=' + sec() + '; ', () => 'Cookie: session=', () => 'Set-Cookie: session=' + sec(), () => 'cookie: ', () => "curl -b '", () => 'curl -b "s=' + sec() + '"', () => 'curl -b session=' + sec(), () => 'curl --cookie ', () => 'password=', () => 'session=', () => '; ', () => '"', () => "'", () => '\n', () => 'x', () => sec(), () => 'token=' + sec(), () => 'auth-token="' + sec()])()

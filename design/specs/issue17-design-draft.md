@@ -1,8 +1,8 @@
 # Issue 17 design draft: leave tokens already masked by more than 50 percent alone
 
-Status: DRAFT for the main agent (design only, no tracked file changed). Branch v050, worktree `.claude/worktrees/v050`.
+Status: DRAFT for the main agent (design only, no tracked file changed). Branch v050.
 NOT SOLVED HERE: the headline ellipsis / three-dots truncation case (C2, C3, S1). A character count cannot reach 50 percent for a 1- or 3-character mark; it needs an owner ruling (section 4, option A or B) before implementation.
-Raw probe output: `reports_dev/sonnet-worker/issue17-probe-output.txt`; probe script: `reports_dev/sonnet-worker/scratch/issue17-probe.ts` (fake values built at run time, prints only hidden/visible). Probe method: "visible" = output text unchanged; "hidden" = changed and a per-case visible substring (the random body part, or prefix plus body part) no longer present; "PARTIAL" = changed but that substring still present (none seen). The verdict depends on that chosen substring, not on a whole-value check.
+Probe method: "visible" = output text unchanged; "hidden" = changed and a per-case visible substring (the random body part, or prefix plus body part) no longer present; "PARTIAL" = changed but that substring still present (none seen). The verdict depends on that chosen substring, not on a whole-value check.
 
 ## 1. How a value is hidden today (read in core/patterns.ts, core/rules/*.ts)
 

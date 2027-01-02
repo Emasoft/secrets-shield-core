@@ -1,5 +1,5 @@
 // call forms with a bare beginning, a longer value, a code or a copy: what the new code shows and rc8 hides must be a bare beginning
-const O = await import('/tmp/ssc-final44/core/patterns.ts'), N = await import('/tmp/ssc-final45/core/patterns.ts')
+const O = await import(process.env.OLD + '/core/patterns.ts'), N = await import('../../../core/patterns.ts')
 let s = 90210; const r = (n: number) => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s % n }, p = <T,>(a: T[]) => a[r(a.length)]!
 const A = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', sec = (n: number) => { let o = ''; for (let i = 0; i < n; i++) o += A[r(A.length)]; return o + '7Q' }
 const B = ['sk-', 'gldt-', 'AKIA', 'ASIA', 'ghp_', 'hf_', 'GR1348941', 'glpat-', 'SG.', 'eyJ', 'xoxb-', '(?:glrtr-|glrt-)', 'AKIA|ASIA'], E = ['\x1b[0m', '\\u001b[1m', '\x1b[K', '']

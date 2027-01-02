@@ -1,6 +1,6 @@
 // end to end: random strings from shapes, compares new with v0.4.0 and with the two single readings
 const N=process.argv[2]!, seed0=Number(process.argv[3]), count=Number(process.argv[4])
-const P=await import(N+"/core/patterns.ts"),O=await import("/tmp/ssc-rel040b/core/patterns.ts")
+const P=await import(N+"/core/patterns.ts"),O=await import(process.env.OLD + "/core/patterns.ts")
 let s=seed0;const r=(n:number)=>{s=(s*1103515245+12345)%2147483648;return Math.floor(s/65536)%n}
 const AL="abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const sec=()=>{let o="";for(let i=0;i<20;i++)o+=AL[r(AL.length)];return o.slice(0,9)+"7Q"+o.slice(11)}

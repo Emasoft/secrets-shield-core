@@ -1,5 +1,5 @@
 import {readdirSync,readFileSync,statSync} from "node:fs";
-const N=await import("/REPO/core/patterns.ts") as any,O=await import(process.argv[2]!+"/core/patterns.ts") as any;
+const N=await import("../../../core/patterns.ts") as any,O=await import(process.argv[2]!+"/core/patterns.ts") as any;
 const until=Date.now()+Number(process.argv[3])*1000,part=Number(process.argv[4]);let files=0,bytes=0,diff=0,i=0;const ex=new Map<string,number>();
 const near=/[<>][A-Za-z_][A-Za-z0-9_.-]*(?:=|:)/;
 const walk=(d:string)=>{let es;try{es=readdirSync(d,{withFileTypes:true})}catch{return}for(const e of es){if(Date.now()>until)return;const p=d+"/"+e.name;if(e.isSymbolicLink()||[".git","target","DerivedData"].includes(e.name))continue;if(e.isDirectory()){walk(p);continue}if(!/\.(ts|tsx|js|mjs|jsx|py|md|html?|xml|svg|vue|swift|java|cs|php|rs|go|txt|log|sh|css|yml|yaml)$/.test(e.name)||i++%3!==part)continue;let s="";try{if(statSync(p).size>3e5)continue;s=readFileSync(p,"utf8")}catch{continue}files++;bytes+=s.length;

@@ -1,5 +1,5 @@
 // properties: (a) a secret hidden in the text without its codes is hidden with them; (b) nothing v0.4.0 hid shows; (c) JSON and documents inside stay whole; (d) an earlier mark elsewhere changes nothing; (e) a second run changes nothing
-const N=process.argv[2]!, seed0=Number(process.argv[3]), secs=Number(process.argv[4]);const P=await import(N+"/core/patterns.ts"),{stripTerminalCodes}=await import(N+"/core/escape.ts"),O=await import("/tmp/ssc-rel040b/core/patterns.ts")
+const N=process.argv[2]!, seed0=Number(process.argv[3]), secs=Number(process.argv[4]);const P=await import(N+"/core/patterns.ts"),{stripTerminalCodes}=await import(N+"/core/escape.ts"),O=await import(process.env.OLD + "/core/patterns.ts")
 let s=seed0*7919+17;const r=(n:number)=>{s^=s<<13;s^=s>>>17;s^=s<<5;s>>>=0;return s%n}
 const AL="abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789",sec=()=>{let o="";for(let i=0;i<18;i++)o+=AL[r(AL.length)];return "x"+o.slice(0,8)+"7Q"+o.slice(8)}
 const E="\x1b",B="\x07",J="[JANITOR-REDACTED:"

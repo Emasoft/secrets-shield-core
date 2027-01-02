@@ -1,5 +1,5 @@
 // WHY this file exists (TRDD-BAQB9SYO): redactJsonLine decodes every string of a transcript line before the rules read it, so a secret behind an escape (`\n`, `\t`, `\"`, `\/`, a backslash-u sequence, a JSON
-// document inside a string) is hidden like a plain one. The table below is the measured outcome of 134 cases (13 kinds x the forms of the escape measurement, reports_dev/sonnet-worker/json-line/): each cell
+// document inside a string) is hidden like a plain one. The table below is the measured outcome of 134 cases (13 kinds x the forms of the escape measurement): each cell
 // asserts the outcome measured for the shipped function, three generated values per kind, on every view of the output line a reader could decode.
 // The fakes are built at run time from generated bodies; a vendor prefix or a PEM marker is split in the source, and no assertion prints a value.
 import { describe, expect, test } from 'claude-code/testing'

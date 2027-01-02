@@ -1,5 +1,5 @@
 // Changes one rule of issue 16 or 17 at a time in a scratch copy and expects the tests to turn red.
-const R = "/tmp/ssc-klm", src = await Bun.file(process.argv[2]! + "/core/patterns.ts").text()
+const R = process.env.WORK!, src = await Bun.file(process.argv[2]! + "/core/patterns.ts").text()
 const M: [string, string, string][] = [
   ["17 rule removed", "function alreadyMasked(value: string): boolean {", "function alreadyMasked(value: string): boolean {\n  if (value) return false"],
   ["17 more than half becomes a quarter", "return masked * 2 > value.length &&", "return masked * 4 > value.length &&"],

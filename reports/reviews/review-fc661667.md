@@ -2,7 +2,7 @@
 
 Blockers: 0. Other faults: 1 (an old mark is credited twice inside hideBoth; reached through redactJsonLine, but no public count fell below the number of new marks).
 
-## Targeted public run, added after the first version of this report (/tmp/rev40/public.ts, out3.txt)
+## Targeted public run, added after the first version of this report
 - Old mark glued to a secret of the same kind, 8 secret forms, 6 codes, 7 beginnings, 5 ends. 7,596 of 30,240 inputs run through redactJsonLine and redactText each; stopped at its cap of 30 s CPU (user + system).
 - Zero total with something hidden: 0. Text differences from the version before: 0.
 - The double credit of fault 1 came up in 70 inputs, redactJsonLine only, for example `password=[M:openai-key]sk-<V>\u001b(<V>`. In none of them was the count below the number of new marks.
@@ -35,8 +35,7 @@ Blockers: 0. Other faults: 1 (an old mark is credited twice inside hideBoth; rea
 
 ## Limits
 - redactBlocks, redactDeep on objects, and redactAll: read or not touched by the diff, not run. No test suite run.
-- v0.4.0 (/tmp/ssc-rel040b) was called in runs 1 and 2 for the "secret shows" check: whole planted values only, not parts of one. JSON: the new output was parsed; v0.4.0 was not needed, nothing broke.
+- v0.4.0 was called in runs 1 and 2 for the "secret shows" check: whole planted values only, not parts of one. JSON: the new output was parsed; v0.4.0 was not needed, nothing broke.
 - CPU: run 1 capped at 6 s wall plus 24 s user CPU, run 2 at 33 s user CPU; system time was not capped or measured in those two. Wall time was minutes, on a host at load 205 or more beside the release check.
-- Direct calls used copies of the frozen folders with one export line added (/tmp/rev40/v38, v40); v40 later got a counter at line 1922. Frozen folders unchanged.
+- Direct calls used copies of the frozen folders with one export line added; v40 later got a counter at line 1922. Frozen folders unchanged.
 - Tool rules broken: export.ts and direct.ts written with a shell heredoc, and export.ts appended the export lines with bun. target.ts and this report were piped from a heredoc into fastedit create. grep and sed filtered tldr output; `grep -ac` counted lines; one grep polled a task output file; plain diff compared tldr output.
-- Scripts and output: /tmp/rev40/direct.ts, out.txt, target.ts, out2.txt, public.ts, out3.txt.

@@ -1,6 +1,6 @@
 # Vault / restore map for releaseFalsePositive(id, roots) (issue 19)
 
-WT = .claude/worktrees/v050. Read-only. Line numbers from tldr search hits (exact) or counted from tldr body (marked ~).
+Branch v050. Read-only. Line numbers from tldr search hits (exact) or counted from tldr body (marked ~).
 
 ## 1. Vault schema, storage, lookup
 - File: `<accountHome>/.secrets_shield/vault.db` (scan/vault.ts resolveVaultDir L123-127); only override SECRETS_SHIELD_VAULT_DIR, honoured only inside os.tmpdir (checkedTestDir L87-93). Home from dscl/getent by uid, never HOME (accountHome ~L95-120).

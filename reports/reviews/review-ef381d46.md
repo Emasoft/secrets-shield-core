@@ -1,7 +1,7 @@
 # Review: replaceAssignments (ef381d46, then da5c9f3b)
 
-Blockers in da5c9f3b (/tmp/ssc-final43; core/patterns.ts identical to the worktree): none.
-ef381d46 itself (/tmp/ssc-final42): 1 blocker, slower than the old pattern on heads joined by U+2028; fixed by da5c9f3b.
+Blockers in da5c9f3b (copy final43; core/patterns.ts identical to the worktree): none.
+ef381d46 itself (copy final42): 1 blocker, slower than the old pattern on heads joined by U+2028; fixed by da5c9f3b.
 
 ## Reasoning
 - Head: once the head matches, the old pattern always matches: with an empty quote group the lazy value can reach \n, \r or the end of the text. So it never backtracks into lead, name or sign, and the greedy head alone gives the same parts.
@@ -16,11 +16,11 @@ ef381d46 itself (/tmp/ssc-final42): 1 blocker, slower than the old pattern on he
 - One entry per quote kind, so another kind cannot use it. isQuote=false cannot leak over \n: a later line starts behind it.
 - Not stale or wrong in any case found.
 
-## Comparison (new = final43, before = final40; /tmp/rev42/cmp.ts, 38 s CPU)
+## Comparison (new = final43, before = final40; 38 s CPU)
 - Parts given to the callback plus result text, against PATTERN: 1,700,366 texts, 3,874,851 matches (1,708,620 quoted, 1,800,935 with a tail, 762,855 values crossing U+2028/U+2029): 0 differences. 78,198 of them systematic (line ends x heads x values; every row of up to 5 pieces with second heads of both quote kinds behind U+2028).
 - redact, redactText, redactJsonLine: 44,760 calls, 10,429 changed the text: 0 differences in text or hits, 0 exceptions.
 
-## Loop and time (/tmp/rev42/time.ts, CPU ms, loaded machine, one run each)
+## Loop and time (CPU ms, loaded machine, one run each)
 - No endless loop: the unquoted loop advances or stops at the end; each match is non-empty, so lastIndex grows.
 - Linear: each quote kind searches each place once. 19 shapes to 256k characters: at most 73 ms.
 

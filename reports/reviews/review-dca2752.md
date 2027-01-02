@@ -2,7 +2,7 @@
 
 Result: 2 blockers, 5 other faults. Neither blocker was introduced by this range: fa717ea gives the same output for both, and v0.4.0 hid the values. Blocker 1 is in the function this range changes to repair that fault, and the repair does not cover it.
 
-Notation: `<V>`, `<W>` are fake 20-character secrets built at run time; `ESC`, `BEL` are the real bytes; `[M]` is `[JANITOR-REDACTED:assignment]`. Every input is `JSON.stringify({note: <text>})` unless noted. "new" is the unmodified copy /tmp/ssc-final35, "base" is fa717ea. Scripts and outputs are in /tmp/rev35.
+Notation: `<V>`, `<W>` are fake 20-character secrets built at run time; `ESC`, `BEL` are the real bytes; `[M]` is `[JANITOR-REDACTED:assignment]`. Every input is `JSON.stringify({note: <text>})` unless noted. "new" is the unmodified copy copy final35, "base" is fa717ea.
 
 ## Blockers
 

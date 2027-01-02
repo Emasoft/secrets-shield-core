@@ -1,8 +1,8 @@
 # Issue 16 design draft: bounded exemption for numeric literals and block-glyph bars (DRAFT, NOT APPROVED, NOTHING BUILT)
 
 Source: Emasoft/secrets-shield-core#16 (janitor #410). Owner decision 2026-12-19: design first, no code before approval.
-Worktree read: `.claude/worktrees/v050` (head e42848a, includes issue 17 `alreadyMasked`).
-Evidence: probes `reports_dev/sonnet-worker/scratch/issue16-probe.ts`, `issue16-probe2.ts`; outputs `reports_dev/sonnet-worker/issue16-probe-out.txt`, `issue16-probe2-out.txt` (hidden/visible only, no values).
+Read: branch v050 (head e42848a, includes issue 17 `alreadyMasked`).
+Evidence: probes with made-up values (hidden or visible only, no values). The scripts are not kept.
 Markers: VERIFIED = read in code or seen in the probe. UNVERIFIED = design claim, not built, not tested.
 
 ## 1. How the decision is made today (VERIFIED, core/patterns.ts)
@@ -114,7 +114,7 @@ Still hidden (each fails when its bound is widened):
 - `a strong name still needs a key-shaped value` (pin of unchanged behaviour)
 - `a numeric rest next to a marker is judged like the bare rest` (section 5 corner)
 
-## 7. Mutation check (scripted in reports_dev, single test file run, never the suite)
+## 7. Mutation check (scripted, single test file run, never the suite)
 Each mutant must turn at least one test red; a survivor means a missing test:
 remove the `isPlainNumber` call; remove the `isBarGlyphs` call; sig <= 3 -> <= 4; length 9 -> 10; N3 operands 2 -> 3; admit `/`; operand sig <= 2 -> <= 3; G1 distinct 2 -> 3; G1 changes 1 -> 2; G1 length 64 -> 65; G2 repeats 4 -> 5; G2 any order; add U+2800-U+28FF to the glyph range; move the exemption above the `isQuoted` line.
 

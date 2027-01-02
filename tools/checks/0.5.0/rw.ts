@@ -1,5 +1,5 @@
 import { readFileSync } from 'fs'
-const O = readFileSync('/tmp/ssc-final45/core/patterns.ts', 'utf8'), N = readFileSync(process.argv[2] + '/core/patterns.ts', 'utf8'), to = readFileSync('/tmp/ssc-final45/core/tool-commands.ts', 'utf8'), tn = readFileSync(process.argv[2] + '/core/tool-commands.ts', 'utf8')
+const O = readFileSync(process.env.OLD + '/core/patterns.ts', 'utf8'), N = readFileSync(process.argv[2] + '/core/patterns.ts', 'utf8'), to = readFileSync(process.env.OLD + '/core/tool-commands.ts', 'utf8'), tn = readFileSync(process.argv[2] + '/core/tool-commands.ts', 'utf8')
 const lit = (s: string, name: string) => new Function('return ' + s.match(new RegExp('const ' + name + '\\s*=\\s*(/.*/[a-z]*)\\n'))![1])() as RegExp
 let s = 4711; const r = (n: number) => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s % n }
 const W = ['curl', 'sshpass', 'docker', 'openssl', 'mysql', 'mysqldump', 'mysqladmin', 'mariadb', 'mariadb-dump', 'x', '.exe', ' ', '\t', '\\', '\n', '"', "'", 'sh', 'py', 'js', 'mjs', '.', 'a', '1', 'v', 'cookie', ':', '=', 'machine', 'AKIA', 'sk-', 'gldt-', '|', '(', ')', '(?:', 'ASIA', 'xoxe.xoxb-', 'sk-ant-', 'SG.', 'eyJ', '://', 'Bearer']
