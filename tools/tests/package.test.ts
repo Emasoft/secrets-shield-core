@@ -83,6 +83,12 @@ test("the scanner runs from the installed package", () => {
   expect(JSON.parse(done.out.split("\n")[0]!)).toMatchObject({ version: VERSION, findings: 1, complete: true })
 }, 60_000)
 
+test("the package has no dependency and no install script", () => {
+  const manifest = JSON.parse(readFileSync(join(consumer, "node_modules/secrets-shield-core/package.json"), "utf8"))
+  expect(manifest.dependencies).toBeUndefined()
+  expect(["preinstall", "install", "postinstall", "prepare"].filter((name) => name in manifest.scripts)).toEqual([])
+})
+
 test("each checksum file names its file and its bytes", () => {
   for (const name of [`secrets-shield-core-${VERSION}.tgz`, "secrets-shield-core.mjs", "secrets-shield-core.d.mts", "redact_bridge.mjs"]) {
     const sum = new Bun.CryptoHasher("sha256").update(readFileSync(join(release, name))).digest("hex")
