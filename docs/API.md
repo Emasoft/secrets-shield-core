@@ -55,6 +55,18 @@ Behaviour a consumer can rely on:
 - Under the quoted key `credentials.json`, an unquoted all-uppercase value of at most 24 characters with an underscore, followed by a comma, is read as the name of another constant and left (`"credentials.json": EMPTY_JSON_OBJECT,`, secrets-shield-core#14). `redact` takes no file name, so the rule reads the line shape only. A quoted value, no comma, another key, lower case, a digit or more than 24 characters is not exempt. The values of secrets-shield-core#3, #11 and #15 stay hidden.
 - A quoted value such as `secret: 'PRIVATE-README-SENTINEL'` is hidden although it is a readme marker and no secret: its shape is the shape of a password. This is a known false positive, pinned by a test.
 
+### Credentials that only the format of a file marks
+
+From v0.6.0 a last pass (`core/credential-files.ts`, secrets-shield-core#110) hides these, counted as `assignment`, a private key as `private-key`:
+
+- **`.pgpass`**: the password of `host:port:database:user:password`, alone on a line (also indented, behind `echo`, or as `cat -n` and a search in a file named `pgpass` print it) or whole in quotes. The port is `*`, 5430 to 5439, one of these with a digit before it, or 6432. With any other port of four or five digits the host needs a dot or is `localhost`, and the password 12 characters with a digit and letters of both cases. A host that ends like a source file and a database named like a log level are left.
+- **Docker**: a quoted `"auth"` whose value is base64 of `user:password`, `identitytoken`, `registrytoken`, and the whole `.dockerconfigjson` of a Kubernetes pull secret.
+- **npm and yarn**: `_auth` (base64 of `user:password`) and `_password` (base64 of readable text) behind a registry, `npm config set`, `--` or `NPM_CONFIG_`, and `npmAuthIdent`.
+- **A private key in base64**, under any name, from 80 characters on, also wrapped over lines of 40 characters or more. A certificate is left.
+- **A YAML block scalar** (`password: |` and the value on the next line) under a secret name, when the block has one line. The line is judged like a value without quotes behind the name. A path and `name=value` are left.
+
+Copies of such a password elsewhere in the text are hidden too, copies of a login or key in base64 are not. What stays visible is named in `KNOWN-MISSES.md` under `kubernetes-value-under-a-plain-name` and `credential-file-forms`.
+
 ### Hidden on purpose, though it is often no secret
 
 The rules judge the name and the shape of a value. They cannot tell a made-up value from a real one, and a text does not say whether it is source code. So these are hidden, and that is intended. The owner ruled for 0.4.0 that this library hides everything that the janitor's own copy hides. The owner approved four exceptions since then: small numeric constants and bars (#16), values masked by more than half (#17), paging positions (#24) and a closed list of plain words (#25). The lists of URL beginnings below are left from v0.6.0 on.
@@ -278,6 +290,13 @@ These names are exported by the source files but are not described elsewhere in 
 - `isOnlyCodes`: `(value: string) => boolean` (from v0.5.0). True when `value` is terminal codes and nothing else; false for an empty string.
 - `V040_CODE`: `RegExp` (global, from v0.5.0). The codes that v0.4.0 knew, without those behind another backslash. `redact` reads a text without these too, for the values that v0.4.0 hid because it did not know the other codes.
 - `hasTerminalCode`: `(text: string) => boolean`. Tests whether `text` holds a `TERMINAL_CODE` match; a text with neither an ESC byte nor a backslash is answered without running the pattern.
+
+### core/credential-files.ts
+
+The reader behind the values that only the format of a file marks (from v0.6.0). It says where they stand and hides nothing; `core/patterns.ts` decides.
+
+- `credentialSpans`: Returns every such value of a text, sorted and without overlaps. It takes the two judges of `core/patterns.ts` for a name and for a value, and `isWalked` for a JSON document whose strings were read one by one before.
+- `CredentialSpan`: The type of one such value: its start and end, the kind it is counted under, and `isPassword`, which is true when its copies are worth hunting for.
 
 ### core/tool-contexts.ts, core/tool-commands.ts and core/shell-words.ts
 

@@ -737,3 +737,19 @@ Shape: Through every entry point: a passphrase in quotes under a secret name whe
 Hidden instead: The same value without the whitespace; a value with a digit and letters of both cases, or with a digit and 16 characters, between blanks in an assignment or a JSON pair; from 0.6.0 four or more words of lower-case letters, digits and hyphens under a name that ends in password, passphrase or passwd, in an assignment or a JSON pair (`password="<w> <w> <w> <w>"`); a passphrase in quotes behind sshpass -p or mysql -p.
 Card: TRDD-4W9L14BF
 Test: KNOWN DEFECT TRDD-4W9L14BF quoted-value-with-a-space: a quoted value with a space inside stays visible, with one at an end only in an option, a call or a tool password, in an assignment it is hidden
+
+## kubernetes-value-under-a-plain-name
+
+Reason: (c) a bound kept for a reason named in the entry: core/credential-files.ts takes a value by the syntax at the value itself (secrets-shield-core#110). That the document is a `kind: Secret` stands on other lines, and a rule for the value alone would hide every base64 value.
+Shape: Through every entry point: base64 of a secret in the `data` of a Kubernetes Secret, as YAML or JSON, under a name that says nothing (`value`, `config`). v0.4.0 and 0.5.0 show it too.
+Hidden instead: The same value under a secret name; a private key in base64 under any name, from 0.6.0.
+Card: none
+Test: KNOWN MISS kubernetes-value-under-a-plain-name: a base64 value under a plain name in the data of a Kubernetes Secret is not hidden, under a secret name it is
+
+## credential-file-forms
+
+Reason: (d) an open gap: core/credential-files.ts reads the usual spelling of each file (secrets-shield-core#110). The forms below are rare, or look like ordinary text.
+Shape: Through redact: a .pgpass line with a blank in the password, with an IPv6 address or the path of a socket as host, or with another port than one of PostgreSQL when the host has no dot or the password is weak; `auth:` with a login in YAML without quotes; a YAML block in a list, with a value that holds a blank, or with a `+` of a diff or a line number before each line; a private key in base64 that is wrapped with a backslash or has a `+` or a line number before each line. v0.4.0 and 0.5.0 show all of them.
+Hidden instead: The usual spelling: `host:5432:db:user:<v>`, `"auth": "<login>"`, `password: |` with the value on the next line, and a key on one line or wrapped with line ends only; from 0.6.0.
+Card: none
+Test: KNOWN MISS credential-file-forms: rare spellings of .pgpass, a Docker login, a YAML block and a wrapped key are not hidden, the usual ones are

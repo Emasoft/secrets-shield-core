@@ -992,4 +992,23 @@ describe("known miss: a link that another code breaks off", () => {
       check("both parts are hidden with a whole link", !whole.includes(first) && !whole.includes(rest))
     }
   })
+
+  test("KNOWN MISS kubernetes-value-under-a-plain-name: a base64 value under a plain name in the data of a Kubernetes Secret is not hidden, under a secret name it is", () => {
+    const value = btoa(["Vn4kTq8", "Zr2mXc6", "Lp9wB"].join(""))
+    const secret = (name: string) => `apiVersion: v1\nkind: Secret\ndata:\n  ${name}: ${value}\n`
+    for (const name of ["value", "config"]) for (const out of [redact(secret(name)).text, redactText(JSON.stringify({ kind: "Secret", data: { [name]: value } })).text]) expect(out).toContain(value)
+    expect(redact(secret(["pass", "word"].join(""))).text).not.toContain(value)
+  })
+
+  test("KNOWN MISS credential-file-forms: rare spellings of .pgpass, a Docker login, a YAML block and a wrapped key are not hidden, the usual ones are", () => {
+    const v = ["Vn4kTq8", "Zr2mXc6"].join("")
+    const name = ["pass", "word"].join("")
+    const key = btoa(["-----BEGIN ", "PRIVATE", " KEY-----\n", "MIIEvQIBADANBgkq".repeat(8)].join(""))
+    const lines = key.match(/.{1,64}/g)!
+    for (const text of [`db.io:5432:app:joe:a ${v}`, `::1:5432:app:joe:${v}`, `/var/run/postgresql:5432:app:joe:${v}`, `db:5555:app:joe:${v}`, `${name}s:\n  - |\n    ${v}\n`, `${name}: |\n  ${v} b\n`, `+${name}: |\n+  ${v}\n`]) expect([text, redact(text).text.includes(v)]).toEqual([text, true])
+    expect(redact(`auth: ${btoa(`joe:${v}`)}`).text).toContain(btoa(`joe:${v}`))
+    for (const text of [lines.join("\\\n"), lines.map(line => `+${line}`).join("\n")]) expect(redact(text).text).toContain(lines[1]!)
+    for (const text of [`db.io:5432:app:joe:${v}`, `${name}: |\n  ${v}\n`]) expect(redact(text).text).not.toContain(v)
+    expect(redact(lines.join("\n")).hits).toEqual({ "private-key": 1 })
+  })
 })
