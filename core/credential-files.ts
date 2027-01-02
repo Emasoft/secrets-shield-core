@@ -19,7 +19,7 @@ function readable(value: string): string | undefined {
     if (!/^[\x20-\x7e]{1,64}:/.test(text)) return undefined
   }
   text = text.replace(/\r?\n$/, "")
-  return /[\x00-\x08\x0a-\x1f\x7f-\x9f]/.test(text) || text === "" ? undefined : text
+  return /(?!\t)\p{Cc}/u.test(text) || text === "" ? undefined : text
 }
 
 /** Base64 of `user:password`. WHY not with two slashes behind the colon: that is the address of a server. */
@@ -68,7 +68,7 @@ const BASE64_LETTER = /[A-Za-z0-9+/]/
 function endOfBase64(text: string, at: number): number {
   let end = at
   while (end < text.length && BASE64_LETTER.test(text[end]!)) end++
-  for (let i = 0; i < 2 && text[end] === "="; i++) end++
+  for (let i = 0; i < 2 && Object.is(text[end], "="); i++) end++
   return end
 }
 
@@ -77,7 +77,7 @@ function endOfKey(text: string, start: number, end: number): number {
   let total = end - start
   let width = total
   let indent = ""
-  while (text[end - 1] !== "=") {
+  while (!Object.is(text[end - 1], "=")) {
     KEY_LINE.lastIndex = end
     const line = KEY_LINE.exec(text)
     if (line === null) break
@@ -135,7 +135,7 @@ export function credentialSpans(text: string, isSecretName: (name: string) => bo
   if (text.includes("auth") || /_(?:auth|password)|npmAuth/i.test(text)) {
     for (const m of text.matchAll(DOCKER_AUTH)) {
       let end = m[1]!.length
-      while (m[1]![end - 1] === "\\") end--
+      while (Object.is(m[1]![end - 1], "\\")) end--
       const value = m[1]!.slice(0, end)
       if (BASE64.test(value) && isLogin(value)) add(placeOf(m, value), value)
     }
@@ -163,7 +163,7 @@ export function credentialSpans(text: string, isSecretName: (name: string) => bo
     for (const m of text.matchAll(KEY_HEAD)) {
       if (m.index < done) continue
       const end = endOfKey(text, m.index, endOfBase64(text, m.index + m[0].length))
-      if (end === m.index) continue
+      if (Object.is(end, m.index)) continue
       spans.push({ start: m.index, end, kind: "private-key", isPassword: false })
       done = end
     }
