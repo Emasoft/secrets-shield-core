@@ -6,7 +6,7 @@ import { redactCards } from './cards.ts'
 import { redactEmails } from './email.ts'
 import type { EmailOptions } from './email.ts'
 import { redactHome } from './home.ts'
-import { addHits, redact } from './patterns'
+import { addHits, redact } from './patterns.ts'
 import type { Hits } from './patterns.ts'
 import { redactUnlabeled } from './unlabeled.ts'
 
