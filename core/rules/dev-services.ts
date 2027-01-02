@@ -1,6 +1,6 @@
 // Package registry and developer service tokens. Moved verbatim from patterns.ts; the order the rules run in is set there.
 
-import type { Rule } from './rule'
+import type { Rule } from './rule.ts'
 
 export const npmToken: Rule = { kind: 'npm-token', pattern: /\b(npm_[A-Za-z0-9]{36})\b/g, group: 1 }
 // Docker Hub personal and organization access tokens: a bare token in running text has no name for a context rule to key on.

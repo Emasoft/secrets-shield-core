@@ -5,7 +5,7 @@
 // KNOWN DEFECT are open defects with their own card (not accepted misses): they follow the same rule when the card is fixed.
 // The fakes are fixed, assembled at run time where they start with a vendor prefix, and checked for length and alphabet, so the miss is
 // proved on a value of the shape the entry names. No assertion prints a fake: they compare booleans.
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../test-support/testing.ts'
 
 import { redactAnsi } from '../ansi'
 import { countOf, mark, redact, redactBlocks, redactDeep, redactJsonLine, redactText } from '../patterns'

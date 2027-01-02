@@ -1,6 +1,6 @@
 // AI provider keys. Moved verbatim from patterns.ts; the order the rules run in is set there.
 
-import type { Rule } from './rule'
+import type { Rule } from './rule.ts'
 
 export const anthropicKey: Rule = { kind: 'anthropic-key', pattern: /\b(sk-ant-[A-Za-z0-9_-]{20,})/g, group: 1 }
 export const openaiProjectKey: Rule = { kind: 'openai-key', pattern: /\b(sk-(?:proj|svcacct|admin)-[A-Za-z0-9_-]{20,})/g, group: 1 }

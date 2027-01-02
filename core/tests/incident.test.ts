@@ -1,7 +1,7 @@
 // TRDD-Q6LPJTPO: replays the 2026-11-03 incident, where a pm2 jlist dump put PyPI tokens and a Dropbox app secret
 // into a session. Every fake is assembled at run time, and every check compares booleans, so a failing test never
 // prints a fake.
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../test-support/testing.ts'
 
 import { mark, redact } from '../patterns'
 

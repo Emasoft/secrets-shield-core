@@ -1,6 +1,6 @@
 // Key material and generic credentials. Moved verbatim from patterns.ts; the order the rules run in is set there.
 
-import type { Rule } from './rule'
+import type { Rule } from './rule.ts'
 
 // WHY the header is one character class between lookarounds, not a loop over a group (TRDD-AGOEWF2E): in the plugin engine
 // (JavaScriptCore) a greedy loop over a GROUP returns no match, silently, past an iteration ceiling. The old header loop missed

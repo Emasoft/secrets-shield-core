@@ -1,7 +1,7 @@
 // WHY this file exists: a secret split by a terminal code, or sitting right after one, must still be hidden, and every code must stay in
 // the output (TRDD-Z5T7IXAW, DESIGN 2026-12-19). These tests are written before the feature, so they fail until it is built.
 // The fakes are assembled at run time from short pieces, so no secret-shaped literal is written in this file.
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../test-support/testing.ts'
 
 import { countOf, mark, redact, redactJsonLine, redactText } from '../patterns'
 

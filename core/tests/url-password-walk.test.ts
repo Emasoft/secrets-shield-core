@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../test-support/testing.ts'
 
 import { type Hits, mark, redact, URL_PASSWORD_BOUND } from '../patterns'
 

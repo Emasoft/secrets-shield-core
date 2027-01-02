@@ -1,11 +1,35 @@
 {
   "name": "secrets-shield-core",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "private": false,
   "type": "module",
-  "description": "Secret, payment-card, email and home-path redaction core shared by ai-maestro-janitor and reports-sanitizer",
+  "description": "Hides secrets, payment cards, email addresses and home paths in text. TypeScript, no dependencies, for bun and Node.",
   "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/core/index.d.ts",
+      "bun": "./core/index.ts",
+      "default": "./dist/core/index.js"
+    },
+    "./core/*.ts": {
+      "types": "./dist/core/*.d.ts",
+      "bun": "./core/*.ts",
+      "default": "./dist/core/*.js"
+    },
+    "./core/*": {
+      "types": "./dist/core/*.d.ts",
+      "bun": "./core/*.ts",
+      "default": "./dist/core/*.js"
+    },
+    "./scan/*.ts": "./scan/*.ts",
+    "./scan/*": "./scan/*.ts",
+    "./package.json": "./package.json"
+  },
   "files": [
+    "dist",
     "core/*.ts",
     "core/rules",
     "scan/*.ts",
@@ -20,7 +44,9 @@
     "url": "git+https://github.com/Emasoft/secrets-shield-core.git"
   },
   "scripts": {
-    "test": "bun test"
+    "test": "bun test",
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "tsc -p tsconfig.build.json"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",

@@ -1,5 +1,5 @@
 // secrets-shield-core#28: the pattern for assignment lines took seconds on a quote with a long run of blanks behind it. The line is read once now and gives the same result.
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../test-support/testing.ts'
 
 import { mark, redact } from '../patterns'
 import { measureLinear } from './load/timing'

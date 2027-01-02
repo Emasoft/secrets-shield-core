@@ -22,7 +22,7 @@ import { VERSION } from './version.ts'
 
 const MB = 1048576
 const HERE = dirname(fileURLToPath(import.meta.url))
-const PLUGIN_ROOT = resolve(HERE, '..')
+const ROOT = resolve(HERE, '..')
 const WORKER = join(HERE, 'worker.ts')
 // The skip reason of a text file over --max-large-mb (spec R8): a record of the findings file, counted in files_not_scanned.
 const NOT_SCANNED = 'not-scanned-too-large'
@@ -160,7 +160,7 @@ function insideWorkTree(outFile: string): boolean {
 
 // sha256 over the files of the shield core (core/*.ts and core/rules/*.ts) in sorted order of relative path; per file: the relative path, a NUL byte, the bytes, a NUL byte.
 function coreSha256(): string {
-  const core = join(PLUGIN_ROOT, 'core')
+  const core = join(ROOT, 'core')
   const rels = [...readdirSync(core).filter((name) => name.endsWith('.ts')), ...readdirSync(join(core, 'rules')).filter((name) => name.endsWith('.ts')).map((name) => `rules/${name}`)]
   rels.sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)))
   const hash = createHash('sha256')
@@ -173,7 +173,7 @@ function coreSha256(): string {
   return hash.digest('hex')
 }
 
-function pluginVersion(): string {
+function reportedVersion(): string {
   // WHY the environment variable is read first: a caller that vendors these sources may need the summary to carry its own version. The value goes verbatim into the summary JSON, so a set value that is empty, longer than 64 characters, or contains whitespace or a control character fails fast, with no fallback.
   // WHY the name has no SECRET in it: the CPV skillaudit rule CRED_ENV_READ matches env names that contain SECRET, so the former name SECRETS_SHIELD_SCAN_VERSION blocked the publish gate although this is a plain version string.
   const override = process.env.SHIELD_SCAN_VERSION
@@ -181,12 +181,7 @@ function pluginVersion(): string {
     if (override === '' || override.length > 64 || /[\s\p{Cc}]/u.test(override)) throw new ScanError('SHIELD_SCAN_VERSION is set but empty or malformed')
     return override
   }
-  const manifest = join(PLUGIN_ROOT, '.claude-plugin', 'plugin.json')
-  // A copy of these sources has no plugin manifest, so it reports the version it was released as. A manifest that exists and cannot be read still fails.
-  if (!existsSync(manifest)) return VERSION
-  const version = (JSON.parse(readFileSync(manifest, 'utf8')) as { version?: unknown }).version
-  if (typeof version !== 'string') throw new ScanError('plugin.json holds no version')
-  return version
+  return VERSION
 }
 
 type Hits = Record<string, number>
@@ -318,8 +313,8 @@ async function main(): Promise<{ code: number; stdout: string }> {
   const started = performance.now()
   const opts = parseArgs(process.argv.slice(2))
   if (spawnSync('git', ['--version'], { stdio: 'ignore' }).status !== 0) return fatal('git is not installed or not on PATH')
-  // WHY both values are read here, after the arguments and the git check and before the findings file, the vault or any file is touched: a malformed SHIELD_SCAN_VERSION or an unreadable manifest must fail before a file is read or rewritten (a --redact run would otherwise rewrite files and only then exit 2 at the summary). A ScanError reaches the rejection handler at the end of this file, which prints its fixed text and exits 2.
-  const version = pluginVersion()
+  // WHY both values are read here, after the arguments and the git check and before the findings file, the vault or any file is touched: a malformed SHIELD_SCAN_VERSION must fail before a file is read or rewritten (a --redact run would otherwise rewrite files and only then exit 2 at the summary). A ScanError reaches the rejection handler at the end of this file, which prints its fixed text and exits 2.
+  const version = reportedVersion()
   const coreHash = coreSha256()
 
   const outFile = resolve(opts.out ?? join(homedir(), '.secrets_shield', 'scans', `${basename(opts.root) || 'root'}-${stamp(new Date())}.jsonl`))
@@ -481,6 +476,8 @@ async function main(): Promise<{ code: number; stdout: string }> {
   const total = findings.reduce((sum, f) => sum + f.count, 0)
   const summary = JSON.stringify({
     type: 'summary',
+    version,
+    // The same value under the name that the summary had before v0.4.4: callers read it.
     plugin_version: version,
     core_sha256: coreHash,
     passes: opts.passes,

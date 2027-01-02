@@ -1,5 +1,5 @@
 // Tests of the home-directory rewrite (home.ts), one test per rule and form, the known misses pinned as they are today, and a timing pin. Made-up names only.
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../test-support/testing.ts'
 
 import { redactHome } from '../home'
 
