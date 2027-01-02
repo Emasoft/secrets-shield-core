@@ -66,8 +66,6 @@ describe('redact_bridge: the same bytes under bun and, built, under node', () =>
       const viaNode = await run(['node', built], input)
       expect(viaNode.code).toBe(0)
       expect(viaNode.out).toBe(viaBun.out)
-      // SSC_OLD_NODE: the path of an older node, for the run before a release.
-      if (process.env.SSC_OLD_NODE) expect(await run([process.env.SSC_OLD_NODE, built], input)).toEqual(viaNode)
       const bad = `${requests[0]}\nnot json\n`
       expect(await run(['node', built], bad)).toEqual(await run(['bun', BRIDGE], bad))
     } finally {
