@@ -1,5 +1,5 @@
 // Keys that touch a run of x, and values whose quote never closes: found by the janitor on 0.5.0-rc3 (secrets-shield-core#7).
-import { describe, expect, test } from "claude-code/testing"
+import { describe, expect, test } from "../../test-support/testing.ts"
 
 import { mark, redact, redactJsonLine, redactText } from "../patterns"
 import { redactAnsi } from "../ansi"

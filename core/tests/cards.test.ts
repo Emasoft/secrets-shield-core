@@ -1,6 +1,6 @@
 // Tests of the payment-card pass (cards.ts), one test per rule and form, the known misses pinned as they are today, and a timing pin.
 // WHY every card-shaped number is built at run time: the privacy and secret scans read source text, so no 13-digit-or-longer literal may stand in a tracked file. cardNumber() starts from a short issuer prefix, pads with a filler and appends the Luhn check digit; luhnValid() below is a second, differently written check that the fixtures really are valid.
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../test-support/testing.ts'
 
 import { findCards, redactCards } from '../cards'
 import { mark } from '../patterns'

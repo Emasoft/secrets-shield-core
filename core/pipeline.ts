@@ -2,13 +2,13 @@
 // WHY it exists: the order used to live in the callers (the janitor bridge ran redact then redactHome; the report sanitizer ran redact then redactCards, its Python rules ending in email, then the home op). A third caller, the scan skill (TRDD-BAQB9SYO), would have been a third copy. A caller calls redactAll and carries no pass order of its own.
 // Pure: no env read, no fs, no os.homedir(); the caller passes the home literals it knows. No regex lives here: every rule is in the pass it calls.
 
-import { redactCards } from './cards'
-import { redactEmails } from './email'
-import type { EmailOptions } from './email'
-import { redactHome } from './home'
-import { addHits, keepDocuments, redact, redactAsText } from './patterns'
-import type { Hits } from './patterns'
-import { redactUnlabeled } from './unlabeled'
+import { redactCards } from './cards.ts'
+import { redactEmails } from './email.ts'
+import type { EmailOptions } from './email.ts'
+import { redactHome } from './home.ts'
+import { addHits, keepDocuments, redact, redactAsText } from './patterns.ts'
+import type { Hits } from './patterns.ts'
+import { redactUnlabeled } from './unlabeled.ts'
 
 // WHY this order, each step fed the previous step's output text:
 //   cards after secrets: a digit run inside a token is already a marker, so the card pass cannot split a token.

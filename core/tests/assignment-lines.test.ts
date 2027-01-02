@@ -1,5 +1,5 @@
 // secrets-shield-core#28: the pattern for assignment lines took seconds on a quote with a long run of blanks behind it. replaceAssignments reads the line once and must give what the pattern gave.
-import { describe, expect, test } from "claude-code/testing"
+import { describe, expect, test } from "../../test-support/testing.ts"
 import { mark, redact, redactJsonLine, replaceAssignments } from "../patterns"
 import { measureLinear } from "./load/timing"
 

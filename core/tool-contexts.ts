@@ -2,8 +2,8 @@
 // WHY it only says where a candidate stands and patterns.ts (toolContextHides) decides: the name and value gates live there, so this file does not import them and there is no cycle.
 // Each scan reads one character class and never goes back, so the cost is linear.
 
-import { readWord, runEnd, skipBlanks, startsWord, valueAt, type Span } from "./shell-words"
-import { toolPasswords } from "./tool-commands"
+import { readWord, runEnd, skipBlanks, startsWord, valueAt, type Span } from "./shell-words.ts"
+import { toolPasswords } from "./tool-commands.ts"
 
 /** One value: text[start, end), with the quote around it. `name`: the option or parameter it belongs to, when it has one. `sure`: the context alone says it is a password, so its shape is not judged. */
 export type ToolValue = Span & { name?: string; sure: boolean }

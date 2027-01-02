@@ -8,8 +8,8 @@
 // WHY the card word accepts an underscore next to it (card_number, credit_card): that choice hides more, never less. "Whole word" here means no letter or digit touches it. An underscore is a word character in a regex, but a name such as card_number is the common way a card is written in code and logs, and the word only lets a candidate through to the issuer and Luhn checks, so it cannot hide a false match on its own.
 // WHY a hand-written scan and not a regex: the old rule was one repeat over a group with an optional separator, and a pattern of that shape is what the CPV scanner reports as a ReDoS (REGEX_DOS, a publish blocker). The scan reads the text once from left to right: a start needs a digit that passes rule 3, then one chain is read to its end and the scan resumes there, so every character is read once and a text of 256 KB of digits, of "1 " or of "1-" takes one pass (tests/cards.test.ts pins it). The only regex is CARD_WORD, which runs on at most 33 characters and has no repeat.
 // KNOWN MISSES, each pinned by a test titled "KNOWN MISS <slug>: ..." in tests/cards.test.ts and described in KNOWN-MISSES.md: a real card of 17 to 19 digits written as one bare run with no card word near it (card-bare-run-17-to-19-without-card-word); a card word more than 32 characters before the run, on an earlier line, or not in the word list (card-word-too-far-or-not-listed); a real card in a grouping that is not one of the four, 4-4-5 for example (card-non-standard-grouping); a real card that follows a digit group and a separator, such as a number or a date before it (card-after-digit-and-separator); a real card right after a dot (card-after-dot); a real card of 4 groups followed by two or more further groups of 4 or more digits (card-grouped-followed-by-two-groups); a real card glued to a letter or an underscore (card-glued-to-letter-or-underscore).
-import { mark } from './patterns'
-import type { Hits } from './patterns'
+import { mark } from './patterns.ts'
+import type { Hits } from './patterns.ts'
 
 export type CardSpan = { start: number; end: number }
 

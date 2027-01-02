@@ -1,5 +1,5 @@
 // The file redactor reads the text between its markers again (scan/redact.ts, residualHits). Reported by the janitor on 0.5.0-rc3: a value with a word and a key in one pair of quotes lost its first quote in that second round.
-import { expect, test } from "claude-code/testing"
+import { expect, test } from "../../test-support/testing.ts"
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"

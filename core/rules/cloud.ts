@@ -1,6 +1,6 @@
 // Cloud provider credentials. Moved verbatim from patterns.ts; the order the rules run in is set there.
 
-import type { Rule } from './rule'
+import type { Rule } from './rule.ts'
 
 export const awsAccessKey: Rule = { kind: 'aws-access-key', pattern: /\b((?:AKIA|ASIA)[A-Z0-9]{16})\b/g, group: 1 }
 export const awsSecretKeyAssignment: Rule = { kind: 'aws-secret-key', pattern: /\b(?:aws_?secret_?(?:access_?)?key|secret_?access_?key)["']?\s*[=:]\s*["']?([A-Za-z0-9/+=]{40})(?![A-Za-z0-9/+=])/gi, group: 1 }

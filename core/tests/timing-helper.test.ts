@@ -1,5 +1,5 @@
 // The helper that all timing tests share: a scan that is slow only until it is compiled must be timed at a larger size, not given up as too fast.
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../test-support/testing.ts'
 
 import { ESCAPE_MS, GROWTH_SAMPLES, measureLinear, SIZE_CAP } from './load/timing'
 

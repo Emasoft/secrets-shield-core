@@ -1,5 +1,5 @@
 // TRDD-4W9L14BF, item 17: a JSON document that a pass over its raw text broke is written as a document again, and nothing of a secret shows for it.
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../test-support/testing.ts'
 
 import { redactAnsi } from '../ansi'
 import { mark, redact, redactBlocks, redactDeep, redactJsonLine, redactText } from '../patterns'

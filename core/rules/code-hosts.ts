@@ -1,6 +1,6 @@
 // Code host tokens. Moved verbatim from patterns.ts; the order the rules run in is set there.
 
-import type { Rule } from './rule'
+import type { Rule } from './rule.ts'
 
 // WHY the floors are 20 and 20 and there is no trailing \b (TRDD-6A3XW3VO, widened 2026-11-14; classic body floor lowered 30 -> 20 on 2026-11-16, TRDD-L1I0FP5T): the old floors (36 and 22) came from upstream secret-shield 1.0.0 with no recorded
 // reason. jr-redact hid shorter tokens the shield left visible; the TRDD-6A3XW3VO measurement showed that widening them hides all 15 such samples (shield-test strings and catalog samples), and that on 140 MB of separate repo and plugin-cache text every match was already hidden by the shield's existing rules.

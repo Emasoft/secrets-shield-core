@@ -1,5 +1,5 @@
 // Values that the format of a file marks as credentials (secrets-shield-core#110, core/credential-files.ts). Every value is put together at run time.
-import { describe, expect, test } from "claude-code/testing"
+import { describe, expect, test } from "../../test-support/testing.ts"
 import { credentialSpans } from "../credential-files"
 import { mark, redact, redactBlocks, redactDeep, redactJsonLine, redactText } from "../patterns"
 import { measureLinear } from "./load/timing"

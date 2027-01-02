@@ -4,8 +4,8 @@
 // Pure: no `$`, no I/O, nothing printed. The index holds plaintext values in memory; whoever builds it keeps them out of every output, and every error thrown here is fixed text that never holds a value.
 // Not wired: register.ts does not call it yet (a later increment of TRDD-DSXC9MP9 does).
 
-import { SHIELD_MARKER, shieldMarker, UUID_V4 } from './marker'
-import { addHits, countOf, mapStrings, MARK_BODY, type Hits } from './patterns'
+import { SHIELD_MARKER, shieldMarker, UUID_V4 } from './marker.ts'
+import { addHits, countOf, mapStrings, MARK_BODY, type Hits } from './patterns.ts'
 
 /** One row of the vault as the index needs it: its uuid, the kind written in its marker, and the value. */
 export type KnownSecret = { readonly uuid: string; readonly kind: string; readonly value: string }

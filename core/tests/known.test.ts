@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, test } from '../../test-support/testing.ts'
 
 import { buildKnownIndex, KnownIndexError, MIN_KNOWN_LENGTH, redactKnown, redactKnownDeep, type KnownSecret } from '../known'
 import { SHIELD_MARKER, shieldMarker } from '../marker'

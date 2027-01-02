@@ -1,4 +1,4 @@
-import { describe, expect, test } from "claude-code/testing"
+import { describe, expect, test } from "../../test-support/testing.ts"
 import { redactAnsi } from "../ansi"
 import { redact, redactDeep, redactJsonLine, redactText } from "../patterns"
 

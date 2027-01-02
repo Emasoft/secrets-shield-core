@@ -1,5 +1,5 @@
 // A list of URL beginnings in a pattern is no URL with a password (secrets-shield-core#59, #69).
-import { describe, expect, test } from "claude-code/testing"
+import { describe, expect, test } from "../../test-support/testing.ts"
 import { redact, redactJsonLine, redactText } from "../patterns"
 
 const at = "@"

@@ -1,4 +1,4 @@
-// The version scan.ts reports for a copy of the sources that has no plugin manifest. This repository has none, so it is such a copy.
+// The version scan.ts reports.
 import { describe, expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -12,7 +12,7 @@ describe('the bundled version', () => {
   test('is the version in package.json', () => {
     expect(VERSION).toBe(JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version)
   })
-  test('a scan with no manifest and no environment variable reports it', () => {
+  test('a scan with no environment variable reports it, under the old name too', () => {
     const work = mkdtempSync(join(tmpdir(), 'scan-version-'))
     const target = mkdtempSync(join(tmpdir(), 'scan-version-target-'))
     try {
@@ -20,7 +20,8 @@ describe('the bundled version', () => {
       delete env.SHIELD_SCAN_VERSION
       const run = spawnSync(process.execPath, [join(ROOT, 'scan', 'scan.ts'), '--out', join(work, 'findings.jsonl'), target], { env, encoding: 'utf8' })
       expect(run.status).toBe(0)
-      expect(run.stdout).toContain(`"plugin_version":"${VERSION}"`)
+      const summary = JSON.parse(run.stdout.split('\n')[0]!)
+      expect([summary.version, summary.plugin_version]).toEqual([VERSION, VERSION])
     } finally {
       rmSync(work, { recursive: true, force: true })
       rmSync(target, { recursive: true, force: true })

@@ -1,6 +1,6 @@
 // Secret values passed as the second argument of a call whose first argument is a secret name (janitor#443), and the count of what an
 // unterminated private key hides (janitor#453). Every fake is built at run time and no call with a literal value stands in this file.
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../test-support/testing.ts'
 
 import { mark, openKeyChars, redact, redactJsonLine } from '../patterns'
 import { measureLinear } from './load/timing'

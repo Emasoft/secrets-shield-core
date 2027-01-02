@@ -2,6 +2,7 @@ node_modules/
 # Scratch folders: what is worth keeping goes to the folder of the same name without the suffix.
 *_dev/
 # Built files: see "Release" in CLAUDE.md.
+dist/
 redact_bridge.mjs
 redact_bridge.mjs.sha256
 *.tgz

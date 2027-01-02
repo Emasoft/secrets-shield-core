@@ -1,5 +1,5 @@
 // secrets-shield-core#36: redactDeep judges the value of a member with the name of the member, as redactJsonLine does in the serialized object.
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../test-support/testing.ts'
 
 import { mapStrings, mark, redactDeep, redactJsonLine } from '../patterns'
 

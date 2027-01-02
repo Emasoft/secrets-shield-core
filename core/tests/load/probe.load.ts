@@ -1,7 +1,7 @@
 // expected-rows: 13
 // WHY named .load.ts: `claude plugin test` collects only *.test.ts and *.test.tsx, so the release gate never runs this probe; the load harness of TRDD-OD5Z90YL
 // copies it to probe.test.ts inside its temp assembly. The header above counts the test() rows the cases array generates (13), the harness checks it.
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from '../../../test-support/testing.ts'
 
 import { applyRule, JSON_ESCAPED, redact } from '../../patterns'
 import { jwt } from '../../rules/key-material'
