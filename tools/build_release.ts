@@ -4,7 +4,7 @@
 //   redact_bridge.mjs                   the bridge for callers in other languages, for plain node
 // and for each of them a file .sha256 in the form that `shasum -a 256 -c` reads.
 // WHY the version of bun is fixed: another one can write other bytes for the same sources, and then a file built from the tag no longer has the published checksum.
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 
 const ROOT = resolve(import.meta.dir, "..")
@@ -52,6 +52,9 @@ export function buildRelease(folder: string): string[] {
   mkdirSync(out, { recursive: true })
   if (readdirSync(out).length > 0) throw new Error("the folder is not empty")
   run("bun", "run", "build")
+  // WHY: tsc writes into dist/ and clears nothing there, so the file of a module that was removed or renamed would be packed as if it still existed.
+  const stale = [...new Bun.Glob("**/*").scanSync(join(ROOT, "dist"))].filter((file) => !existsSync(join(ROOT, file.replace(/(\.d\.ts|\.js)$/, ".ts"))))
+  if (stale.length > 0) throw new Error(`dist/ holds files without a source, empty it first: ${stale.join(", ")}`)
   run("bun", "pm", "pack", "--ignore-scripts", "--destination", out)
   for (const [entry, name] of [["index", "secrets-shield-core"], ["redact_bridge", "redact_bridge"]] as const) run("bun", "build", `core/${entry}.ts`, "--target=node", "--format=esm", "--outfile", join(out, `${name}.mjs`))
   writeFileSync(join(out, "secrets-shield-core.d.mts"), joinTypes((module) => readFileSync(join(ROOT, "dist/core", `${module}.d.ts`), "utf8")))
