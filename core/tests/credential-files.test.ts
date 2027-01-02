@@ -1,7 +1,7 @@
 // Values that the format of a file marks as credentials (secrets-shield-core#110, core/credential-files.ts). Every value is put together at run time.
 import { describe, expect, test } from "claude-code/testing"
 import { credentialSpans } from "../credential-files"
-import { mark, redact, redactDeep, redactJsonLine, redactText } from "../patterns"
+import { mark, redact, redactBlocks, redactDeep, redactJsonLine, redactText } from "../patterns"
 import { measureLinear } from "./load/timing"
 
 const V = ["Kq7", "vTz", "2mX", "w9R", "bPf"].join("")
@@ -106,6 +106,16 @@ describe("the login of an .npmrc", () => {
   test("NPM_CONFIG__AUTH, --_auth and npmAuthIdent", () => {
     for (const text of [`NPM_CONFIG__AUTH=${LOGIN}`, `export npm_config__auth=${LOGIN}`, `npm publish --_auth=${LOGIN}`, `npmAuthIdent: "${LOGIN}"`]) hides(text, LOGIN)
     hides(`npmAuthIdent: bob:${V}`, `bob:${V}`)
+  })
+  test("as the text of a file in a JSON string", () => {
+    for (const end of ["\n", "\r\n", "\t", "\u2028"]) {
+      const line = JSON.stringify({ text: `registry=https://r.example.com/${end}_auth=${LOGIN}${end}x=1` }).replace("\u2028", "\\u2028")
+      for (const text of [line, JSON.stringify({ line })]) {
+        expect(redactText(text).text).not.toContain(LOGIN)
+        expect(redactJsonLine(text).text).not.toContain(LOGIN)
+        expect(JSON.stringify(redactBlocks([{ type: "text", text }]).content)).not.toContain(LOGIN)
+      }
+    }
   })
   test("npm config set _auth", () => {
     hides(`npm config set _auth ${LOGIN}`, LOGIN)

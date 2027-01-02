@@ -129,8 +129,10 @@ function onlyLine(text: string, at: number, lead: number): { start: number; line
   return found
 }
 
-const SIGNS = [DOCKER_NAME, NPM_NAME, /npmAuthIdent/, /\.dockerconfigjson/, new RegExp(KEY_START), PG_SIGN, YAML_SIGN]
-// WHY a wider question first, without the look back of NPM_NAME: with it redact took a quarter more instructions, and `DB_PASSWORD=` alone, which is no login of npm, stands in many sources.
+// NPM_NAME, also behind a written line end: in the raw text of a JSON line the letter of `\n` stands in front of the name.
+const NPM_SIGN = /_(?<=(?:(?<![\w.$-])|npm_config_|(?<![\w-])--|\\(?:[bfnrt]|u[0-9a-f]{4}))_)(?:auth|password)[ \t=:"'\\]/i
+const SIGNS = [DOCKER_NAME, NPM_SIGN, /npmAuthIdent/, /\.dockerconfigjson/, new RegExp(KEY_START), PG_SIGN, YAML_SIGN]
+// WHY a wider question first, without the look back of NPM_SIGN: with it redact took a quarter more instructions, and `DB_PASSWORD=` alone, which is no login of npm, stands in many sources.
 const ANY_SIGN = new RegExp([DOCKER_NAME.source, String.raw`_(?:auth|password)[ \t=:"'\\]`, "npmAuthIdent", String.raw`\.dockerconfigjson`, KEY_START, PG_SIGN.source, YAML_SIGN.source].join("|"), "i")
 /** Whether `text` can hold any of these values. WHY: most texts hold none, and the question costs less than the patterns, the readings without terminal codes and a second look at each line of JSON. */
 export const canHoldFormat = (text: string): boolean => ANY_SIGN.test(text) && SIGNS.some(sign => sign.test(text))
