@@ -1,5 +1,5 @@
 // issue 36, direct: redactDeep before and after, on real JSON files; names and shapes only
-import {readdirSync,readFileSync,statSync} from "node:fs";const N=await import("/REPO/.claude/worktrees/next/core/patterns.ts") as any,O=await import("/tmp/ssc-1474769d/core/patterns.ts") as any;
+import {readdirSync,readFileSync,statSync} from "node:fs";const N=await import("/REPO/core/patterns.ts") as any,O=await import("/tmp/ssc-1474769d/core/patterns.ts") as any;
 const until=Date.now()+Number(process.argv[2])*1000;let files=0,docs=0,strings=0,diff=0;const ex=new Map<string,number>();
 const flat=(v:any,k="",o:[string,string][]=[])=>{if(typeof v==="string")o.push([k,v]);else if(Array.isArray(v))for(const x of v)flat(x,k,o);else if(v&&typeof v==="object")for(const[n,x]of Object.entries(v))flat(x,n,o);return o};
 const shape=(s:string)=>s.length>40?"len>40":s.replace(/[A-Z]+/g,"A").replace(/[a-z]+/g,"a").replace(/[0-9]+/g,"9");

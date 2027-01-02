@@ -1,4 +1,4 @@
-const X="/REPO/.claude/worktrees/next/core/patterns.ts";const P=await import(X) as any;
+const X="/REPO/core/patterns.ts";const P=await import(X) as any;
 const v="Zq7k"+"P2mX9"+"vLt4", b64="dXNlcj"+"pacXdlcnR5"+"MTIz", hex="9f3a7c1e5b2d8f60"+"a4c7e913d6b8f205";
 const keys=["password","passwd","pwd","pass","token","api_key","apiKey","secret","clientSecret","Authorization","authorization","Proxy-Authorization","x-api-key","X-Auth-Token","auth","credentials","credential","cookie","Cookie","set-cookie","session","sessionId","_authToken","_auth","privateKey","access_key","connectionString","DB_PASSWORD","password=","Jwt:ClientSecret","X-Amz-Signature","sig","signature","bearer","key","passphrase","url","content","pin","otp","session_secret","gitlab_session","_gitlab_session","jwt","hash","sha","user:password"];
 const h=(o:any)=>JSON.stringify(o).includes("REDACTED");

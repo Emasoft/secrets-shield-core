@@ -1,5 +1,5 @@
 // against the frozen copy without the change: nothing newly visible; which documents break
-const O = await import('/tmp/ssc-final46/core/patterns.ts'), N = await import('/REPO/.claude/worktrees/v050/core/patterns.ts')
+const O = await import('/tmp/ssc-final46/core/patterns.ts'), N = await import('/VERSIONS/v050/core/patterns.ts')
 let s = Number(process.argv[2]); const r = (n: number) => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s % n }
 const A = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', sec = (n: number) => { let o = ''; for (let i = 0; i < n; i++) o += A[r(A.length)]; return o }
 const X = ['"', "'", '\\', '\n', '\t', ' ', ',', ';', '=', ': ', '# x', 'a b', '\x1b[0m', 'https://u:']

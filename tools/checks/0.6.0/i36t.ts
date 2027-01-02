@@ -1,4 +1,4 @@
-const X="/REPO/.claude/worktrees/next/core/patterns.ts";
+const X="/REPO/core/patterns.ts";
 import {readdirSync,openSync,readSync,closeSync,statSync} from "node:fs"; const P=await import(X) as any;
 const root=process.argv[3]!, until=Date.now()+Number(process.argv[2])*1000; let docs=0,diff=0,strings=0; const shapes=new Map<string,number>();
 const flat=(v:any,k="",o:[string,string][]=[])=>{if(typeof v==="string")o.push([k,v]);else if(Array.isArray(v))for(const x of v)flat(x,k,o);else if(v&&typeof v==="object")for(const[n,x]of Object.entries(v))flat(x,n,o);return o};
