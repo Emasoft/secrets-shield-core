@@ -2807,7 +2807,14 @@ const JUDGED_NAME = /secret|token|pass|pwd|key|cred|auth|sess|cookie/i
 export function redactDeep(value: unknown): { value: unknown; hits: Hits } {
   const { value: read, hits } = deepByRules(value)
   const typed = new Map<string, string>()
-  const done = mapStrings(read, (node, key) => hideByFormatOfMember(key, hideByFormatInLines(node, hits, typed), hits))
+  let isSame = true
+  const done = mapStrings(read, (node, key) => {
+    const next = hideByFormatOfMember(key, hideByFormatInLines(node, hits, typed), hits)
+    if (!Object.is(next, node)) isSame = false
+    return next
+  })
+  // The value itself when nothing was hidden: a caller compares it with `===`.
+  if (isSame) return { value: read, hits }
   if (typed.size === 0) return { value: done, hits }
   const known = [prepareKnown(typed)]
   return { value: mapStrings(done, node => hideKnownText(node, known)), hits }
